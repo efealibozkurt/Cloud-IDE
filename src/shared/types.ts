@@ -463,6 +463,7 @@ export const AI_PROVIDERS = [
   { id: 'gemini', name: 'Google Gemini' },
   { id: 'kimi', name: 'Kimi AI (Moonshot)' },
   { id: 'nvidia', name: 'NVIDIA Build (NIM)' },
+  { id: 'evren', name: 'EVREN (SSB)' },
   { id: 'lmstudio', name: 'LM Studio (Yerel / Local)' },
   { id: 'ollama', name: 'Ollama (Yerel / Local)' }
 ] as const
@@ -501,6 +502,8 @@ export const PROVIDER_DEFAULT_CONTEXT_LIMITS: Record<BuiltinAIProviderId, number
   deepseek: 1_000_000,
   kimi: 1_000_000,
   nvidia: 128_000,
+  // EVREN'in sohbet modellerinin en küçük bağlamı 256K (deepseek-v4.1-flash 1M)
+  evren: 256_000,
   lmstudio: 16_000,
   ollama: 16_000
 }

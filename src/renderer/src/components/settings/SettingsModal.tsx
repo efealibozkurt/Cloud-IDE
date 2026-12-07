@@ -46,7 +46,12 @@ const SAGLAYICI_BILGILERI: Record<BuiltinAIProviderId, { placeholder: string; ac
   openai: { placeholder: 'OpenAI API anahtarı (sk-...)', aciklama: 'OpenAI modelleri için API anahtarı.' },
   anthropic: { placeholder: 'Anthropic API anahtarı (sk-ant-...)', aciklama: 'Anthropic Claude modelleri için API anahtarı.' },
   nvidia: { placeholder: 'NVIDIA API anahtarı (nvapi-...)', aciklama: 'NVIDIA Build (NIM) bulut modelleri için API anahtarı ve otomatik model listeleme.' },
-  ollama: { placeholder: 'Anahtar gerekmez (isteğe bağlı)', aciklama: 'Yerel Ollama sunucusunu kullanır.' }
+  ollama: { placeholder: 'Anahtar gerekmez (isteğe bağlı)', aciklama: 'Yerel Ollama sunucusunu kullanır.' },
+  evren: {
+    placeholder: 'EVREN API anahtarı (evren_llm_...)',
+    aciklama:
+      'Savunma Sanayii Başkanlığı EVREN platformu; veri yurt içinde işlenir. Anahtarı evren.ssyz.org.tr/api-keys adresinden e-Devlet ile giriş yaparak alın. İlk kullanımdan önce anahtarı evren.ssyz.org.tr/playground (Test Alanı) sayfasına girip API kullanım şartlarını kabul edin. Hafta içi 09:00–18:00 fiyatlar iki katıdır.'
+  }
 }
 
 const VARSAYILAN_ADRES: Partial<Record<AIProviderId, string>> = {

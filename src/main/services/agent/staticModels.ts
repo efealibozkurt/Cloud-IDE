@@ -55,6 +55,13 @@ export const STATIK_MODELLER: Record<BuiltinAIProviderId, string[]> = {
     'meta/llama-3.1-70b-instruct',
     'mistralai/mistral-large-2-instruct'
   ],
+  evren: [
+    'deepseek-v4.1-flash',
+    'glm-5.3',
+    'qwen3.8-flash-next',
+    'gemma-4-31b',
+    'auto'
+  ],
   lmstudio: [
     'local-model'
   ],

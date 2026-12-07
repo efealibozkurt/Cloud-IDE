@@ -47,8 +47,10 @@ export async function canliModelleriListele(p: ResolvedProvider): Promise<string
       return (j.data ?? []).map((m) => m.id)
     }
     default: {
-      const j = await getirJson<{ data?: Array<{ id: string }> }>(`${p.baseUrl}/models`, auth)
-      const ids = (j.data ?? []).map((m) => m.id)
+      const j = await getirJson<{ data?: Array<{ id: string; task?: string }> }>(`${p.baseUrl}/models`, auth)
+      // EVREN listesinde OCR, gömme, ses ve karar modelleri de var; yalnızca sohbet modelleri ajanla çalışır
+      const veri = p.id === 'evren' ? (j.data ?? []).filter((m) => m.task === undefined || m.task === 'chat' || m.task === 'vision_chat') : (j.data ?? [])
+      const ids = veri.map((m) => m.id)
       return p.id === 'openai' ? ids.filter((id) => /^(gpt-|o\d|chatgpt)/i.test(id)).sort() : ids.sort()
     }
   }

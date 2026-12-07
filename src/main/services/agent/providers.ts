@@ -25,6 +25,7 @@ const VARSAYILAN_ADRESLER: Record<BuiltinAIProviderId, string> = {
   deepseek: 'https://api.deepseek.com',
   kimi: 'https://api.moonshot.ai/v1',
   nvidia: 'https://integrate.api.nvidia.com/v1',
+  evren: 'https://evren-llmapi.ssyz.org.tr/v1',
   anthropic: 'https://api.anthropic.com',
   gemini: 'https://generativelanguage.googleapis.com/v1beta',
   lmstudio: 'http://127.0.0.1:1234/v1',
@@ -36,6 +37,8 @@ const VARSAYILAN_MODELLER: Partial<Record<BuiltinAIProviderId, string>> = {
   deepseek: 'deepseek-chat',
   kimi: 'kimi-k2.5',
   nvidia: 'meta/llama-3.3-70b-instruct',
+  // Kod ve ajan görevlerinde güçlü, 1M bağlamlı ve ucuz; amiral glm-5.3 yaklaşık 9 kat pahalı
+  evren: 'deepseek-v4.1-flash',
   anthropic: 'claude-3-5-sonnet-latest',
   gemini: GEMINI_ONERILEN_MODELLER[0],
   lmstudio: 'local-model'
@@ -181,6 +184,13 @@ function hataSiniflandir(status: number, govde: string, p: ResolvedProvider): Pr
   let retryable = false
   let oneki = ''
 
+  if (status === 403 && /terms_not_accepted/.test(kucuk)) {
+    // EVREN: hesap başına bir kez kullanım şartlarının kabulü gerekir; bunu kullanıcı yapmalı
+    return new ProviderError(
+      `EVREN API kullanım şartları bu anahtarın hesabı için kabul edilmemiş. Sitedeki giriş onayı yetmez: evren.ssyz.org.tr/playground (LLM Çıkarım › Test Alanı) sayfasına bu API anahtarını girip şartları kabul edin, sonra tekrar deneyin (hesap başına bir kez gerekir). Sunucunun yanıtı: ${mesaj}`,
+      { kind: 'auth', status }
+    )
+  }
   if (status === 401 || status === 403) {
     kind = 'auth'
     oneki = 'Kimlik doğrulama başarısız (API anahtarı hatalı veya yetkisiz). '
@@ -458,7 +468,8 @@ function cagriKimligi(): string {
 function openAiMesajlari(req: ChatRequest, p: ResolvedProvider): unknown[] {
   const cikti: unknown[] = []
   if (req.system) cikti.push({ role: 'system', content: req.system })
-  const reasoningGeriGonder = p.id === 'deepseek' || p.id === 'kimi'
+  // DeepSeek düşünme modu araç turlarında önceki düşünceyi ister; EVREN de DeepSeek modellerini sunar
+  const reasoningGeriGonder = p.id === 'deepseek' || p.id === 'kimi' || p.id === 'evren'
   for (const m of req.messages) {
     if (m.role === 'user') {
       cikti.push({ role: 'user', content: m.content })
@@ -510,7 +521,9 @@ async function* openAiAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Abort
     govde.max_completion_tokens = req.maxTokens
     if (req.reasoningEffort) govde.reasoning_effort = req.reasoningEffort
   } else {
-    govde.max_tokens = req.maxTokens
+    // EVREN'deki DeepSeek/Qwen modellerinde düşünme ve yanıt aynı bütçeyi paylaşır; küçük bütçe düşünmede
+    // tükenip boş yanıt döner. Platform en az 2048, önerilen 4096 diyor (bağlantı testi ve özetleme 48-1500 ister).
+    govde.max_tokens = p.id === 'evren' ? Math.max(req.maxTokens, 4096) : req.maxTokens
     const kimiSabit = p.id === 'kimi' && /k2\.5|k3|thinking/i.test(p.model)
     govde.temperature = kimiSabit ? 1 : req.temperature
   }

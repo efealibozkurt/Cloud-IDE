@@ -340,6 +340,9 @@ export const EN: Record<string, string> = {
   'Anthropic Claude modelleri için API anahtarı.': 'API key for Anthropic Claude models.',
   'NVIDIA API anahtarı (nvapi-...)': 'NVIDIA API key (nvapi-...)',
   'NVIDIA Build (NIM) bulut modelleri için API anahtarı ve otomatik model listeleme.': 'API key for NVIDIA Build (NIM) cloud models, with automatic model listing.',
+  'EVREN API anahtarı (evren_llm_...)': 'EVREN API key (evren_llm_...)',
+  'Savunma Sanayii Başkanlığı EVREN platformu; veri yurt içinde işlenir. Anahtarı evren.ssyz.org.tr/api-keys adresinden e-Devlet ile giriş yaparak alın. İlk kullanımdan önce anahtarı evren.ssyz.org.tr/playground (Test Alanı) sayfasına girip API kullanım şartlarını kabul edin. Hafta içi 09:00–18:00 fiyatlar iki katıdır.':
+    "The EVREN platform of Türkiye's Defence Industry Agency (SSB); data is processed inside Türkiye. Get a key at evren.ssyz.org.tr/api-keys by signing in with e-Devlet. Before first use, enter the key at evren.ssyz.org.tr/playground (Test Alanı) and accept the API terms of use. Prices double on weekdays 09:00–18:00 (Türkiye time).",
   'Anahtar gerekmez (isteğe bağlı)': 'No key needed (optional)',
   'Yerel Ollama sunucusunu kullanır.': 'Uses the local Ollama server.',
   'Otomatik (önerilen)': 'Automatic (recommended)',
