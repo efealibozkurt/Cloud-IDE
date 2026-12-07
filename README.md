@@ -63,12 +63,13 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 ### 🤖 Cloud AI asistanı
 - Projenizi okuyabilen, dosya yazıp düzenleyebilen, derleyip hataları düzeltmeyi deneyen bir **agent**
 - **Değişiklik izni sizde:** Onaylı (dosya yazmadan önce farkı gösterir), Yarı otomatik, Tam otomatik. Her yanıttaki değişiklikler tek tıkla geri alınabilir
-- Sağlayıcılar: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM ve yerel **Ollama / LM Studio** (internetsiz çalışır)
+- Sağlayıcılar: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM, EVREN (SSB) ve yerel **Ollama / LM Studio** (internetsiz çalışır)
 - Listede olmayan servisler için **özel sağlayıcı ekleme**: OpenAI uyumlu her sunucu (OpenRouter, Groq, Mistral, Together için hazır şablon)
 - **Canlı kod yazımı:** AI'ın yaptığı değişiklik editöre satır satır akarak yazılır (**Esc** ile atlanır); bitince sağ üstteki çubuktan **Onayla** ya da **Geri Al** (eski kod hem editörde hem diskte geri gelir)
 - Seçili kod için **AI ile Düzelt**, **Açıkla** ve **Prompt Gir**; derleme hatası için tek tıkla "bu ne demek?"
 - Uzun sohbetlerde otomatik özetleme, sohbet başlıklarını yapay zekâyla üretme, bağlam göstergesi
 - Yerel **bilgi tabanı (RAG)**: kart bilgileri, kütüphane API'leri ve kendi özel notlarınızla anlamsal + sözcük aramasını birleştirir
+- **Eğitim verisi dışa aktarma:** Cloud AI sohbetlerinizi kendi modelinizi eğitmek (ince ayar) için çok turlu JSONL olarak kaydedin (OpenAI ya da Gemma 4 biçimi). Derlenmeyen, geri alınan ve beğenilmeyen yanıtlar öğretilmez; kişisel bilgiler silinir
 
 ### 🔌 Pin denetimi ve kart bilgisi
 - Seçili karta göre pin hatalarını kod çalışmadan yakalar: olmayan pin, PWM/kesme desteklemeyen pin, ESP32 flash ve yalnızca-giriş pinleri, Wi-Fi varken ADC2, Servo çakışmaları
@@ -223,6 +224,7 @@ Cloud-IDE/
 - Yerel modellerle hiçbir şey internete çıkmaz.
 - Arayüz ile ana süreç arasındaki tüm işlemler doğrulanır: dosya yolları ve uzantıları, arduino-cli parametreleri ve seri port değerleri denetlenir; dış bağlantılar yalnızca `https`/`http`/`mailto` olarak açılır; uygulama penceresi başka bir sayfaya yönlendirilemez.
 - Sorun raporları kendiliğinden gönderilmez; kişisel bilgiler temizlenir ve kodunuz varsayılan olarak rapora girmez.
+- Eğitim verisi için kaydedilen Cloud AI adımları yalnızca bilgisayarınızdaki sohbet dosyasında durur ve hiçbir yere gönderilmez. Dışa aktarılan dosyadan dosya yolları, kullanıcı adı, API anahtarları, Wi-Fi şifreleri ve e-postalar silinir.
 
 ## 🗺️ Yol Haritası
 

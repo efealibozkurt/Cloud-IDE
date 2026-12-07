@@ -63,12 +63,13 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 ### 🤖 Cloud AI assistant
 - An **agent** that can read your project, write and edit files, build, and try to fix errors
 - **You control changes:** Approval (shows the diff before writing files), Semi-automatic, Fully automatic. The changes from each reply can be undone with one click
-- Providers: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM and local **Ollama / LM Studio** (works offline)
+- Providers: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM, EVREN (SSB) and local **Ollama / LM Studio** (works offline)
 - **Custom providers** for services that are not in the list: any OpenAI-compatible server (templates for OpenRouter, Groq, Mistral, Together)
 - **Live code writing:** the AI's change streams into the editor line by line (skip with **Esc**); when it finishes, **Accept** or **Undo** from the bar at the top right (the old code comes back both in the editor and on disk)
 - **Fix with AI**, **Explain** and **Write a prompt** for selected code; one-click "what does this mean?" for build errors
 - Automatic summarization of long chats, AI-generated chat titles, context meter
 - Local **knowledge base (RAG)**: combines semantic and keyword search over board information, library APIs and your own custom notes
+- **Training data export:** save your Cloud AI chats as multi-turn JSONL to train (fine-tune) your own model (OpenAI or Gemma 4 format). Answers that did not compile, were undone or were not liked are not taught; personal information is removed
 
 ### 🔌 Pin checking and board information
 - Catches pin mistakes for the selected board before the code runs: non-existent pins, pins without PWM/interrupt support, ESP32 flash and input-only pins, ADC2 while Wi-Fi is on, Servo conflicts
@@ -223,6 +224,7 @@ Cloud-IDE/
 - With local models, nothing leaves your computer.
 - Every operation between the interface and the main process is validated: file paths and extensions, arduino-cli parameters and serial port values are checked; external links open only as `https`/`http`/`mailto`; the app window cannot be redirected to another page.
 - Problem reports are never sent automatically; personal information is removed and your code is not included by default.
+- The Cloud AI steps recorded for training data stay only in the chat file on your computer and are never sent anywhere. File paths, user name, API keys, Wi-Fi passwords and e-mail addresses are removed from the exported file.
 
 ## 🗺️ Roadmap
 
