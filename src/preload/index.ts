@@ -7,6 +7,7 @@ import type {
   ChatAPI,
   DretAPI,
   DiagnosticsAPI,
+  TrainingAPI,
   HistoryAPI,
   UpdateStatus,
   UpdaterAPI,
@@ -98,6 +99,11 @@ const serial: SerialAPI = {
 const settings: SettingsAPI = {
   get: () => ipcRenderer.invoke(IPC_CHANNELS.settings.get),
   set: (key, value) => ipcRenderer.invoke(IPC_CHANNELS.settings.set, key, value)
+}
+
+const training: TrainingAPI = {
+  summary: (secenekler) => ipcRenderer.invoke(IPC_CHANNELS.training.summary, secenekler),
+  export: (secenekler) => ipcRenderer.invoke(IPC_CHANNELS.training.export, secenekler)
 }
 
 const diagnostics: DiagnosticsAPI = {
@@ -220,6 +226,7 @@ const api: DretAPI = {
   serial,
   settings,
   diagnostics,
+  training,
   updater,
   history,
   secrets,

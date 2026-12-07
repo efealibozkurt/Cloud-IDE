@@ -20,6 +20,7 @@ import { useYardim } from '../../state/HelpContext'
 import { useI18n, DILLER, type Dil } from '../../i18n'
 import { useGuncelleme } from '../../hooks/useGuncelleme'
 import OzelSaglayiciFormu from './OzelSaglayiciFormu'
+import EgitimVerisiBolumu from './EgitimVerisiBolumu'
 import { AyarBolumu, AyarSatiri, Anahtar, BIRINCIL_DUGME, GIRIS, KUCUK_DUGME, SECICI } from './AyarBilesenleri'
 
 interface SettingsModalProps {
@@ -465,6 +466,8 @@ function SettingsModal({ onClose }: SettingsModalProps): ReactElement {
                     />
                   </AyarSatiri>
                 </AyarBolumu>
+
+                <EgitimVerisiBolumu />
               </>
             )}
 

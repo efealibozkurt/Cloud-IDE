@@ -94,6 +94,10 @@ export const IPC_CHANNELS = {
     get: 'settings:get',
     set: 'settings:set'
   },
+  training: {
+    summary: 'training:summary',
+    export: 'training:export'
+  },
   diagnostics: {
     collect: 'diagnostics:collect',
     saveReport: 'diagnostics:saveReport',
@@ -770,6 +774,27 @@ export interface ChatMessage {
   checkpointId?: string
   /** Opsiyonel: Checkpoint geri alındı mı */
   undone?: boolean
+  /** Opsiyonel: Yanıtın araç çağrıları ve kodu; yalnızca bilgisayarda kalır, eğitim verisi dışa aktarımında kullanılır */
+  egitimIzi?: EgitimIzi
+}
+
+/** Asistanın bir yanıtı üretirken attığı adımlardan biri (eğitim verisi için) */
+export type EgitimIzAdimi =
+  | { tur: 'asistan'; metin: string; araclar?: Array<{ id: string; ad: string; argumanlar: Record<string, unknown> }> }
+  | { tur: 'arac'; id: string; ad: string; cikti: string }
+  /** Otomatik derleme hatası gibi uygulamanın modele kendiliğinden verdiği geri bildirim */
+  | { tur: 'geribildirim'; metin: string }
+
+export interface EgitimIzi {
+  /** "saglayici:model" */
+  model: string
+  /** Kart FQBN'si (seçenekler hariç) */
+  kart?: string
+  /** Modelin gördüğü çalışma alanı özeti (aktif dosya, seçili kod) */
+  baglam: string
+  adimlar: EgitimIzAdimi[]
+  /** Boyut sınırı yüzünden araç çıktıları kısaltıldıysa */
+  kisaltildi?: boolean
 }
 
 export interface ChatSession {
@@ -951,6 +976,7 @@ export type AgentEvent =
       changes: AgentChangeItem[]
       steps: AgentToolStep[]
       checkpointId?: string
+      egitimIzi?: EgitimIzi
     }
 
 /** Onay bekleyen bir dosya değişikliğinin önizlemesi */
@@ -1042,6 +1068,33 @@ export interface TanilamaVerisi {
   sistem: SistemBilgisi
   /** Raporu paylaşmadan önce kişisel bilgileri temizlemek için kullanılır */
   temizleme: TemizlemeBaglami
+}
+
+/** Eğitim verisi dışa aktarımının özeti (sayılar ana süreçte hesaplanır) */
+export interface EgitimVerisiOzeti {
+  oturum: number
+  iyiYanit: number
+  zayifYanit: number
+  izsizYanit: number
+  atlananOturum: number
+  modeller: Record<string, number>
+  /** Dosyaya yazılacak satır (eğitim örneği) sayısı; Gemma 4 biçiminde bir sohbet birden çok örnek olabilir */
+  ornek: number
+}
+
+/** Dışa aktarım biçimi: OpenAI sohbet ince ayarı ya da Gemma 4 sohbet şablonu (Hugging Face / TRL) */
+export type EgitimBicimi = 'openai' | 'gemma4'
+
+export interface EgitimVerisiSecenekleri {
+  yalnizcaKodlu: boolean
+  bicim: EgitimBicimi
+}
+
+export interface TrainingAPI {
+  /** Dosya yazmadan, dışa aktarılacak verinin sayılarını döndürür */
+  summary: (secenekler: EgitimVerisiSecenekleri) => Promise<EgitimVerisiOzeti>
+  /** Kayıt penceresi açar ve JSONL dosyasını yazar; iptalde null */
+  export: (secenekler: EgitimVerisiSecenekleri) => Promise<{ yol: string; ozet: EgitimVerisiOzeti } | null>
 }
 
 export interface DiagnosticsAPI {
@@ -1164,6 +1217,7 @@ export interface HistoryAPI {
 /** Renderer'a preload üzerinden expose edilen tüm API'lerin birleşimi */
 export interface DretAPI {
   diagnostics: DiagnosticsAPI
+  training: TrainingAPI
   updater: UpdaterAPI
   history: HistoryAPI
   app: AppInfoAPI

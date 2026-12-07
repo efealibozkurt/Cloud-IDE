@@ -14,6 +14,7 @@ import { updaterIpcKaydet } from './ipc/updaterIpc'
 import { logTamponuKur } from './services/LogTamponu'
 import { TanilamaService } from './services/TanilamaService'
 import { tanilamaIpcKaydet } from './ipc/tanilamaIpc'
+import { egitimIpcKaydet } from './ipc/egitimIpc'
 import { SerialService } from './services/SerialService'
 import { DeviceLock } from './services/DeviceLock'
 import { SettingsService } from './services/SettingsService'
@@ -261,6 +262,7 @@ app.whenReady().then(async () => {
   serialIpcKaydet(mainWindow, serialService, deviceLock)
   settingsIpcKaydet(settingsService, secretsService)
   tanilamaIpcKaydet(new TanilamaService(arduinoCliService))
+  egitimIpcKaydet(chatService, varsayilanSketchbookDizini(app.getPath('documents')))
   const updateService = new UpdateService(settingsService)
   updaterIpcKaydet(updateService)
   updateService.baslat()

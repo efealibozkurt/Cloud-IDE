@@ -248,6 +248,20 @@ export class ChatService {
     }
   }
 
+  /** Tüm projelerin bütün sohbet oturumları (eğitim verisi dışa aktarımı için) */
+  async tumOturumlar(): Promise<ChatSession[]> {
+    await this.ensureChatsDir()
+    const tumu: ChatSession[] = []
+    try {
+      for (const file of await fs.readdir(this.chatsDir)) {
+        if (file.endsWith('.json')) tumu.push(...(await this.readSessionsForFile(join(this.chatsDir, file))))
+      }
+    } catch {
+      // Okunamayan klasör boş sayılır
+    }
+    return tumu.filter((s) => s && Array.isArray(s.mesajlar))
+  }
+
   /** Tüm yazma işlemleri sırayla çalışır: oku-değiştir-yaz döngüleri birbirinin verisini ezmesin */
   private zincir: Promise<unknown> = Promise.resolve()
 

@@ -248,7 +248,8 @@ export function AgentProvider({ children }: { children: ReactNode }): ReactEleme
             timestamp: Date.now(),
             isError: hataMi,
             toolSteps: e.steps as AgentToolStep[],
-            checkpointId: e.checkpointId
+            checkpointId: e.checkpointId,
+            egitimIzi: e.egitimIzi
           }
           if (oturum) {
             const guncel = { ...oturum, mesajlar: [...oturum.mesajlar, asistan], guncellemeTarihi: Date.now() }

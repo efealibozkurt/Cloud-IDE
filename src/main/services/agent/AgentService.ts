@@ -28,6 +28,7 @@ import { TEXT_MODE_TOOL_NAMES, TOOL_DEFS, type ApprovalResult, type ToolContext 
 import { aracCagrilariniCalistir, degisenleriDerle } from './runSteps'
 import type { HistoryService } from '../HistoryService'
 import { derlemeyiGecmiseIsle } from '../derlemeGecmisi'
+import { EgitimIzKaydedici } from './egitimIzi'
 
 interface CalismaDurumu {
   abort: AbortController
@@ -200,6 +201,8 @@ export class AgentService {
     const cp = this.checkpoints.baslat()
     const ws = new AgentWorkspace(this.d.sketchbookDir, this.d.sketchService, cp)
     ws.kapsamAyarla(params.workspace.activeSketchPath, params.workspace.sketchPaths)
+    // Eğitim verisi için modelle yapılan konuşmanın kaydı (yalnızca bilgisayarda, sohbet dosyasında kalır)
+    let iz: EgitimIzKaydedici | null = null
 
     const bitir = async (ok: boolean, error?: string, aborted?: boolean): Promise<void> => {
       await this.checkpoints.kaydet(cp)
@@ -213,7 +216,8 @@ export class AgentService {
         aborted,
         changes: [...ws.degisiklikler],
         steps: adimlar,
-        checkpointId: cp.ops.length ? cp.id : undefined
+        checkpointId: cp.ops.length ? cp.id : undefined,
+        egitimIzi: iz?.sonuc()
       })
     }
 
@@ -278,6 +282,11 @@ export class AgentService {
         secim: this.secimBilgisi(params)
       })
       if (metinModu) sistem += `\n\n${metinModuAracListesi(araclar)}`
+      iz = new EgitimIzKaydedici(
+        modelAnahtari,
+        [calismaAlani, this.secimBilgisi(params)].filter(Boolean).join('\n\n'),
+        board?.fqbn ? board.fqbn.split(':').slice(0, 3).join(':') : undefined
+      )
 
       // Sohbet geçmişi
       const mesajlar: LlmMessage[] = []
@@ -435,6 +444,7 @@ export class AgentService {
           ? { role: 'assistant', content: metin }
           : { role: 'assistant', content: gorunurMetin, toolCalls: cagrilar.length ? cagrilar : undefined, reasoning: dusunce || undefined }
         mesajlar.push(asistanMesaji)
+        iz?.asistan(gorunurMetin, cagrilar)
         if (gorunurMetin.trim()) tumMetin.push(gorunurMetin.trim())
 
         // ── Araç çağrısı yoksa: bitiş denetimleri ──
@@ -443,6 +453,7 @@ export class AgentService {
           if (!metin.trim() && !bosYanitUyarisi) {
             bosYanitUyarisi = true
             mesajlar.pop()
+            iz?.sonuGeriAl()
             mesajlar.push({ role: 'assistant', content: '(yanıt boş)' })
             mesajlar.push({ role: 'user', content: '[SİSTEM] Yanıtın boş geldi. İsteği yerine getirmek için gerekli aracı çağır veya cevabını yaz.' })
             continue
@@ -451,11 +462,10 @@ export class AgentService {
           const kodBloguVar = /```(?:cpp|c\+\+|arduino|ino|c)\s*\n[\s\S]{250,}?```/i.test(metin)
           if (kodBloguVar && ws.degisiklikler.length === 0 && !kodSohbeteYazildiUyarisi && izinliAraclar.has('write_file')) {
             kodSohbeteYazildiUyarisi = true
-            mesajlar.push({
-              role: 'user',
-              content:
-                '[SİSTEM] Kodu sohbet mesajına yazdın ama editördeki dosyalara yazmadın. Lütfen kodu write_file / edit_file (mevcut sketch) veya create_sketch (yeni proje) aracıyla dosyaya yaz; ardından compile ile doğrula.'
-            })
+            const uyari =
+              '[SİSTEM] Kodu sohbet mesajına yazdın ama editördeki dosyalara yazmadın. Lütfen kodu write_file / edit_file (mevcut sketch) veya create_sketch (yeni proje) aracıyla dosyaya yaz; ardından compile ile doğrula.'
+            mesajlar.push({ role: 'user', content: uyari })
+            iz?.geribildirim(uyari)
             emit({ runId, type: 'status', message: 'Kod dosyaya yazılmamış; ajan yönlendiriliyor…', warning: true })
             continue
           }
@@ -469,10 +479,9 @@ export class AgentService {
               otoDerlemeDenemesi++
               const hatalar = await degisenleriDerle({ ctx, ws, runId, adimlar })
               if (hatalar.length) {
-                mesajlar.push({
-                  role: 'user',
-                  content: `[SİSTEM — OTOMATİK DERLEME ${otoDerlemeDenemesi}/${maxOtoDerleme}] Derleme başarısız oldu. Hataları oku, ilgili dosyayı düzelt ve compile ile tekrar doğrula.\n\n${hatalar.join('\n\n')}`
-                })
+                const geribildirim = `[SİSTEM — OTOMATİK DERLEME ${otoDerlemeDenemesi}/${maxOtoDerleme}] Derleme başarısız oldu. Hataları oku, ilgili dosyayı düzelt ve compile ile tekrar doğrula.\n\n${hatalar.join('\n\n')}`
+                mesajlar.push({ role: 'user', content: geribildirim })
+                iz?.geribildirim(geribildirim)
                 continue
               }
             } else {
@@ -491,6 +500,7 @@ export class AgentService {
 
         // ── Araçları çalıştır ──
         const sonuclar = await aracCagrilariniCalistir(cagrilar, { ctx, ws, runId, sinyal, izinliAraclar, cagriSayac, adimlar })
+        for (const s of sonuclar) iz?.arac(s.call.id, s.call.name, s.cikti)
 
         if (metinModu) {
           mesajlar.push({
