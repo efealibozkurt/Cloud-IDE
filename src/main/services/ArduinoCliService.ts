@@ -250,6 +250,11 @@ export class ArduinoCliService {
     this.ortam = await arduinoCliOrtamiHazirla(this.userDataDir, this.settings.get('boardManagerUrls'))
   }
 
+  /** arduino-cli'nin izole veri klasörü (`packages/...`); ortam hazırlanmadıysa null */
+  getDataDir(): string | null {
+    return this.ortam?.dataDir ?? null
+  }
+
   async getStatus(): Promise<ArduinoCliStatus> {
     const yol = await resolveArduinoCliPath(this.settings.get('arduinoCliPath'))
     if (!yol) {

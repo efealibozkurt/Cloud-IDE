@@ -282,7 +282,7 @@ export class AgentService {
       const board: BoardContext | undefined = params.board
       const kullaniciIstegi = sonKullaniciMetni(params)
       const [kartProfili, ragBaglami] = await Promise.all([
-        zamanAsimliBekle(this.d.boardSkills.getBoardSkillProfile(board), 5000, ''),
+        zamanAsimliBekle(this.d.boardSkills.getBoardSkillProfile(board, { kisa: yerel }), 5000, ''),
         // Bulut modeller bilgi tabanını `search_docs` aracıyla kendileri sorgular (çift enjeksiyon olmasın);
         // araç çağırmakta zayıf olan yerel modellere ilgili kayıtlar baştan verilir.
         yerel

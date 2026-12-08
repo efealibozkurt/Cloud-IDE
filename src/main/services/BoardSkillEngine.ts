@@ -4,6 +4,7 @@ import type { ArduinoCliService } from './ArduinoCliService'
 import type { RagKind, RagService } from './RagService'
 import type { CustomSkillService } from './CustomSkillService'
 import type { BoardProfileInfo, BoardModelVariant } from '@shared/types'
+import { kartKimligiMetni, kartKimligiOku } from './kartKimligi'
 
 const KAYNAK_ETIKETI: Record<RagKind, string> = {
   snippet: 'Kart Referansı',
@@ -23,125 +24,157 @@ export const SABIT_KART_PROFILLERI: BoardProfileInfo[] = [
   {
     family: 'deneyap',
     name: 'Deneyap Kart Ailesi',
-    architecture: 'ESP32 (Xtensa Dual-Core / RISC-V)',
+    architecture: 'ESP32 / ESP32-S2 / ESP32-S3 / ESP32-C3 (karta göre)',
     voltage: '3.3V (5V Toleranssız)',
-    clockSpeed: '240 MHz',
-    flashRam: '4MB Flash / 520KB SRAM',
+    clockSpeed: '160 - 240 MHz (karta göre)',
+    flashRam: 'Karta göre değişir',
     features: [
-      'Dahili 6-Eksen IMU (LSM6DSM / MPU6050 İvmeölçer & Jiroskop)',
-      'Dahili Adreslenebilir RGB LED (D_RGB)',
+      'Dahili LED: karta göre adreslenebilir tek RGB LED ya da ayrık LEDR/LEDG/LEDB',
       'Dahili Kullanıcı Butonu (GPKEY)',
-      '2.4GHz Wi-Fi (802.11 b/g/n) & Bluetooth 5.0 BLE'
+      '2.4GHz Wi-Fi & Bluetooth LE'
     ],
-    pins: ['D0 - D15 (Dijital)', 'A0 - A7 (Analog)', 'PWM0, PWM1', 'D_RGB', 'GPKEY'],
-    libraries: ['deneyap.h', 'Deneyap_OLED.h', 'Deneyap_Servo.h', 'WiFi.h', 'BLEDevice.h'],
+    pins: ['D0 - D15 (Dijital)', 'A0 - A7 (Analog)', 'LED_BUILTIN', 'GPKEY', 'SDA / SCL'],
+    libraries: ['WiFi.h', 'BLEDevice.h', 'Wire.h', 'lsm6dsm.h (Deneyap_IMU, yalnızca IMU\'lu kartlar)'],
     rules: [
       'GPIO pinleri 3.3V seviyesindedir, 5V toleranslı DEĞİLDİR.',
-      "Pinlerde standart rakamlar yerine 'D0', 'D1', 'A0', 'D_RGB', 'GPKEY' adlarını kullan.",
-      'Dahili IMU için mutlaka #include <deneyap.h> ve if (!IMU.begin()) kontrolü yap.'
+      "Pin adları (D0, A0, LED_BUILTIN, RGB_BUILTIN, GPKEY, SDA/SCL) kart paketinde tanımlıdır; ek #include gerekmez. 'D_RGB' diye bir makro YOKTUR.",
+      'Deneyap 2.0.x çekirdeği ESP32 Arduino 2.x tabanlıdır: PWM için ledcSetup + ledcAttachPin, adreslenebilir RGB LED için neopixelWrite(RGB_BUILTIN, r, g, b) kullanılır (rgbLedWrite ve ledcAttach yoktur).'
     ],
     models: [
       {
-        id: 'deneyap_1a',
-        name: 'Deneyap Kart (1A)',
-        fqbnMatch: ['deneyapkart', 'deneyapkart1a'],
-        architecture: 'ESP32-WROVER-E (Xtensa Dual-Core LX6 @ 240MHz)',
+        id: 'deneyap_kart',
+        name: 'Deneyap Kart',
+        fqbnMatch: ['deneyap:esp32:deneyapkart'],
+        architecture: 'ESP32 (Xtensa Dual-Core LX6 @ 240MHz)',
         voltage: '3.3V (5V Toleranssız)',
         clockSpeed: '240 MHz',
-        flashRam: '4MB Flash / 8MB PSRAM / 520KB SRAM',
+        flashRam: '520KB SRAM (Flash karta göre)',
         features: [
-          'Dahili 6-Eksen IMU (LSM6DSM İvmeölçer & Jiroskop)',
-          'Dahili Adreslenebilir RGB LED (D_RGB)',
-          'Dahili MP34DT05-A MEMS Mikrofon',
-          'Dahili Kullanıcı Butonu (GPKEY)',
-          '2.4GHz Wi-Fi (802.11 b/g/n) & Bluetooth 5.0 BLE'
+          'Dahili 6-Eksen IMU (LSM6DSM, I2C: IMUSD/IMUSC) — sıcaklık da okur',
+          'Dahili MEMS Mikrofon (MICD/MICC)',
+          'Ayrık RGB LED: LEDR (GPIO 3), LEDG (GPIO 1), LEDB = LED_BUILTIN (GPIO 4)',
+          'Dahili Kullanıcı Butonu (GPKEY = GPIO 0)',
+          'Kamera Konnektörü',
+          'Wi-Fi & Bluetooth'
         ],
-        pins: [
-          'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7',
-          'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14', 'D15',
-          'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7',
-          'PWM0', 'PWM1', 'D_RGB', 'GPKEY',
-          'SDA (D4)', 'SCL (D5)', 'MOSI (D11)', 'MISO (D12)', 'SCK (D13)'
-        ],
+        pins: ['D0 - D15', 'A0 - A5', 'LEDR', 'LEDG', 'LEDB / LED_BUILTIN', 'GPKEY', 'SDA (4)', 'SCL (15)', 'MOSI (5)', 'MISO (18)', 'SCK (19)', 'DAC1 (25)', 'DAC2 (26)'],
         rules: [
-          "Pinlerde sayı yerine resmi Deneyap takma adlarını ('D0', 'A0', 'D_RGB', 'GPKEY') kullan.",
-          'GPIO pinleri 3.3V lojiktir, 5V toleransı YOKTUR. Sensörleri 3.3V ile besle.',
-          'Dahili IMU için #include <deneyap.h> ve if (!IMU.begin()) kontrolü zorunludur.'
+          'Dahili LED adreslenebilir DEĞİLDİR: LEDR/LEDG/LEDB pinlerini digitalWrite ya da PWM ile ayrı ayrı sür.',
+          'Dahili IMU için kart paketindeki Deneyap_IMU kütüphanesi: #include "lsm6dsm.h", LSM6DSM IMU; IMU.begin(); IMU.readFloatAccelX(), IMU.readTempC().',
+          'temperatureRead() ortam değil ÇİP sıcaklığıdır; ortam sıcaklığı için IMU.readTempC() ya da harici sensör kullan.'
+        ]
+      },
+      {
+        id: 'deneyap_kart_v2',
+        name: 'Deneyap Kart v2',
+        fqbnMatch: ['deneyap:esp32:deneyapkartv2'],
+        architecture: 'ESP32-S3 (Xtensa Dual-Core LX7 @ 240MHz)',
+        voltage: '3.3V (5V Toleranssız)',
+        clockSpeed: '240 MHz',
+        flashRam: '512KB SRAM (Flash/PSRAM karta göre)',
+        features: [
+          'Dahili adreslenebilir RGB LED (RGB_BUILTIN, GPIO 46)',
+          'Dahili Kullanıcı Butonu (GPKEY = GPIO 0)',
+          'Kamera Konnektörü',
+          'Native USB, Wi-Fi & Bluetooth LE'
+        ],
+        pins: ['D0 - D29', 'A0 - A17', 'LED_BUILTIN / RGB_BUILTIN', 'GPKEY', 'SDA (47)', 'SCL (21)'],
+        rules: ['Dahili RGB LED: neopixelWrite(RGB_BUILTIN, r, g, b). Adafruit_NeoPixel kullanılırsa pin 46 verilmeli (LED_BUILTIN sanal pindir).']
+      },
+      {
+        id: 'deneyap_1a',
+        name: 'Deneyap Kart 1A',
+        fqbnMatch: ['deneyap:esp32:deneyapkart1a'],
+        architecture: 'ESP32 (Xtensa Dual-Core LX6 @ 240MHz)',
+        voltage: '3.3V (5V Toleranssız)',
+        clockSpeed: '240 MHz',
+        flashRam: '520KB SRAM (Flash/PSRAM karta göre)',
+        features: [
+          'Dahili adreslenebilir RGB LED (RGB_BUILTIN, GPIO 13)',
+          'Dahili Kullanıcı Butonu (GPKEY = GPIO 0)',
+          'Kamera Konnektörü',
+          'Wi-Fi & Bluetooth',
+          'Dahili ortam sensörü YOK (temperatureRead yalnızca çip sıcaklığıdır)'
+        ],
+        pins: ['D0 - D15', 'A0 - A5', 'LED_BUILTIN / RGB_BUILTIN', 'GPKEY', 'SDA (4)', 'SCL (15)'],
+        rules: [
+          'Dahili RGB LED: neopixelWrite(RGB_BUILTIN, r, g, b). Adafruit_NeoPixel kullanılırsa pin 13 verilmeli (LED_BUILTIN sanal pindir).',
+          'Ortam sıcaklığı/nem ölçmek için harici sensör (ör. DHT11/22, SHT3x, BME280) gerekir; temperatureRead() çipin iç sıcaklığıdır.'
         ]
       },
       {
         id: 'deneyap_1a_v2',
         name: 'Deneyap Kart 1A v2',
-        fqbnMatch: ['deneyapkart1av2'],
-        architecture: 'ESP32-S3 (Xtensa Dual-Core LX7 @ 240MHz + AI Vektör)',
+        fqbnMatch: ['deneyap:esp32:deneyapkart1av2'],
+        architecture: 'ESP32-S3 (Xtensa Dual-Core LX7 @ 240MHz)',
         voltage: '3.3V (5V Toleranssız)',
         clockSpeed: '240 MHz',
-        flashRam: '8MB Flash / 2MB PSRAM / 512KB SRAM',
+        flashRam: '512KB SRAM (Flash/PSRAM karta göre)',
         features: [
-          'Dahili 6-Eksen IMU (LSM6DSM)',
-          'Dahili RGB LED (D_RGB)',
-          'Dahili Kullanıcı Butonu (GPKEY)',
-          'Dahili USB-C Native USB Serial/JTAG',
-          'Wi-Fi 2.4GHz & BLE 5.0'
+          'Dahili adreslenebilir RGB LED (RGB_BUILTIN, GPIO 48)',
+          'Dahili Kullanıcı Butonu (GPKEY = GPIO 0)',
+          'Kamera Konnektörü',
+          'Native USB, Wi-Fi & Bluetooth LE'
         ],
-        pins: [
-          'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7',
-          'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14', 'D15',
-          'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7',
-          'D_RGB', 'GPKEY', 'SDA (D4)', 'SCL (D5)', 'TX', 'RX'
-        ],
-        rules: [
-          'ESP32-S3 çekirdeğidir, USB Serial JTAG destekler.',
-          'IMU ve RGB LED Deneyap SDK 2.x ile tam uyumludur.'
-        ]
+        pins: ['D0 - D19', 'A0 - A8', 'LED_BUILTIN / RGB_BUILTIN', 'GPKEY', 'SDA (47)', 'SCL (21)'],
+        rules: ['Dahili RGB LED: neopixelWrite(RGB_BUILTIN, r, g, b). Adafruit_NeoPixel kullanılırsa pin 48 verilmeli (LED_BUILTIN sanal pindir).']
       },
       {
         id: 'deneyap_g',
         name: 'Deneyap Kart G',
-        fqbnMatch: ['deneyapkartg'],
+        fqbnMatch: ['deneyap:esp32:deneyapkartg'],
         architecture: 'ESP32-C3 (32-bit RISC-V Tek Çekirdek @ 160MHz)',
         voltage: '3.3V',
         clockSpeed: '160 MHz',
-        flashRam: '4MB Flash / 400KB SRAM',
+        flashRam: '400KB SRAM (Flash karta göre)',
         features: [
-          'Dahili Sıcaklık & Bağıl Nem Sensörü (SHTC3)',
-          'Dahili I2C Qwiic Soketi',
-          'Dahili Kullanıcı Butonu (GPKEY)',
-          'Dahili RGB LED (LEDR, LEDG, LEDB)',
-          'Wi-Fi 4 & BLE 5.0'
+          'Dahili adreslenebilir RGB LED (RGB_BUILTIN, GPIO 10)',
+          'Dahili Kullanıcı Butonu (GPKEY = GPIO 9)',
+          'Wi-Fi & Bluetooth LE'
         ],
-        pins: [
-          'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8',
-          'A0', 'A1', 'A2', 'A3', 'A4',
-          'GPKEY', 'LEDR', 'LEDG', 'LEDB', 'SDA', 'SCL', 'TX', 'RX'
-        ],
+        pins: ['D0 - D6', 'A0 - A5', 'LED_BUILTIN / RGB_BUILTIN', 'GPKEY (9)', 'SDA (8)', 'SCL (2)'],
         rules: [
-          'RISC-V mimarisine sahiptir.',
-          'Dahili SHTC3 sensörü Wire (I2C) hattı üzerinden okunur.'
+          'RISC-V tek çekirdeklidir.',
+          'Dahili RGB LED: neopixelWrite(RGB_BUILTIN, r, g, b). Adafruit_NeoPixel kullanılırsa pin 10 verilmeli (LED_BUILTIN sanal pindir).',
+          'Buton GPIO 9 üzerindedir (GPIO 0 DEĞİL): pinMode(GPKEY, INPUT_PULLUP).'
         ]
       },
       {
         id: 'deneyap_mini',
-        name: 'Deneyap Mini / Mini v2',
-        fqbnMatch: ['deneyapmini', 'deneyapminiv2'],
-        architecture: 'ESP32-S2 / S3 Kompakt Çekirdek @ 240MHz',
+        name: 'Deneyap Mini',
+        fqbnMatch: ['deneyap:esp32:deneyapmini'],
+        architecture: 'ESP32-S2 (Xtensa Tek Çekirdek LX7 @ 240MHz)',
         voltage: '3.3V',
         clockSpeed: '240 MHz',
-        flashRam: '4MB Flash / 320KB SRAM',
+        flashRam: '320KB SRAM (Flash karta göre)',
         features: [
-          'Ultra Kompakt Boyut',
-          'Dahili Adreslenebilir RGB LED',
-          'Dahili Buton (GPKEY)',
-          'Qwiic / I2C Konnektörü'
+          'Ayrık RGB LED: LEDR (GPIO 34), LEDG (GPIO 33), LEDB = LED_BUILTIN (GPIO 35)',
+          'Dahili Kullanıcı Butonu (GPKEY = GPIO 0)',
+          'Native USB, Wi-Fi'
         ],
-        pins: [
-          'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9',
-          'A0', 'A1', 'A2', 'A3', 'A4', 'A5',
-          'D_RGB', 'GPKEY', 'SDA', 'SCL'
-        ],
+        pins: ['D0 - D16', 'A0 - A7', 'LEDR', 'LEDG', 'LEDB / LED_BUILTIN', 'GPKEY', 'SDA (36)', 'SCL (37)'],
         rules: [
-          'Küçük form faktörü sebebiyle pin sayısı kısıtlıdır.',
-          '3.3V mantık seviyesine dikkat edilmelidir.'
+          'Dahili LED adreslenebilir DEĞİLDİR: LEDR/LEDG/LEDB pinlerini digitalWrite ya da PWM ile ayrı ayrı sür; neopixelWrite kullanma.',
+          'ESP32-S2 Bluetooth içermez.'
+        ]
+      },
+      {
+        id: 'deneyap_mini_v2',
+        name: 'Deneyap Mini v2',
+        fqbnMatch: ['deneyap:esp32:deneyapminiv2'],
+        architecture: 'ESP32-S2 (Xtensa Tek Çekirdek LX7 @ 240MHz)',
+        voltage: '3.3V',
+        clockSpeed: '240 MHz',
+        flashRam: '320KB SRAM (Flash karta göre)',
+        features: [
+          'Dahili adreslenebilir RGB LED (RGB_BUILTIN, GPIO 33)',
+          'Dahili Kullanıcı Butonu (GPKEY = GPIO 0)',
+          'Native USB, Wi-Fi'
+        ],
+        pins: ['D0 - D14', 'A0 - A7', 'LED_BUILTIN / RGB_BUILTIN', 'GPKEY', 'SDA (36)', 'SCL (37)'],
+        rules: [
+          'Dahili RGB LED: neopixelWrite(RGB_BUILTIN, r, g, b). Adafruit_NeoPixel kullanılırsa pin 33 verilmeli (LED_BUILTIN sanal pindir).',
+          'ESP32-S2 Bluetooth içermez.'
         ]
       },
       {
@@ -188,7 +221,7 @@ export const SABIT_KART_PROFILLERI: BoardProfileInfo[] = [
     pins: ['GPIO 0 - 39 (GPIO 34-39 YALNIZCA GİRİŞ)', 'I2C (SDA: 21, SCL: 22)', 'SPI (MOSI: 23, MISO: 19, SCK: 18)'],
     libraries: ['WiFi.h', 'WebServer.h', 'Preferences.h', 'BLEDevice.h', 'HTTPClient.h'],
     rules: [
-      "analogWrite yerine modern 'ledcAttach' ve 'ledcWrite' kullan.",
+      "PWM: ESP32 Arduino 3.x çekirdeğinde ledcAttach(pin, frekans, çözünürlük) + ledcWrite(pin, değer); 2.x çekirdeğinde ledcSetup + ledcAttachPin + ledcWrite(kanal, değer). Kurulu sürümü kart kimliğindeki API listesinden kontrol et.",
       "EEPROM yerine modern #include <Preferences.h> tercih et.",
       'GPIO 34, 35, 36, 39 pinlerini output olarak atama (yalnızca giriştir).'
     ],
@@ -216,7 +249,7 @@ export const SABIT_KART_PROFILLERI: BoardProfileInfo[] = [
         rules: [
           'GPIO 34, 35, 36, 39 pinlerini output olarak atama (yalnızca giriştir, dahili pull-up yoktur).',
           'EEPROM yerine modern #include <Preferences.h> tercih et.',
-          "analogWrite yerine modern 'ledcAttach' ve 'ledcWrite' kullan."
+          "PWM: ESP32 Arduino 3.x çekirdeğinde ledcAttach(pin, frekans, çözünürlük) + ledcWrite(pin, değer); 2.x çekirdeğinde ledcSetup + ledcAttachPin + ledcWrite(kanal, değer). Kurulu sürümü kart kimliğindeki API listesinden kontrol et."
         ]
       },
       {
@@ -544,6 +577,71 @@ export const SABIT_KART_PROFILLERI: BoardProfileInfo[] = [
   }
 ]
 
+interface OzelAileVerisi {
+  models: BoardModelVariant[]
+  selectedModelId?: string
+  isCustom?: boolean
+  /** Kayıt anında var olan varsayılan model kimlikleri: sonradan eklenenler birleştirilir, silinenler geri gelmez */
+  gorulenVarsayilanlar?: string[]
+}
+
+/** `gorulenVarsayilanlar` alanından önceki kayıtlar için o zamanki varsayılan model kimlikleri */
+const ESKI_VARSAYILAN_KIMLIKLERI: Record<string, string[]> = {
+  deneyap: ['deneyap_1a', 'deneyap_1a_v2', 'deneyap_g', 'deneyap_mini', 'deneyap_kamera']
+}
+
+/** Eski varsayılan profillerde bulunan ve derlenmeyen kod ürettiren bilinen yanlış girdiler */
+const BILINEN_YANLIS_GIRDILER = [/\bD_RGB\b/,/#include\s*<deneyap\.h>/i]
+
+function bilinenYanlislariAyikla(m: BoardModelVariant): BoardModelVariant {
+  const temiz = (liste?: string[]): string[] | undefined =>
+    liste?.filter((x) => !BILINEN_YANLIS_GIRDILER.some((d) => d.test(x)))
+  return { ...m, pins: temiz(m.pins) ?? [], features: temiz(m.features) ?? [], rules: temiz(m.rules) }
+}
+
+/**
+ * Kullanıcı kaydındaki modelleri güncel varsayılanlarla birleştirir: elle değiştirilmemiş kopyalar
+ * güncel varsayılanla yenilenir, kayıttan sonra eklenen varsayılanlar eklenir, özel modellerden
+ * yalnızca bilinen yanlış girdiler ayıklanır.
+ */
+export function modelleriBirlestir(family: string, ozel: OzelAileVerisi): BoardModelVariant[] {
+  const varsayilanlar = SABIT_KART_PROFILLERI.find((p) => p.family === family)?.models ?? []
+  const kopya = (m: BoardModelVariant): BoardModelVariant => JSON.parse(JSON.stringify(m))
+  const birlesik = ozel.models.map((m) => {
+    if (m.isCustom) return bilinenYanlislariAyikla(m)
+    const guncel = varsayilanlar.find((d) => d.id === m.id)
+    return guncel ? kopya(guncel) : bilinenYanlislariAyikla(m)
+  })
+  const gorulen = new Set(ozel.gorulenVarsayilanlar ?? ESKI_VARSAYILAN_KIMLIKLERI[family] ?? varsayilanlar.map((d) => d.id))
+  for (const d of varsayilanlar) {
+    if (!gorulen.has(d.id) && !birlesik.some((m) => m.id === d.id)) birlesik.push(kopya(d))
+  }
+  return birlesik
+}
+
+/**
+ * FQBN'e uyan modeli bulur. Önce tam eşleşme (3 parçalı FQBN ya da yalnız kart kimliği; seçenekli
+ * girdiler alt dize), yoksa eski alt dize eşleşmesi. Eskiden yalnız alt dize kullanıldığı için
+ * 'deneyapkart' girdisi Kart G / 1A v2 / Kart v2'yi de yakalıyordu.
+ */
+export function modeliEslestir(modeller: BoardModelVariant[], fqbn: string): BoardModelVariant | undefined {
+  const f = fqbn.toLowerCase()
+  if (!f) return undefined
+  const parcalar = f.split(':')
+  const uc = parcalar.slice(0, 3).join(':')
+  const kartId = parcalar[2] ?? ''
+  const tam = modeller.find((m) =>
+    m.fqbnMatch?.some((g) => {
+      const e = g.toLowerCase()
+      const n = e.split(':').length
+      if (n >= 4) return f.includes(e)
+      if (n === 3) return uc === e
+      return kartId === e
+    })
+  )
+  return tam ?? modeller.find((m) => m.fqbnMatch?.some((g) => f.includes(g.toLowerCase())))
+}
+
 /**
  * Gömülü Sistemler ve Kart Donanım Becerileri (Skills) Motoru.
  *
@@ -556,7 +654,7 @@ export const SABIT_KART_PROFILLERI: BoardProfileInfo[] = [
  */
 export class BoardSkillEngine {
   private customProfilesFile: string | null = null
-  private customData: Record<string, { models: BoardModelVariant[]; selectedModelId?: string; isCustom?: boolean }> = {}
+  private customData: Record<string, OzelAileVerisi> = {}
 
   constructor(
     private arduinoCliService?: ArduinoCliService,
@@ -602,7 +700,7 @@ export class BoardSkillEngine {
     for (const p of profiles) {
       const custom = this.customData[p.family]
       if (custom && Array.isArray(custom.models) && custom.models.length > 0) {
-        p.models = custom.models
+        p.models = modelleriBirlestir(p.family, custom)
         p.selectedModelId = custom.selectedModelId || custom.models[0].id
         p.isCustom = true
 
@@ -639,6 +737,8 @@ export class BoardSkillEngine {
         isCustom: true
       }
     }
+    this.customData[family].gorulenVarsayilanlar =
+      SABIT_KART_PROFILLERI.find((x) => x.family.toLowerCase() === family.toLowerCase())?.models.map((m) => m.id) ?? []
 
     const idx = this.customData[family].models.findIndex((m) => m.id === model.id)
     model.isCustom = true
@@ -720,10 +820,28 @@ export class BoardSkillEngine {
   }
 
   /**
-   * Seçili karta ait mimari ve donanım becerilerini sistem promptuna enjekte edilecek metin olarak üretir.
-   * Kullanıcının değiştirdiği pin haritası ve özel kuralları doğrudan dahil eder.
+   * Seçili kartın kimlik kartını kurulu çekirdekten okur (pinler, dahili donanım, çekirdek API'si).
+   * Çekirdek kurulu değilse veya okunamazsa boş döner.
    */
-  async getBoardSkillProfile(boardContext?: BoardContext): Promise<string> {
+  async getBoardIdentity(boardContext?: BoardContext, secenek: { kisa?: boolean } = {}): Promise<string> {
+    const fqbn = boardContext?.fqbn?.trim()
+    const dataDir = this.arduinoCliService?.getDataDir?.()
+    if (!fqbn || !dataDir) return ''
+    try {
+      const kimlik = await kartKimligiOku(dataDir, fqbn)
+      return kimlik ? kartKimligiMetni(kimlik, secenek) : ''
+    } catch (err) {
+      console.warn('[BoardSkillEngine] Kart kimliği okunamadı:', err)
+      return ''
+    }
+  }
+
+  /**
+   * Seçili karta ait mimari ve donanım becerilerini sistem promptuna enjekte edilecek metin olarak üretir.
+   * Kurulu çekirdekten okunan kart kimliği en başa konur; varsa elle yazılmış pin/özellik listesinin
+   * yerini alır (derleyicinin gördüğü tanımlar esastır). Kullanıcının özel kuralları her zaman eklenir.
+   */
+  async getBoardSkillProfile(boardContext?: BoardContext, secenek: { kisa?: boolean } = {}): Promise<string> {
     const profiles = this.getAllBoardProfiles()
     const family = this.detectBoardFamily(boardContext)
     const profile =
@@ -737,8 +855,8 @@ export class BoardSkillEngine {
       const fqbn = (boardContext.fqbn || '').toLowerCase()
       const name = (boardContext.name || '').toLowerCase()
 
-      // 1. FQBN eşleşmesi
-      const fqbnMatch = profile.models.find((m) => m.fqbnMatch?.some((f) => fqbn.includes(f.toLowerCase())))
+      // 1. FQBN eşleşmesi (önce tam)
+      const fqbnMatch = modeliEslestir(profile.models, fqbn)
       if (fqbnMatch) {
         matchedModel = fqbnMatch
       } else {
@@ -756,21 +874,33 @@ export class BoardSkillEngine {
       }
     }
 
-    let baseProfile = `[HEDEF KART DONANIM VE MİMARİ BİLGİSİ: ${profile.name} -> ${matchedModel.name}]
-- Model / Çekirdek: ${matchedModel.architecture || profile.architecture}
-- Mantık Voltajı: ${matchedModel.voltage || profile.voltage} (DİKKAT: 3.3V kartlara 5V bağlamayınız!)
-- Saat Hızı: ${matchedModel.clockSpeed || profile.clockSpeed}
-- Bellek Kapasitesi: ${matchedModel.flashRam || profile.flashRam}
-- Kullanılabilir Pin Haritası (Kullanıcının Tanımladığı Pinler):
-  ${matchedModel.pins.join(', ')}
-- Öne Çıkan Donanım Özellikleri:
-${(matchedModel.features || profile.features).map((f) => '  * ' + f).join('\n')}
-- Mimari ve Kodlama Kuralları:
-${(matchedModel.rules || profile.rules || []).map((r) => '  * ' + r).join('\n')}`
+    const kimlik = await this.getBoardIdentity(boardContext, secenek)
+    const satirlar = [
+      `[HEDEF KART GENEL PROFİLİ: ${profile.name} -> ${matchedModel.name}]`,
+      `- Model / Çekirdek: ${matchedModel.architecture || profile.architecture}`,
+      `- Mantık Voltajı: ${matchedModel.voltage || profile.voltage} (DİKKAT: 3.3V kartlara 5V bağlamayınız!)`,
+      `- Saat Hızı: ${matchedModel.clockSpeed || profile.clockSpeed}`,
+      `- Bellek Kapasitesi: ${matchedModel.flashRam || profile.flashRam}`
+    ]
+    if (!kimlik || matchedModel.isCustom) {
+      satirlar.push(
+        kimlik
+          ? `- Kullanıcının not ettiği pinler (kart kimliğinde olmayan bir adı #define etmeden kullanma):\n  ${matchedModel.pins.join(', ')}`
+          : `- Kullanılabilir Pin Haritası:\n  ${matchedModel.pins.join(', ')}`
+      )
+    }
+    if (!kimlik) {
+      satirlar.push(`- Öne Çıkan Donanım Özellikleri:\n${(matchedModel.features || profile.features).map((f) => '  * ' + f).join('\n')}`)
+    }
+    satirlar.push(`- Mimari ve Kodlama Kuralları:\n${(matchedModel.rules || profile.rules || []).map((r) => '  * ' + r).join('\n')}`)
+    let baseProfile = satirlar.join('\n')
 
     if (matchedModel.isCustom) {
-      baseProfile += `\n- [ÖZEL KULLANICI MODELİ / PİN YAPISI]: Bu kart modeli ve pinleri kullanıcı tarafından özel olarak yapılandırılmıştır. Yukarıdaki pin isimlerini ve donanım kısıtlarını kod üretirken kesinlikle baz alınız.`
+      baseProfile += kimlik
+        ? `\n- [ÖZEL KULLANICI MODELİ]: Bu model kullanıcı tarafından düzenlendi; kart kimliğiyle çelişen bir pin bilgisi olursa kart kimliği (derleyicinin gördüğü) geçerlidir.`
+        : `\n- [ÖZEL KULLANICI MODELİ / PİN YAPISI]: Bu kart modeli ve pinleri kullanıcı tarafından özel olarak yapılandırılmıştır. Yukarıdaki pin isimlerini ve donanım kısıtlarını kod üretirken kesinlikle baz alınız.`
     }
+    if (kimlik) baseProfile = `${kimlik}\n\n${baseProfile}`
 
     // Kullanıcının eklediği özel mimari kuralları varsa bağlama ekle
     if (this.customSkillService) {
