@@ -89,6 +89,36 @@ describe('yanitKalitesi', () => {
   it('kod kaydı olmayan eski yanıt izsizdir', () => {
     expect(yanitKalitesi({ id: 'x', rol: 'asistan', metin: 'eski', timestamp: 0 }, undefined, SEC)).toBe('izsiz')
   })
+  it('kalite notu (karta uygun olmayan kod, arama döngüsü) olan yanıt derlense de öğretilmez', () => {
+    for (const not of ['anlamsal-uyari', 'arama-butcesi'] as const) {
+      const m = kodYanit()
+      m.egitimIzi = { ...m.egitimIzi!, kaliteNotlari: [not] }
+      expect(yanitKalitesi(m, undefined, SEC), not).toBe('zayif')
+    }
+  })
+  it('kaliteNotu ize yalnızca bir kez ve modele gösterilen adımların dışında eklenir', () => {
+    const iz = new EgitimIzKaydedici('m', 'b')
+    iz.asistan('x', [])
+    expect(iz.sonuc()!.kaliteNotlari).toBeUndefined()
+    iz.kaliteNotu('anlamsal-uyari')
+    iz.kaliteNotu('anlamsal-uyari')
+    const s = iz.sonuc()!
+    expect(s.kaliteNotlari).toEqual(['anlamsal-uyari'])
+    expect(s.adimlar).toHaveLength(1)
+  })
+  it('kalite notlu yanıt OpenAI satırında weight 0 alır, Gemma dosyasına hiç girmez', () => {
+    const notlu = kodYanit()
+    notlu.egitimIzi = { ...notlu.egitimIzi!, kaliteNotlari: ['anlamsal-uyari'] }
+    const o = oturum([kullanici('a'), kodYanit(), kullanici('b'), notlu])
+    const r = oturumuSatiraCevir(o, 'S', ARACLAR, ayni, SEC)!
+    expect(r.sayac).toMatchObject({ iyiYanit: 1, zayifYanit: 1 })
+    // Sondaki öğretilmeyen tur satırdan atılır; kalsaydı ağırlığı 0 olurdu
+    const bYeri = r.satir.messages.findIndex((m) => m.role === 'user' && m.content === 'b')
+    const bSonrasi = bYeri < 0 ? [] : r.satir.messages.slice(bYeri)
+    expect(bSonrasi.filter((m) => m.role === 'assistant' && (m as { weight: number }).weight === 1)).toHaveLength(0)
+    const g = oturumuGemmayaCevir(o, 'S', ARACLAR, ayni, { yalnizcaKodlu: false, bicim: 'gemma4' })
+    expect(JSON.stringify(g)).not.toContain('"b"')
+  })
   it('yalnızca kodlu seçeneğinde kodsuz açıklama öğretilmez', () => {
     const iz = new EgitimIzKaydedici('m', '')
     iz.asistan('PWM şöyle çalışır…', [])

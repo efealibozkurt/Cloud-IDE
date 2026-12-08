@@ -1,4 +1,4 @@
-import type { EgitimIzAdimi, EgitimIzi } from '@shared/types'
+import type { EgitimIzAdimi, EgitimIzi, EgitimKaliteNotu } from '@shared/types'
 import type { ToolCall } from './llmTypes'
 
 /** Bir yanıtın izi en fazla bu kadar yer kaplar; sohbet dosyaları şişmesin */
@@ -25,6 +25,7 @@ function argumanlariKirp(a: Record<string, unknown>): Record<string, unknown> {
  */
 export class EgitimIzKaydedici {
   private adimlar: EgitimIzAdimi[] = []
+  private notlar: EgitimKaliteNotu[] = []
 
   constructor(
     private model: string,
@@ -53,6 +54,11 @@ export class EgitimIzKaydedici {
     this.adimlar.push({ tur: 'geribildirim', metin: kirp(metin, CIKTI_SINIRI) })
   }
 
+  /** Modele gösterilmeyen kalite notu ekler (eğitim verisinde yanıtın öğretilmemesi için) */
+  kaliteNotu(not: EgitimKaliteNotu): void {
+    if (!this.notlar.includes(not)) this.notlar.push(not)
+  }
+
   /** Boyut sınırına sığan izi döndürür; hiç asistan adımı yoksa ya da sığmıyorsa undefined */
   sonuc(): EgitimIzi | undefined {
     if (!this.adimlar.some((a) => a.tur === 'asistan')) return undefined
@@ -60,7 +66,8 @@ export class EgitimIzKaydedici {
       model: this.model,
       kart: this.kart,
       baglam: kirp(this.baglam, BAGLAM_SINIRI),
-      adimlar: this.adimlar
+      adimlar: this.adimlar,
+      ...(this.notlar.length ? { kaliteNotlari: [...this.notlar] } : {})
     }
     if (JSON.stringify(iz).length <= IZ_SINIRI) return iz
     // Önce araç çıktıları kısaltılır (dosya okuma sonuçları gibi); yazılan kod korunur

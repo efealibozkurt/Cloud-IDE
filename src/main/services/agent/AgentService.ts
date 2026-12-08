@@ -213,7 +213,14 @@ export class AgentService {
       sureMs: 0
     }
     // Araç bağlamının durumu; bitir() bütçe ölçümünü buradan okur
-    const durum = { derlenmemis: new Set<string>(), derlemeSayaci: 0, ardisikBilgi: 0, aramalar: new Set<string>(), atlananBilgi: 0 }
+    const durum = {
+      derlenmemis: new Set<string>(),
+      derlemeSayaci: 0,
+      ardisikBilgi: 0,
+      aramalar: new Set<string>(),
+      atlananBilgi: 0,
+      sonAnlamsalUyari: false
+    }
     await this.calismaOncesiAnlikGoruntu(params.workspace.sketchPaths)
     const cp = this.checkpoints.baslat()
     const ws = new AgentWorkspace(this.d.sketchbookDir, this.d.sketchService, cp)
@@ -229,6 +236,9 @@ export class AgentService {
       kullanim.basarisizDerleme = adimlar.filter((a) => a.name === 'compile' && !a.ok).length
       kullanim.atlananArama = durum.atlananBilgi
       kullanim.sureMs = Date.now() - baslangic
+      // Eğitim kalite kapısı: modele gösterilmez, yalnızca yanıtın öğretilip öğretilmeyeceğini belirler
+      if (durum.sonAnlamsalUyari) iz?.kaliteNotu('anlamsal-uyari')
+      if (durum.atlananBilgi > 0) iz?.kaliteNotu('arama-butcesi')
       console.info(`[AgentService] Kullanım (${runId}): ${JSON.stringify(kullanim)}`)
       emit({
         runId,

@@ -795,7 +795,14 @@ export interface EgitimIzi {
   adimlar: EgitimIzAdimi[]
   /** Boyut sınırı yüzünden araç çıktıları kısaltıldıysa */
   kisaltildi?: boolean
+  /**
+   * Modele gösterilmeyen kalite notları: yanıt doğru olsa bile öğretilmemesi gerektiğini söyler
+   * (ör. kod derlendi ama karta uygun değil; gereksiz arama döngüsü bütçeye takıldı).
+   */
+  kaliteNotlari?: EgitimKaliteNotu[]
 }
+
+export type EgitimKaliteNotu = 'anlamsal-uyari' | 'arama-butcesi'
 
 export interface ChatSession {
   id: string

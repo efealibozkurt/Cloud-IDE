@@ -535,6 +535,8 @@ describe('AgentService uçtan uca (sahte model sunucusu)', () => {
     expect(bildirim).toContain('fiziksel pin 33')
     expect(olaylar.some((e) => e.type === 'status' && /karta uygun değil/.test(e.message))).toBe(true)
     expect(readFileSync(blinkIno, 'utf8')).toBe(dogru)
+    // Uyarı düzeltildi: yanıt eğitimde öğretilebilir
+    expect(done.egitimIzi?.kaliteNotlari).toBeUndefined()
   })
 
   it('model anlamsal uyarıyı görmezden gelirse döngüye girmez (en fazla bir geri bildirim)', async () => {
@@ -549,6 +551,8 @@ describe('AgentService uçtan uca (sahte model sunucusu)', () => {
     expect(sonIstek().match(/\[SİSTEM — ANLAMSAL DENETİM\]/g)).toHaveLength(1)
     // Modelin son açıklaması kullanıcıya ulaşır
     expect(sonIstek()).toContain('Yazdım.')
+    // Uyarı düzeltilmeden kaldı: yanıt eğitim verisinde öğretilmez
+    expect(done.egitimIzi?.kaliteNotlari).toEqual(['anlamsal-uyari'])
   })
 
   it('arka arkaya bilgi aramasını bütçeyle keser, tekrar aramayı çalıştırmaz ve bunu kullanımda sayar', async () => {
@@ -566,6 +570,7 @@ describe('AgentService uçtan uca (sahte model sunucusu)', () => {
     expect(araclar.filter((c) => /çalıştırılmadı/.test(c))).toHaveLength(1)
     expect(araclar[9]).toMatch(/KART KİMLİĞİ/)
     expect(done.usage?.atlananArama).toBe(2)
+    expect(done.egitimIzi?.kaliteNotlari).toEqual(['arama-butcesi'])
   })
 
   it('derleme kilidi doluysa (UI derliyor) araç hata döner, agent çökmez', async () => {

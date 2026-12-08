@@ -97,6 +97,8 @@ export function yanitKalitesi(m: ChatMessage, sonrakiKullanici: ChatMessage | un
   if (!m.egitimIzi) return 'izsiz'
   if (m.isError || m.undone || YARIM_KALDI.test(m.metin)) return 'zayif'
   if (sonrakiKullanici && sikayetMi(sonrakiKullanici.metin)) return 'zayif'
+  // Kod derlense de karta uygun değilse ya da model gereksiz arama döngüsüne girdiyse öğretilmez
+  if (m.egitimIzi.kaliteNotlari?.length) return 'zayif'
   const yazdi = yazdiMi(m.egitimIzi.adimlar)
   if (yazdi) {
     // Kod yazdıysa son derlemesi başarılı olmalı; hiç derlenmediyse doğrulanmamış sayılır

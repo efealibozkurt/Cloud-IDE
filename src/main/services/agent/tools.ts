@@ -372,6 +372,8 @@ export interface ToolContext {
     aramalar: Set<string>
     /** Bütçe nedeniyle çalıştırılmayan bilgi aracı çağrısı sayısı (ölçüm) */
     atlananBilgi: number
+    /** Son başarılı derlemede anlamsal uyarı kaldı mı (eğitim verisi kalite kapısı için) */
+    sonAnlamsalUyari: boolean
   }
   /** Kullanıcının son isteği (niyet gerektiren anlamsal denetimler için) */
   istek?: string
@@ -910,6 +912,7 @@ export async function derle(
     if (sonuc.success) await ctx.derlemeyiKaydet?.(klasor, fqbn, sonuc)
     ctx.durum.derlenmemis.delete(klasor)
     const denetim = await sketchiDenetle(ctx, klasor, fqbn, sonuc)
+    if (sonuc.success) ctx.durum.sonAnlamsalUyari = denetim.uyarilar.length > 0
     const ek = denetimMetni(denetim)
     return {
       sonuc,
