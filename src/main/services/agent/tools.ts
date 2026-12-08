@@ -18,6 +18,9 @@ import { anlamsalDenetle, denetimMetni, type DenetimSonucu } from './anlamsalDen
 // Araç tanımları (tüm sağlayıcılara aynı şema gönderilir)
 // ────────────────────────────────────────────────────────────────────────
 
+/** search_docs sonucunun modele dönen azami karakter sayısı */
+export const ARAMA_SONUC_SINIRI = 9000
+
 export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'list_workspace',
@@ -137,7 +140,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'search_docs',
     description:
-      'Yerel bilgi tabanında (kurulu kütüphanelerin API imzaları, örnek kodlar, kart bilgileri, kullanıcı becerileri) arar. Bir kütüphanenin/kartın API\'sinden emin değilsen KOD YAZMADAN önce çağır.',
+      'Yerel bilgi tabanında (kurulu kütüphanelerin API imzaları, örnek kodlar, kullanıcı becerileri) arar. Bir KÜTÜPHANENİN API\'sinden emin değilsen kod yazmadan önce bir iki kez çağır. Kartın pin/LED/buton/çekirdek API bilgisi sistem mesajındaki KART KİMLİĞİNDE; onu burada arama.',
     parameters: {
       type: 'object',
       properties: {
@@ -153,7 +156,7 @@ export const TOOL_DEFS: ToolDef[] = [
   },
   {
     name: 'get_board_info',
-    description: 'Seçili kartın pin haritası, voltajı, mimari kuralları ve kullanıcı özel kurallarını döner.',
+    description: 'Seçili kartın kimliğini (pinler, dahili LED/buton, çekirdek API), voltajını ve kurallarını döner. Bu bilgi sistem mesajında zaten var; yalnızca kart değiştiyse çağır.',
     parameters: { type: 'object', properties: {} }
   },
   {
@@ -363,6 +366,12 @@ export interface ToolContext {
     /** Son derlemeden beri değişen sketch klasörleri */
     derlenmemis: Set<string>
     derlemeSayaci: number
+    /** Arada yazma/derleme olmadan art arda yapılan bilgi aracı çağrısı sayısı */
+    ardisikBilgi: number
+    /** Yapılmış search_docs aramalarının imzaları (tekrar aramayı çalıştırmamak için) */
+    aramalar: Set<string>
+    /** Bütçe nedeniyle çalıştırılmayan bilgi aracı çağrısı sayısı (ölçüm) */
+    atlananBilgi: number
   }
   /** Kullanıcının son isteği (niyet gerektiren anlamsal denetimler için) */
   istek?: string
@@ -945,8 +954,9 @@ async function searchDocs(ctx: ToolContext, a: Record<string, unknown>): Promise
   return {
     ok: true,
     label: `Belge arandı: ${q.slice(0, 40)}`,
+    // Her arama sonucu konuşma geçmişinde kalır ve sonraki her istekte yeniden gönderilir: 5 parça için 9000 karakter yeter
     output: metin.trim()
-      ? kisalt(metin, ctx.maksSonucKarakter)
+      ? kisalt(metin, Math.min(ctx.maksSonucKarakter, ARAMA_SONUC_SINIRI))
       : 'Yerel bilgi tabanında alakalı sonuç bulunamadı. Kendi bilginle devam et ama API adlarından emin değilsen derleyip doğrula.'
   }
 }

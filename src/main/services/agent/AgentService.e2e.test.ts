@@ -551,6 +551,23 @@ describe('AgentService uçtan uca (sahte model sunucusu)', () => {
     expect(sonIstek()).toContain('Yazdım.')
   })
 
+  it('arka arkaya bilgi aramasını bütçeyle keser, tekrar aramayı çalıştırmaz ve bunu kullanımda sayar', async () => {
+    // Ölçümdeki gerçek desen: model tanımsız bir makroyu anlamak için yazmadan/derlemeden sürekli arar
+    kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'search_docs', args: { query: 'Deneyap D_RGB' } }] })
+    kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'search_docs', args: { query: 'd_rgb deneyap' } }] }) // aynı arama
+    for (let i = 0; i < 8; i++) kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'search_docs', args: { query: `rgb sorusu ${i}` } }] })
+    kuyruk.push({ tur: 'metin', metin: 'Tamam, yazıyorum.' })
+    const { done } = await kos(servisKur('full-auto'), 'rgb yak')
+    expect(done.ok).toBe(true)
+    const araclar = istekler[istekler.length - 1].messages.filter((m) => m.role === 'tool').map((m) => m.content ?? '')
+    expect(araclar).toHaveLength(10)
+    expect(araclar[1]).toMatch(/zaten yaptın/)
+    // 1 + 8 farklı arama: 8 tanesi bütçe içinde, 9. reddedilir
+    expect(araclar.filter((c) => /çalıştırılmadı/.test(c))).toHaveLength(1)
+    expect(araclar[9]).toMatch(/KART KİMLİĞİ/)
+    expect(done.usage?.atlananArama).toBe(2)
+  })
+
   it('derleme kilidi doluysa (UI derliyor) araç hata döner, agent çökmez', async () => {
     kilitHatasi = 'Zaten devam eden bir derleme veya yükleme işlemi var'
     kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'compile', args: {} }] })

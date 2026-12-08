@@ -20,6 +20,54 @@ export const YAZMA_ARACLARI = new Set([
 /** Aynı çağrı bu sayıya ulaşınca (compile hariç) reddedilir: model aynı şeyi döngüye alıyor demektir. */
 export const TEKRAR_SINIRI = 4
 
+/** Yalnızca bilgi toplayan (dosyaya dokunmayan, derlemeyen) araçlar */
+export const BILGI_ARACLARI = new Set(['search_docs', 'search_code', 'search_libraries', 'get_board_info', 'list_workspace'])
+
+/**
+ * Arka arkaya bu kadar bilgi aracı çağrısından sonra (arada yazma/derleme yoksa) yenileri reddedilir.
+ * Ölçümde modeller tanımsız bir makroyu (D_RGB) doğrulamak için 30+ arama yapıp hiç derlemeden
+ * zaman aşımına uğradı; derleyici + kart ipucu bu soruyu tek adımda yanıtlar.
+ */
+export const ARDISIK_BILGI_SINIRI = 8
+
+/** search_docs sorgusunu karşılaştırma için sadeleştirir: küçük harf, noktalama yok, kelime sırası önemsiz */
+export function sorguImzasi(sorgu: string, kaynak = ''): string {
+  const kelimeler = sorgu
+    .toLocaleLowerCase('tr')
+    .replace(/[^\p{L}\p{N}_]+/gu, ' ')
+    .split(' ')
+    .filter(Boolean)
+  return `${kaynak}|${[...new Set(kelimeler)].sort().join(' ')}`
+}
+
+/**
+ * Bilgi aracı çağrısının bütçeye uyup uymadığını söyler; uymuyorsa modele dönecek açıklamayı verir.
+ * Yalnızca üretken çağrılar (dosya yazma/düzenleme, derleme) ardışık sayacı sıfırlar; read_file gibi
+ * diğerleri ne sayılır ne sıfırlar (aramayla okumayı sırayla yaparak bütçe aşılamasın).
+ */
+export function bilgiButcesi(durum: { ardisikBilgi: number; aramalar: Set<string> }, call: ToolCall): string | null {
+  if (!BILGI_ARACLARI.has(call.name)) {
+    if (YAZMA_ARACLARI.has(call.name) || call.name === 'compile') durum.ardisikBilgi = 0
+    return null
+  }
+  if (call.name === 'search_docs') {
+    const imza = sorguImzasi(String(call.args.query ?? ''), String(call.args.source ?? ''))
+    if (durum.aramalar.has(imza)) {
+      return 'Bu aramayı (aynı kelimelerle) zaten yaptın; sonuç yukarıda ve değişmeyecek. Elindeki bilgiyle kodu yaz ve compile ile doğrula.'
+    }
+    durum.aramalar.add(imza)
+  }
+  durum.ardisikBilgi++
+  if (durum.ardisikBilgi > ARDISIK_BILGI_SINIRI) {
+    return (
+      `Arka arkaya ${durum.ardisikBilgi - 1} bilgi araması yaptın ama hiç dosya yazmadın/derlemedin; bu arama çalıştırılmadı. ` +
+      'Kartın pin, LED, buton ve çekirdek API bilgisi sistem mesajındaki KART KİMLİĞİ bölümünde. Şimdi kodu yaz ve compile ile doğrula: ' +
+      'bir ad ya da fonksiyon kartta yoksa derleme hatasıyla birlikte doğrusunu söyleyen bir KART İPUCU gelir.'
+    )
+  }
+  return null
+}
+
 export interface AracSonucu {
   call: ToolCall
   cikti: string
@@ -55,6 +103,7 @@ export async function aracCagrilariniCalistir(cagrilar: ToolCall[], d: AdimBagim
     d.ctx.emit({ runId: d.runId, type: 'tool_start', callId: c.id, name: c.name, label: etiket })
 
     const { sayi, asildi } = tekrarMi(d.cagriSayac, c)
+    const butceAsimi = d.izinliAraclar.has(c.name) ? bilgiButcesi(d.ctx.durum, c) : null
 
     let ok: boolean
     let etiketSon = etiket
@@ -66,6 +115,10 @@ export async function aracCagrilariniCalistir(cagrilar: ToolCall[], d: AdimBagim
     } else if (asildi) {
       ok = false
       cikti = `UYARI: Aynı araç çağrısını ${sayi}. kez yapıyorsun ve sonuç değişmiyor. Farklı bir yaklaşım dene ya da kullanıcıya durumu açıkla.`
+    } else if (butceAsimi) {
+      ok = false
+      cikti = butceAsimi
+      d.ctx.durum.atlananBilgi++
     } else {
       const r = await aracCalistir(d.ctx, c.name, c.args)
       ok = r.ok

@@ -998,6 +998,8 @@ export interface AgentKullanim {
   basarisizDerleme: number
   /** Modele gönderilen sistem talimatının karakter uzunluğu */
   sistemKarakter: number
+  /** Bilgi arama bütçesi nedeniyle çalıştırılmayan araç çağrısı sayısı */
+  atlananArama: number
   sureMs: number
 }
 
