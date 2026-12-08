@@ -60,22 +60,26 @@ const HAZIR_DONANIM_SNIPPETLERI: Omit<RagChunk, 'id' | 'mtime'>[] = [
   {
     sourceFile: 'deneyap_imu_core.h',
     sourceOwner: 'Deneyap Core',
-    title: 'Deneyap Kart Dahili 6-Eksen IMU (LSM6DSM) İvmeölçer ve Jiroskop Kullanımı',
+    title: 'Deneyap Kart Dahili 6-Eksen IMU (LSM6DSM) İvmeölçer, Jiroskop ve Sıcaklık',
     boardFamily: 'deneyap',
-    content: `// Deneyap Dahili IMU Sensör Okuma
-#include <deneyap.h>
+    content: `// Deneyap Kart dahili IMU (LSM6DSM): ivme, jiroskop ve sensör sıcaklığı
+// Kütüphane Deneyap kart paketiyle gelir (Deneyap_IMU), ayrıca kurulum gerekmez.
+// Yalnızca IMU'lu kartlarda (Deneyap Kart) bulunur; 1A / Mini / G kartlarında dahili IMU yoktur.
+// "deneyap.h" ve hazır bir IMU nesnesi YOKTUR: nesneyi kendin tanımla.
+#include "lsm6dsm.h"
+
+LSM6DSM IMU;
+
 void setup() {
   Serial.begin(115200);
-  if (!IMU.begin()) { Serial.println("IMU baslatilamadi!"); while(1); }
+  IMU.begin();
 }
+
 void loop() {
-  float ax = IMU.readFloatAccelX();
-  float ay = IMU.readFloatAccelY();
-  float az = IMU.readFloatAccelZ();
-  float gx = IMU.readFloatGyroX();
-  float gy = IMU.readFloatGyroY();
-  float gz = IMU.readFloatGyroZ();
-  delay(100);
+  Serial.printf("Ivme [g] X=%.2f Y=%.2f Z=%.2f | ", IMU.readFloatAccelX(), IMU.readFloatAccelY(), IMU.readFloatAccelZ());
+  Serial.printf("Jiro [dps] X=%.2f Y=%.2f Z=%.2f | ", IMU.readFloatGyroX(), IMU.readFloatGyroY(), IMU.readFloatGyroZ());
+  Serial.printf("Sicaklik %.1f C\\n", IMU.readTempC());
+  delay(200);
 }`
   },
   {
@@ -83,20 +87,32 @@ void loop() {
     sourceOwner: 'Deneyap Core',
     title: 'Deneyap Dahili RGB LED ve Buton (GPKEY) Kullanımı',
     boardFamily: 'deneyap',
-    content: `// Deneyap Dahili RGB LED ve GPKEY Buton
-#include <deneyap.h>
+    content: `// Deneyap dahili RGB LED ve buton (GPKEY)
+// Pin adları kart paketinde tanımlıdır, ek #include gerekmez. "D_RGB" diye bir ad YOKTUR.
+// - Adreslenebilir tek RGB LED'li kartlar (Mini v2, Kart G, Kart 1A, Kart 1A v2, Kart v2):
+//   RGB_BUILTIN tanımlıdır; renk neopixelWrite(RGB_BUILTIN, r, g, b) ile verilir (rgbLedWrite yok).
+// - Ayrık LED'li kartlar (Deneyap Kart, Deneyap Mini): LEDR / LEDG / LEDB, HIGH ile yanar.
+// Buton basılıyken LOW okunur (Kart G'de GPKEY = GPIO 9, diğerlerinde GPIO 0).
 void setup() {
-  pinMode(GPKEY, INPUT);
-  // Deneyap Dahili RGB LED kontrolü
-  pinMode(D_RGB, OUTPUT);
+  pinMode(GPKEY, INPUT_PULLUP);
+#ifndef RGB_BUILTIN
+  pinMode(LEDR, OUTPUT);
+  pinMode(LEDG, OUTPUT);
+  pinMode(LEDB, OUTPUT);
+#endif
 }
+
 void loop() {
-  int butonDurum = digitalRead(GPKEY);
-  if (butonDurum == LOW) { // Butona basildi
-    digitalWrite(D_RGB, HIGH);
-  } else {
-    digitalWrite(D_RGB, LOW);
-  }
+  bool basili = digitalRead(GPKEY) == LOW;
+#ifdef RGB_BUILTIN
+  if (basili) neopixelWrite(RGB_BUILTIN, 0, 0, 64);  // mavi
+  else neopixelWrite(RGB_BUILTIN, 64, 0, 0);         // kırmızı
+#else
+  digitalWrite(LEDR, basili ? LOW : HIGH);
+  digitalWrite(LEDG, LOW);
+  digitalWrite(LEDB, basili ? HIGH : LOW);
+#endif
+  delay(20);
 }`
   },
   {
@@ -144,18 +160,32 @@ void loop() {
   {
     sourceFile: 'esp32_ledc_pwm.h',
     sourceOwner: 'ESP32 Core',
-    title: 'ESP32 Donanımsal PWM Kontrolü (analogWrite yerine LEDC)',
+    title: 'ESP32 Donanımsal PWM Kontrolü (LEDC, çekirdek 2.x ve 3.x)',
     boardFamily: 'esp32',
-    content: `// ESP32 LEDC PWM (analogWrite yerine modern API)
+    content: `// ESP32 LEDC PWM. API çekirdek sürümüne göre değişir:
+// - ESP32 Arduino 3.x: ledcAttach(pin, frekans, cozunurluk); ledcWrite(pin, deger)
+// - ESP32 Arduino 2.x ve Deneyap 2.0.x: ledcSetup(kanal, frekans, cozunurluk); ledcAttachPin(pin, kanal); ledcWrite(kanal, deger)
+// Aşağıdaki kod ikisinde de derlenir (ESP_ARDUINO_VERSION_MAJOR çekirdekte tanımlıdır).
 const int pwmPin = 18;
 const int frekans = 5000;
-const int cozunurluk = 8; // 0 - 255 arasi
+const int cozunurluk = 8;  // 0 - 255
+const int kanal = 0;
+
 void setup() {
-  // ESP32 Arduino Core 3.x modern API
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
   ledcAttach(pwmPin, frekans, cozunurluk);
+#else
+  ledcSetup(kanal, frekans, cozunurluk);
+  ledcAttachPin(pwmPin, kanal);
+#endif
 }
+
 void loop() {
-  ledcWrite(pwmPin, 128); // %50 Duty Cycle
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWrite(pwmPin, 128);  // %50
+#else
+  ledcWrite(kanal, 128);   // %50
+#endif
   delay(1000);
 }`
   },
@@ -169,6 +199,24 @@ void setup() {
   Serial.begin(9600);
   // Sabit metinleri SRAM yerine Flash (PROGMEM) hafızaya yazar
   Serial.println(F("Bu metin 2KB SRAM'den yemez, Flash hafızadan okunur."));
+}`
+  },
+  {
+    sourceFile: 'deneyap_sicaklik.h',
+    sourceOwner: 'Deneyap Core',
+    title: 'Deneyap / ESP32 Sıcaklık Ölçümü: Çip Sıcaklığı mı Ortam Sıcaklığı mı?',
+    boardFamily: 'deneyap',
+    content: `// temperatureRead(): mikrodenetleyici ÇİPİNİN iç sıcaklığı (°C). Oda/ortam sıcaklığı DEĞİLDİR;
+// çip çalıştıkça ısınır, ortamdan birkaç derece ile onlarca derece yüksek okur.
+// Ortam sıcaklığı için: Deneyap Kart'ta IMU.readTempC() (lsm6dsm.h) ya da harici sensör
+// (DHT11/DHT22, DS18B20, SHT3x, BME280). Deneyap 1A / Mini / G kartlarında dahili ortam sensörü yoktur.
+void setup() {
+  Serial.begin(115200);
+}
+
+void loop() {
+  Serial.printf("Cip sicakligi: %.1f C\\n", temperatureRead());
+  delay(1000);
 }`
   }
 ]
@@ -295,14 +343,24 @@ export class RagService {
     return 'example'
   }
 
-  /** Hazır donanım parçalarından depoda olmayanları (vektörsüz) ekler. */
-  private cekirdekEksikleriniEkle(): void {
+  /**
+   * Hazır donanım parçalarından depoda olmayanları (vektörsüz) ekler; depodaki kopyası güncel
+   * sürümden farklıysa (ör. düzeltilmiş eski bir örnek) yeniler. Vektörü düşürülen parça
+   * `eksikVektorleriHesapla` ile yeniden gömülür.
+   */
+  private cekirdekEksikleriniEkle(): boolean {
+    let degisti = false
     HAZIR_DONANIM_SNIPPETLERI.forEach((item, idx) => {
       const id = `core_snippet_${idx}`
-      if (this.chunks.some((c) => c.id === id)) return
-      this.chunks.push({ id, ...item, kind: 'snippet', mtime: Date.now() })
+      const yeni: RagChunk = { id, ...item, kind: 'snippet', mtime: Date.now() }
+      const i = this.chunks.findIndex((c) => c.id === id)
+      if (i < 0) this.chunks.push(yeni)
+      else if (this.chunks[i].content !== item.content || this.chunks[i].title !== item.title) this.chunks[i] = yeni
+      else return
+      degisti = true
       this.bm25 = null
     })
+    return degisti
   }
 
   private async saveStore(): Promise<void> {
@@ -714,7 +772,9 @@ export class RagService {
     this.chunks = this.chunks.filter((c) => !c.isCustom || kimlikler.has(c.id))
     let degisti = this.chunks.length !== onceki
     for (const skill of skills) {
-      if (!this.chunks.some((c) => c.id === `custom_${skill.id}`)) {
+      const mevcut = this.chunks.find((c) => c.id === `custom_${skill.id}`)
+      // Yeni beceri ya da klasörde elle/göçle değişmiş beceri: yeniden göm
+      if (!mevcut || mevcut.content !== skill.content || mevcut.title !== skill.title || mevcut.boardFamily !== (skill.boardFamily || 'general')) {
         await this.parcaEkle(this.beceriParcasi(skill))
         degisti = true
       }

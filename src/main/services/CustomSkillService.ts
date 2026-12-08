@@ -3,6 +3,60 @@ import { join, basename } from 'path'
 import { shell } from 'electron'
 import type { CustomSkill } from '@shared/types'
 
+/** İlk kurulumda oluşturulan IMU becerisinin doğru sürümü (Deneyap 2.0.x çekirdeğindeki Deneyap_IMU ile derlenir) */
+const DENEYAP_IMU_BECERISI = `// Deneyap Kart dahili 6 eksenli IMU (LSM6DSM): ivme, jiroskop ve sensör sıcaklığı
+// Kütüphane Deneyap kart paketiyle gelir (Deneyap_IMU), ayrıca kurulum gerekmez.
+// Yalnızca IMU'lu kartlarda (Deneyap Kart) bulunur. "deneyap.h" ve hazır IMU nesnesi yoktur.
+#include "lsm6dsm.h"
+
+LSM6DSM IMU;
+
+void setup() {
+  Serial.begin(115200);
+  IMU.begin();
+}
+
+void loop() {
+  Serial.printf("Ivme [g]: X=%.2f Y=%.2f Z=%.2f | Jiro [dps]: X=%.2f Y=%.2f Z=%.2f | Sicaklik: %.1f C\\n",
+                IMU.readFloatAccelX(), IMU.readFloatAccelY(), IMU.readFloatAccelZ(),
+                IMU.readFloatGyroX(), IMU.readFloatGyroY(), IMU.readFloatGyroZ(), IMU.readTempC());
+  delay(100);
+}`
+const DENEYAP_IMU_ACIKLAMASI = 'Deneyap Kart dahili 6 eksenli IMU (LSM6DSM) ile ivme, jiroskop ve sıcaklık okur (lsm6dsm.h).'
+
+/**
+ * v0.1.8 ve öncesinde ilk kurulumda yazılan, derlenmeyen IMU becerisi (var olmayan deneyap.h IMU
+ * nesnesi ve readAcceleration API'si). Kullanıcı değiştirmediyse doğru sürümle yenilenir.
+ */
+const ESKI_DENEYAP_IMU_BECERISI = `// Deneyap Kart dahili 6-eksenli hareket sensöründen ivme ve jiroskop okuma
+#include <deneyap.h>
+
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+
+  if (!IMU.begin()) {
+    Serial.println("LSM6DSM IMU sensoru baslatilamadi!");
+    while (1);
+  }
+  Serial.println("LSM6DSM IMU basariyla hazirlandi.");
+}
+
+void loop() {
+  float ax, ay, az;
+  float gx, gy, gz;
+
+  if (IMU.readAcceleration(ax, ay, az) && IMU.readGyroscope(gx, gy, gz)) {
+    Serial.printf("Ivme [G]: X=%.2f Y=%.2f Z=%.2f | Jiro [dps]: X=%.2f Y=%.2f Z=%.2f\\n",
+                  ax, ay, az, gx, gy, gz);
+  }
+  delay(100);
+}`
+
+function icerikNormalize(metin: string): string {
+  return metin.replace(/\r/g, '').trim()
+}
+
 export class CustomSkillService {
   private skillsDir: string
   private oldJsonPath: string
@@ -40,7 +94,10 @@ export class CustomSkillService {
       // 1. Eski JSON varsa .md dosyalarına göç et (migration)
       await this.migrateOldJsonIfExists()
 
-      // 2. Klasör tamamen boşsa başlangıç örnek .md becerilerini oluştur
+      // 2. Eski sürümün yazdığı ve hiç değiştirilmemiş hatalı varsayılan beceriyi düzelt
+      await this.eskiVarsayilanBecerileriDuzelt()
+
+      // 3. Klasör tamamen boşsa başlangıç örnek .md becerilerini oluştur
       const files = await fs.readdir(this.skillsDir)
       const mdFiles = files.filter((f) => f.toLowerCase().endsWith('.md'))
       if (mdFiles.length === 0) {
@@ -48,6 +105,21 @@ export class CustomSkillService {
       }
     } catch (err) {
       console.warn('[CustomSkillService] Başlatma uyarısı:', err)
+    }
+  }
+
+  private async eskiVarsayilanBecerileriDuzelt(): Promise<void> {
+    const eski = icerikNormalize(ESKI_DENEYAP_IMU_BECERISI)
+    for (const fileName of (await fs.readdir(this.skillsDir)).filter((f) => f.toLowerCase().endsWith('.md'))) {
+      const fullPath = join(this.skillsDir, fileName)
+      try {
+        const skill = this.parseMarkdownSkill(await fs.readFile(fullPath, 'utf-8'), fileName, fullPath)
+        if (!skill || icerikNormalize(skill.content) !== eski) continue
+        await this.writeSkillToFile({ ...skill, content: DENEYAP_IMU_BECERISI, description: DENEYAP_IMU_ACIKLAMASI })
+        console.log(`[CustomSkillService] Hatalı eski varsayılan beceri düzeltildi: ${fileName}`)
+      } catch (err) {
+        console.warn(`[CustomSkillService] ${fileName} denetlenemedi:`, err)
+      }
     }
   }
 
@@ -75,31 +147,8 @@ export class CustomSkillService {
         title: 'Deneyap Kart Dahili IMU (LSM6DSM) Okuma',
         boardFamily: 'deneyap',
         type: 'snippet',
-        description: 'Deneyap Kart dahili 6-eksenli ivmeölçer ve jiroskop sensörünü I2C üzerinden okur.',
-        content: `// Deneyap Kart dahili 6-eksenli hareket sensöründen ivme ve jiroskop okuma
-#include <deneyap.h>
-
-void setup() {
-  Serial.begin(115200);
-  delay(1000);
-
-  if (!IMU.begin()) {
-    Serial.println("LSM6DSM IMU sensoru baslatilamadi!");
-    while (1);
-  }
-  Serial.println("LSM6DSM IMU basariyla hazirlandi.");
-}
-
-void loop() {
-  float ax, ay, az;
-  float gx, gy, gz;
-
-  if (IMU.readAcceleration(ax, ay, az) && IMU.readGyroscope(gx, gy, gz)) {
-    Serial.printf("Ivme [G]: X=%.2f Y=%.2f Z=%.2f | Jiro [dps]: X=%.2f Y=%.2f Z=%.2f\\n",
-                  ax, ay, az, gx, gy, gz);
-  }
-  delay(100);
-}`
+        description: DENEYAP_IMU_ACIKLAMASI,
+        content: DENEYAP_IMU_BECERISI
       },
       {
         title: 'ESP32 AsyncWebServer & JSON Telemetri API',

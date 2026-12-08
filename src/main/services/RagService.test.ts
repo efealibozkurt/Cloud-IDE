@@ -115,8 +115,13 @@ describe('RagService (yalnızca sözcük araması)', () => {
     expect((await ilkler('setPixelColor ile renk ayarla'))[0]).toMatch(/NeoPixel/)
   })
 
-  it('camelCase fonksiyon parçalarıyla arama: "read temperature" → DHT', async () => {
-    expect((await ilkler('read temperature'))[0]).toMatch(/DHT/)
+  it('camelCase fonksiyon parçalarıyla arama: "read temperature" → DHT (readTemperature)', async () => {
+    // temperatureRead içeren hazır "çip sıcaklığı" parçası da aynı parçalara bölünür ve ilgilidir
+    expect((await ilkler('read temperature')).slice(0, 2)).toEqual(expect.arrayContaining([expect.stringMatching(/DHT/)]))
+  })
+
+  it('sıcaklık ölçümü sorusu çip sıcaklığı uyarısını getirir', async () => {
+    expect((await ilkler('deneyap sıcaklık ölçümü')).slice(0, 3)).toEqual(expect.arrayContaining([expect.stringMatching(/Çip Sıcaklığı/)]))
   })
 
   it('hazır kart parçaları aranabilir: Deneyap IMU', async () => {
