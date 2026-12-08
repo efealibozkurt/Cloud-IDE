@@ -25,6 +25,9 @@ Kurallar:
 - Sadece başlığı yaz. Tırnak, nokta, emoji, markdown ve açıklama kullanma.`
 
 /** Modelin çıktısını tek satırlık, temiz bir başlığa çevirir; kullanışsızsa null döner. */
+/** Başlık üretimi için azami bekleme (ms) */
+export const BASLIK_ZAMAN_ASIMI_MS = { bulut: 60_000, yerel: 90_000 }
+
 export function baslikTemizle(ham: string): string | null {
   let b = ham
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
@@ -212,10 +215,16 @@ ${formatli.slice(0, p.isLocal ? 12000 : 60000)}`
       `Kullanıcının ilk isteği:\n${kisalt(ilkKullanici.replace(/```[\s\S]*?```/g, '[kod]'), 600)}` +
       (ilkYanit ? `\n\nAsistanın yanıtı:\n${kisalt(this.cleanBloatFromMessage(ilkYanit), 600)}` : '')
 
+    // Yavaş/yoğun sağlayıcılarda (ör. istek sınırında beklerken) 20 sn yetmiyordu
+    const sure = BASLIK_ZAMAN_ASIMI_MS
+    let zamanAsimi = false
     try {
       const p = resolveProvider(provider, model, this.secrets, this.settings)
       const ac = new AbortController()
-      const zamanlayici = setTimeout(() => ac.abort(), p.isLocal ? 45_000 : 20_000)
+      const zamanlayici = setTimeout(() => {
+        zamanAsimi = true
+        ac.abort()
+      }, p.isLocal ? sure.yerel : sure.bulut)
       let cikti = ''
       try {
         for await (const ev of streamChat(
@@ -237,7 +246,9 @@ ${formatli.slice(0, p.isLocal ? 12000 : 60000)}`
       }
       return baslikTemizle(cikti)
     } catch (err) {
-      console.warn('[ChatCompaction] Başlık üretilemedi:', err)
+      // Başlık isteğe bağlıdır: sohbet ilk mesajdan türetilen geçici başlığını korur
+      if (zamanAsimi) console.warn(`[ChatCompaction] Başlık üretilmedi: sağlayıcı zamanında yanıt vermedi; geçici başlık korunuyor.`)
+      else console.warn(`[ChatCompaction] Başlık üretilemedi: ${(err as Error)?.message ?? err}`)
       return null
     }
   }
