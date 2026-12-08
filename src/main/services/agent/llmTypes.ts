@@ -60,7 +60,8 @@ export type StreamEvent =
   | { type: 'text'; delta: string }
   | { type: 'reasoning'; delta: string }
   | { type: 'tool_calls'; calls: ToolCall[] }
-  | { type: 'usage'; inputTokens?: number; outputTokens?: number }
+  /** inputTokens önbellekten okunanlar dahil toplam girdidir; cachedTokens bunun önbellekten gelen kısmı */
+  | { type: 'usage'; inputTokens?: number; outputTokens?: number; cachedTokens?: number }
   | { type: 'finish'; reason: string }
 
 export type ProviderErrorKind =

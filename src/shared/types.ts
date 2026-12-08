@@ -977,7 +977,29 @@ export type AgentEvent =
       steps: AgentToolStep[]
       checkpointId?: string
       egitimIzi?: EgitimIzi
+      /** Bu çalışmanın model/token ve araç kullanımı (ölçüm için) */
+      usage?: AgentKullanim
     }
+
+/** Bir agent çalışmasının kaynak tüketimi. Sağlayıcı kullanım bildirmezse token alanları eksik kalır. */
+export interface AgentKullanim {
+  /** Modele yapılan istek sayısı */
+  modelCagrisi: number
+  /** Kullanım bilgisi bildiren istek sayısı; modelCagrisi'ndan azsa token toplamları eksiktir */
+  olculenCagri: number
+  /** Önbellekten okunanlar dahil toplam girdi tokenı */
+  girdiToken: number
+  /** Girdi tokenlarının sağlayıcı önbelleğinden gelen kısmı */
+  onbellekToken: number
+  ciktiToken: number
+  /** Çalıştırılan araç sayısı (otomatik derlemeler dahil) */
+  aracCagrisi: number
+  derleme: number
+  basarisizDerleme: number
+  /** Modele gönderilen sistem talimatının karakter uzunluğu */
+  sistemKarakter: number
+  sureMs: number
+}
 
 /** Onay bekleyen bir dosya değişikliğinin önizlemesi */
 export interface AgentDiffPreview {

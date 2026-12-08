@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto'
 import { basename, join } from 'path'
 import type {
   AgentEvent,
+  AgentKullanim,
   AgentPermissionMode,
   AgentReply,
   AgentRunParams,
@@ -197,6 +198,19 @@ export class AgentService {
 
     const adimlar: AgentToolStep[] = []
     const tumMetin: string[] = []
+    const baslangic = Date.now()
+    const kullanim: AgentKullanim = {
+      modelCagrisi: 0,
+      olculenCagri: 0,
+      girdiToken: 0,
+      onbellekToken: 0,
+      ciktiToken: 0,
+      aracCagrisi: 0,
+      derleme: 0,
+      basarisizDerleme: 0,
+      sistemKarakter: 0,
+      sureMs: 0
+    }
     await this.calismaOncesiAnlikGoruntu(params.workspace.sketchPaths)
     const cp = this.checkpoints.baslat()
     const ws = new AgentWorkspace(this.d.sketchbookDir, this.d.sketchService, cp)
@@ -207,6 +221,11 @@ export class AgentService {
     const bitir = async (ok: boolean, error?: string, aborted?: boolean): Promise<void> => {
       await this.checkpoints.kaydet(cp)
       this.calismalar.delete(runId)
+      kullanim.aracCagrisi = adimlar.length
+      kullanim.derleme = adimlar.filter((a) => a.name === 'compile').length
+      kullanim.basarisizDerleme = adimlar.filter((a) => a.name === 'compile' && !a.ok).length
+      kullanim.sureMs = Date.now() - baslangic
+      console.info(`[AgentService] Kullanım (${runId}): ${JSON.stringify(kullanim)}`)
       emit({
         runId,
         type: 'done',
@@ -217,7 +236,8 @@ export class AgentService {
         changes: [...ws.degisiklikler],
         steps: adimlar,
         checkpointId: cp.ops.length ? cp.id : undefined,
-        egitimIzi: iz?.sonuc()
+        egitimIzi: iz?.sonuc(),
+        usage: kullanim
       })
     }
 
@@ -282,6 +302,7 @@ export class AgentService {
         secim: this.secimBilgisi(params)
       })
       if (metinModu) sistem += `\n\n${metinModuAracListesi(araclar)}`
+      kullanim.sistemKarakter = sistem.length
       iz = new EgitimIzKaydedici(
         modelAnahtari,
         [calismaAlani, this.secimBilgisi(params)].filter(Boolean).join('\n\n'),
@@ -361,6 +382,7 @@ export class AgentService {
           emit({ runId, type: 'text', delta: parca })
         }
 
+        kullanim.modelCagrisi++
         try {
           for await (const ev of streamChat(
             saglayici,
@@ -385,6 +407,11 @@ export class AgentService {
               cagrilar = ev.calls
             } else if (ev.type === 'finish') {
               bitisNedeni = ev.reason
+            } else if (ev.type === 'usage' && (ev.inputTokens || ev.outputTokens)) {
+              kullanim.olculenCagri++
+              kullanim.girdiToken += ev.inputTokens ?? 0
+              kullanim.ciktiToken += ev.outputTokens ?? 0
+              kullanim.onbellekToken += ev.cachedTokens ?? 0
             }
           }
           if (suzgec) metinYay(suzgec.bosalt())
@@ -397,6 +424,7 @@ export class AgentService {
             metinModu = true
             if (!yerel || (ayarlar.localToolMode ?? 'auto') === 'auto') this.metinModuModelleri.add(modelAnahtari)
             sistem += `\n\n${METIN_PROTOKOLU}\n\n${metinModuAracListesi(araclar)}`
+            kullanim.sistemKarakter = sistem.length
             emit({
               runId,
               type: 'status',

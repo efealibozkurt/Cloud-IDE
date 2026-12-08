@@ -570,7 +570,13 @@ async function* openAiAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Abort
           message?: { content?: string; tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }> }
           finish_reason?: string | null
         }>
-        usage?: { prompt_tokens?: number; completion_tokens?: number }
+        usage?: {
+          prompt_tokens?: number
+          completion_tokens?: number
+          prompt_tokens_details?: { cached_tokens?: number }
+          /** DeepSeek'in kendi alanı */
+          prompt_cache_hit_tokens?: number
+        }
         error?: { message?: string }
       }
       try {
@@ -579,7 +585,14 @@ async function* openAiAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Abort
         continue
       }
       if (j.error?.message) throw new ProviderError(j.error.message, { kind: 'other' })
-      if (j.usage) yield { type: 'usage', inputTokens: j.usage.prompt_tokens, outputTokens: j.usage.completion_tokens }
+      if (j.usage) {
+        yield {
+          type: 'usage',
+          inputTokens: j.usage.prompt_tokens,
+          outputTokens: j.usage.completion_tokens,
+          cachedTokens: j.usage.prompt_tokens_details?.cached_tokens ?? j.usage.prompt_cache_hit_tokens
+        }
+      }
       const secenek = j.choices?.[0]
       if (!secenek) continue
       const d = secenek.delta ?? secenek.message
@@ -687,6 +700,7 @@ async function* anthropicAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Ab
   const bloklar = new Map<number, { tur: string; id: string; name: string; json: string }>()
   const cagrilar: ToolCall[] = []
   let girdi = 0
+  let onbellek = 0
   let cikti = 0
   let bitis = 'end_turn'
   try {
@@ -694,7 +708,9 @@ async function* anthropicAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Ab
       let j: {
         type?: string
         index?: number
-        message?: { usage?: { input_tokens?: number; output_tokens?: number } }
+        message?: {
+          usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number }
+        }
         content_block?: { type?: string; id?: string; name?: string }
         delta?: { type?: string; text?: string; thinking?: string; partial_json?: string; stop_reason?: string }
         usage?: { output_tokens?: number }
@@ -707,7 +723,12 @@ async function* anthropicAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Ab
       }
       switch (j.type) {
         case 'message_start':
-          girdi = j.message?.usage?.input_tokens ?? 0
+          {
+            // Anthropic input_tokens önbellek okumalarını/yazmalarını içermez; toplam girdi için eklenir
+            const u = j.message?.usage
+            onbellek = u?.cache_read_input_tokens ?? 0
+            girdi = (u?.input_tokens ?? 0) + onbellek + (u?.cache_creation_input_tokens ?? 0)
+          }
           break
         case 'content_block_start':
           bloklar.set(j.index ?? 0, {
@@ -741,7 +762,7 @@ async function* anthropicAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Ab
           break
       }
     }
-    yield { type: 'usage', inputTokens: girdi, outputTokens: cikti }
+    yield { type: 'usage', inputTokens: girdi, outputTokens: cikti, cachedTokens: onbellek }
     if (cagrilar.length) yield { type: 'tool_calls', calls: cagrilar }
     yield { type: 'finish', reason: bitis }
   } finally {
@@ -831,7 +852,7 @@ async function* geminiAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Abort
 
   const cagrilar: ToolCall[] = []
   let bitis = 'STOP'
-  let sonKullanim: { in?: number; out?: number } | null = null
+  let sonKullanim: { in?: number; out?: number; cache?: number } | null = null
   try {
     for await (const veri of sseOku(res, sinyal, zamanlayiciKur, zaman)) {
       let j: {
@@ -846,7 +867,7 @@ async function* geminiAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Abort
           }
           finishReason?: string
         }>
-        usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number }
+        usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; cachedContentTokenCount?: number }
         promptFeedback?: { blockReason?: string }
         error?: { message?: string }
       }
@@ -859,7 +880,13 @@ async function* geminiAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Abort
       if (j.promptFeedback?.blockReason) {
         throw new ProviderError(`İstek Gemini tarafından engellendi: ${j.promptFeedback.blockReason}`, { kind: 'bad_request' })
       }
-      if (j.usageMetadata) sonKullanim = { in: j.usageMetadata.promptTokenCount, out: j.usageMetadata.candidatesTokenCount }
+      if (j.usageMetadata) {
+        sonKullanim = {
+          in: j.usageMetadata.promptTokenCount,
+          out: j.usageMetadata.candidatesTokenCount,
+          cache: j.usageMetadata.cachedContentTokenCount
+        }
+      }
       const aday = j.candidates?.[0]
       for (const part of aday?.content?.parts ?? []) {
         if (part.functionCall) {
@@ -875,7 +902,7 @@ async function* geminiAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Abort
       }
       if (aday?.finishReason) bitis = aday.finishReason
     }
-    if (sonKullanim) yield { type: 'usage', inputTokens: sonKullanim.in, outputTokens: sonKullanim.out }
+    if (sonKullanim) yield { type: 'usage', inputTokens: sonKullanim.in, outputTokens: sonKullanim.out, cachedTokens: sonKullanim.cache }
     if (cagrilar.length) yield { type: 'tool_calls', calls: cagrilar }
     yield { type: 'finish', reason: bitis }
   } finally {

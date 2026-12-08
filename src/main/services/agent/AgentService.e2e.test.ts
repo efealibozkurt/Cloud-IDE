@@ -13,8 +13,8 @@ import { SketchService } from '../SketchService'
 // ────────────────────────────────────────────────────────────────────────
 
 type SahteYanit =
-  | { tur: 'metin'; metin: string }
-  | { tur: 'arac'; cagrilar: Array<{ ad: string; args: Record<string, unknown> }>; bitis?: string }
+  | { tur: 'metin'; metin: string; kullanim?: Record<string, unknown> }
+  | { tur: 'arac'; cagrilar: Array<{ ad: string; args: Record<string, unknown> }>; bitis?: string; kullanim?: Record<string, unknown> }
   | { tur: 'asili' } // akış açık kalır, hiç bitmez (iptal testi için)
 
 let sunucu: Server
@@ -46,6 +46,7 @@ function yanitla(req: IncomingMessage, res: ServerResponse): void {
     if (y.tur === 'metin') {
       sse(res, { choices: [{ index: 0, delta: { content: y.metin }, finish_reason: null }] })
       sse(res, { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })
+      if (y.kullanim) sse(res, { choices: [], usage: y.kullanim })
       res.end('data: [DONE]\n\n')
     } else if (y.tur === 'arac') {
       y.cagrilar.forEach((c, i) => {
@@ -60,6 +61,7 @@ function yanitla(req: IncomingMessage, res: ServerResponse): void {
         })
       })
       sse(res, { choices: [{ index: 0, delta: {}, finish_reason: y.bitis ?? 'tool_calls' }] })
+      if (y.kullanim) sse(res, { choices: [], usage: y.kullanim })
       res.end('data: [DONE]\n\n')
     } else {
       sse(res, { choices: [{ index: 0, delta: { content: 'başlıyorum…' }, finish_reason: null }] })
@@ -204,6 +206,34 @@ describe('AgentService uçtan uca (sahte model sunucusu)', () => {
     expect(done.text).toContain('Merhaba')
     expect(olaylar.some((e) => e.type === 'text')).toBe(true)
     expect(done.changes).toHaveLength(0)
+  })
+
+  it('çalışma sonunda token, önbellek, araç ve derleme kullanımını toplar', async () => {
+    kuyruk.push({
+      tur: 'arac',
+      cagrilar: [{ ad: 'read_file', args: { path: 'Blink/Blink.ino' } }],
+      kullanim: { prompt_tokens: 1000, completion_tokens: 50, prompt_tokens_details: { cached_tokens: 800 } }
+    })
+    // DeepSeek biçimi: önbellek isabeti ayrı alanda gelir
+    kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'compile', args: {} }], kullanim: { prompt_tokens: 1200, completion_tokens: 30, prompt_cache_hit_tokens: 1000 } })
+    // Kullanım bildirmeyen istek: toplamlara eklenmez, ölçülemeyen sayılır
+    kuyruk.push({ tur: 'metin', metin: 'Dosya derleniyor.' })
+    derlemeSonuclari.push({ success: false, log: '', errors: [{ dosya: 'Blink.ino', satir: 1, sutun: 1, mesaj: 'hata', hamMetin: 'hata', tur: 'error' }] })
+
+    const { done } = await kos(servisKur('full-auto'), 'Dosyayı oku ve derle', { board: { name: 'Uno', fqbn: 'arduino:avr:uno' } })
+    expect(done.ok).toBe(true)
+    expect(done.usage).toMatchObject({
+      modelCagrisi: 3,
+      olculenCagri: 2,
+      girdiToken: 2200,
+      onbellekToken: 1800,
+      ciktiToken: 80,
+      aracCagrisi: 2,
+      derleme: 1,
+      basarisizDerleme: 1
+    })
+    expect(done.usage!.sistemKarakter).toBeGreaterThan(1000)
+    expect(done.usage!.sureMs).toBeGreaterThanOrEqual(0)
   })
 
   it('onaylı modda yeni dosya yazmadan önce diff ile onay ister; onaylanınca yazar ve geri alınabilir', async () => {
