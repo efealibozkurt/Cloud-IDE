@@ -1,4 +1,4 @@
-import { readFile } from 'fs/promises'
+import { readdir, readFile } from 'fs/promises'
 import { basename, dirname, join, relative, resolve } from 'path'
 import { BAGLANTI_DOSYA_ADI, baglantiKilavuzuDogrula } from '@shared/baglantiKilavuzu'
 import { pinleriDenetle, pinOzetiCikar, type PinKaynakDosya } from '@shared/pinCheck'
@@ -12,6 +12,7 @@ import type { BoardContext, BoardSkillEngine } from '../BoardSkillEngine'
 import type { AgentWorkspace } from './AgentWorkspace'
 import { sketchAdiTemizle } from './AgentWorkspace'
 import type { ToolDef } from './llmTypes'
+import { anlamsalDenetle, denetimMetni, type DenetimSonucu } from './anlamsalDenetim'
 
 // ────────────────────────────────────────────────────────────────────────
 // Araç tanımları (tüm sağlayıcılara aynı şema gönderilir)
@@ -363,6 +364,8 @@ export interface ToolContext {
     derlenmemis: Set<string>
     derlemeSayaci: number
   }
+  /** Kullanıcının son isteği (niyet gerektiren anlamsal denetimler için) */
+  istek?: string
 }
 
 function kisalt(s: string, max: number): string {
@@ -847,11 +850,31 @@ function relativeOrBase(dosya: string, klasor: string): string {
   }
 }
 
+/**
+ * Derlenen sketch'i kurulu çekirdekteki kart kimliğine göre anlamsal olarak denetler: derleme
+ * hatalarına kart özelinde ipucu, derlenen ama kartta yanlış çalışacak koda uyarı. Hata olursa sessiz.
+ */
+async function sketchiDenetle(ctx: ToolContext, klasor: string, fqbn: string, sonuc: CompileResult): Promise<DenetimSonucu> {
+  const bos: DenetimSonucu = { ipuclari: [], uyarilar: [] }
+  try {
+    const kimlik = await ctx.boardSkills.getBoardIdentityData?.({ ...ctx.board, fqbn })
+    if (!kimlik) return bos
+    let kaynak = ''
+    for (const ad of await readdir(klasor)) {
+      if (/\.(ino|cpp|c|h|hpp)$/i.test(ad)) kaynak += `\n${await readFile(join(klasor, ad), 'utf-8')}`
+    }
+    const hatalar = [...sonuc.errors.filter((e) => e.tur === 'error').map((e) => e.mesaj), sonuc.topLevelError ?? '']
+    return anlamsalDenetle({ kaynak, hatalar, kimlik, istek: ctx.istek })
+  } catch {
+    return bos
+  }
+}
+
 export async function derle(
   ctx: ToolContext,
   klasor: string,
   fqbnGirdi?: string
-): Promise<{ sonuc: CompileResult | null; mesaj: string; ok: boolean }> {
+): Promise<{ sonuc: CompileResult | null; mesaj: string; ok: boolean; uyarilar?: string[] }> {
   const fqbn = (fqbnGirdi || ctx.board?.fqbn || '').trim()
   if (!fqbn) {
     return {
@@ -877,7 +900,14 @@ export async function derle(
     ctx.emit({ runId: ctx.runId, type: 'compile_result', result: sonuc })
     if (sonuc.success) await ctx.derlemeyiKaydet?.(klasor, fqbn, sonuc)
     ctx.durum.derlenmemis.delete(klasor)
-    return { sonuc, ok: sonuc.success, mesaj: derlemeSonucunuOzetle(sonuc, klasor, ctx.maksSonucKarakter) }
+    const denetim = await sketchiDenetle(ctx, klasor, fqbn, sonuc)
+    const ek = denetimMetni(denetim)
+    return {
+      sonuc,
+      ok: sonuc.success,
+      mesaj: derlemeSonucunuOzetle(sonuc, klasor, ctx.maksSonucKarakter) + (ek ? `\n\n${ek}` : ''),
+      uyarilar: denetim.uyarilar
+    }
   } finally {
     ctx.signal.removeEventListener('abort', onAbort)
   }

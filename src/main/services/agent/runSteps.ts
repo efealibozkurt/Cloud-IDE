@@ -85,11 +85,14 @@ export async function aracCagrilariniCalistir(cagrilar: ToolCall[], d: AdimBagim
 }
 
 /**
- * Değişen ama henüz derlenmemiş sketch'leri derler. Başarısız olanların hata özetlerini döndürür;
- * boş dizi "hepsi derlendi" demektir.
+ * Değişen ama henüz derlenmemiş sketch'leri derler. `hatalar`: başarısız olanların hata özetleri
+ * (boşsa hepsi derlendi). `uyarilar`: derlenen ama anlamsal denetimden geçemeyen sketch'ler.
  */
-export async function degisenleriDerle(d: Pick<AdimBagimliliklari, 'ctx' | 'ws' | 'runId' | 'adimlar'>): Promise<string[]> {
+export async function degisenleriDerle(
+  d: Pick<AdimBagimliliklari, 'ctx' | 'ws' | 'runId' | 'adimlar'>
+): Promise<{ hatalar: string[]; uyarilar: string[] }> {
   const hatalar: string[] = []
+  const uyarilar: string[] = []
   for (const klasor of [...d.ctx.durum.derlenmemis]) {
     if (!d.ws.sketchMi(klasor)) {
       d.ctx.durum.derlenmemis.delete(klasor)
@@ -112,6 +115,7 @@ export async function degisenleriDerle(d: Pick<AdimBagimliliklari, 'ctx' | 'ws' 
     })
     d.adimlar.push({ callId, name: 'compile', label: etiket, ok: r.ok })
     if (!r.ok) hatalar.push(`### ${ad}\n${r.mesaj}`)
+    else if (r.uyarilar?.length) uyarilar.push(`### ${ad}\n${r.uyarilar.map((u) => `- ${u}`).join('\n')}`)
   }
-  return hatalar
+  return { hatalar, uyarilar }
 }

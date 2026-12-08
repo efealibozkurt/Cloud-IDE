@@ -4,7 +4,7 @@ import type { ArduinoCliService } from './ArduinoCliService'
 import type { RagKind, RagService } from './RagService'
 import type { CustomSkillService } from './CustomSkillService'
 import type { BoardProfileInfo, BoardModelVariant } from '@shared/types'
-import { kartKimligiMetni, kartKimligiOku } from './kartKimligi'
+import { kartKimligiMetni, kartKimligiOku, type KartKimligi } from './kartKimligi'
 
 const KAYNAK_ETIKETI: Record<RagKind, string> = {
   snippet: 'Kart Referansı',
@@ -824,15 +824,20 @@ export class BoardSkillEngine {
    * Çekirdek kurulu değilse veya okunamazsa boş döner.
    */
   async getBoardIdentity(boardContext?: BoardContext, secenek: { kisa?: boolean } = {}): Promise<string> {
+    const kimlik = await this.getBoardIdentityData(boardContext)
+    return kimlik ? kartKimligiMetni(kimlik, secenek) : ''
+  }
+
+  /** Kart kimliğinin yapısal hali (anlamsal denetim için); okunamazsa null */
+  async getBoardIdentityData(boardContext?: BoardContext): Promise<KartKimligi | null> {
     const fqbn = boardContext?.fqbn?.trim()
     const dataDir = this.arduinoCliService?.getDataDir?.()
-    if (!fqbn || !dataDir) return ''
+    if (!fqbn || !dataDir) return null
     try {
-      const kimlik = await kartKimligiOku(dataDir, fqbn)
-      return kimlik ? kartKimligiMetni(kimlik, secenek) : ''
+      return await kartKimligiOku(dataDir, fqbn)
     } catch (err) {
       console.warn('[BoardSkillEngine] Kart kimliği okunamadı:', err)
-      return ''
+      return null
     }
   }
 

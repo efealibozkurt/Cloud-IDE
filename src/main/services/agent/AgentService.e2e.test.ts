@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { AgentEvent, AgentPermissionMode, AgentRunParams } from '@shared/types'
 import { AgentService } from './AgentService'
 import { SketchService } from '../SketchService'
+import { pinleriAyikla, pinTanimlariniTopla, type KartKimligi } from '../kartKimligi'
 
 // ────────────────────────────────────────────────────────────────────────
 // Sahte OpenAI uyumlu model sunucusu: her istek için sıradaki senaryo yanıtını akıtır
@@ -85,7 +86,7 @@ let derlemeSonuclari: Array<{ success: boolean; log: string; errors: Array<{ dos
 let derlemeCagrisi = 0
 let kilitHatasi: string | null = null
 
-function servisKur(izin: AgentPermissionMode, otoDerleme = false): AgentService {
+function servisKur(izin: AgentPermissionMode, otoDerleme = false, kimlik: KartKimligi | null = null): AgentService {
   const ayarlar: Record<string, unknown> = {
     aiBaseUrls: { openai: `http://127.0.0.1:${port}/v1`, lmstudio: `http://127.0.0.1:${port}/v1` },
     selectedModelPerProvider: { openai: 'gpt-4o', lmstudio: 'local-model' },
@@ -104,7 +105,11 @@ function servisKur(izin: AgentPermissionMode, otoDerleme = false): AgentService 
     cancelOperation: () => true,
     searchLibraries: async () => []
   }
-  const boardSkills = { getBoardSkillProfile: async () => '', getRelevantExamplesContext: async () => '' }
+  const boardSkills = {
+    getBoardSkillProfile: async () => '',
+    getRelevantExamplesContext: async () => '',
+    getBoardIdentityData: async () => kimlik
+  }
   const deviceLock = {
     runExclusive: async <T,>(is: () => Promise<T>): Promise<T> => {
       if (kilitHatasi) throw new Error(kilitHatasi)
@@ -469,6 +474,81 @@ describe('AgentService uçtan uca (sahte model sunucusu)', () => {
     expect(bildirim).toMatch(/LED_X/)
     expect(olaylar.filter((e) => e.type === 'compile_result').length).toBeGreaterThanOrEqual(2)
     expect(readFileSync(blinkIno, 'utf8')).toBe(ORIJINAL_INO)
+  })
+
+  // Deneyap Mini v2 kimliği (gerçek varyant dosyasından kesit)
+  const miniV2Kimligi = (): KartKimligi => {
+    const { pinler, takmaAdlar } = pinleriAyikla(
+      pinTanimlariniTopla('static const uint8_t LED_BUILTIN = SOC_GPIO_PIN_COUNT + 33;\n#define RGB_BUILTIN LED_BUILTIN\nstatic const uint8_t GPKEY = 0;\n')
+    )
+    return {
+      fqbn: 'deneyap:esp32:deneyapminiv2',
+      kartAdi: 'Deneyap Mini v2',
+      platform: 'deneyap:esp32',
+      surum: '2.0.1',
+      varyant: 'deneyapminiv2',
+      pinler,
+      takmaAdlar,
+      apiVar: ['neopixelWrite'],
+      apiYok: ['rgbLedWrite'],
+      kutuphaneler: [],
+      digerKutuphaneler: []
+    }
+  }
+  const MINI_V2 = { name: 'Deneyap Mini v2', fqbn: 'deneyap:esp32:deneyapminiv2' }
+  // Her istek tüm geçmişi taşır: bir geri bildirimin kaç kez verildiğini son istekte say
+  const sonIstek = (): string => istekler[istekler.length - 1].messages.map((m) => m.content ?? '').join('\n')
+
+  it('derleme hatasına kart kimliğinden hedefli ipucu eklenir (D_RGB → RGB_BUILTIN)', async () => {
+    derlemeSonuclari = [
+      { success: false, log: '', errors: [{ dosya: blinkIno, satir: 2, sutun: 3, mesaj: "'D_RGB' was not declared in this scope", hamMetin: '', tur: 'error' }] },
+      { success: true, errors: [], log: '' }
+    ]
+    kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'edit_file', args: { path: 'Blink/Blink.ino', old_text: 'LED_BUILTIN, OUTPUT', new_text: 'D_RGB, OUTPUT' } }] })
+    kuyruk.push({ tur: 'metin', metin: 'Yazdım.' })
+    kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'edit_file', args: { path: 'Blink/Blink.ino', old_text: 'D_RGB, OUTPUT', new_text: 'LED_BUILTIN, OUTPUT' } }] })
+    kuyruk.push({ tur: 'metin', metin: 'Düzelttim.' })
+    const { done } = await kos(servisKur('full-auto', true, miniV2Kimligi()), 'rgb yak', { board: MINI_V2 })
+    expect(done.ok).toBe(true)
+    const bildirim = istekler.flatMap((i) => i.messages).map((m) => m.content ?? '').join('\n')
+    expect(bildirim).toContain('KART İPUCU (kurulu çekirdekten)')
+    expect(bildirim).toContain("'D_RGB' bu kartta (Deneyap Mini v2) tanımlı DEĞİL")
+    expect(bildirim).toContain('fiziksel GPIO 33')
+  })
+
+  it('derlenen ama karta uygun olmayan kod için TEK sefer anlamsal geri bildirim verir, düzeltilince biter', async () => {
+    derlemeSonuclari = [
+      { success: true, errors: [], log: '' },
+      { success: true, errors: [], log: '' }
+    ]
+    const yanlis = '#include <Adafruit_NeoPixel.h>\nAdafruit_NeoPixel p(1, RGB_BUILTIN, NEO_GRB);\nvoid setup() { p.begin(); }\nvoid loop() {}\n'
+    const dogru = 'void setup() {}\nvoid loop() { neopixelWrite(RGB_BUILTIN, 0, 0, 64); }\n'
+    kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'write_file', args: { path: 'Blink/Blink.ino', content: yanlis } }] })
+    kuyruk.push({ tur: 'metin', metin: 'Yazdım.' }) // → derlenir, anlamsal uyarı
+    kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'write_file', args: { path: 'Blink/Blink.ino', content: dogru } }] })
+    kuyruk.push({ tur: 'metin', metin: 'Kütüphanesiz yaptım.' }) // → derlenir, temiz
+    const { done, olaylar } = await kos(servisKur('full-auto', true, miniV2Kimligi()), 'rgb led mavi yak', { board: MINI_V2 })
+    expect(done.ok).toBe(true)
+    expect(derlemeCagrisi).toBe(2)
+    const bildirim = istekler.flatMap((i) => i.messages).map((m) => m.content ?? '').join('\n')
+    expect(sonIstek().match(/\[SİSTEM — ANLAMSAL DENETİM\]/g)).toHaveLength(1)
+    expect(bildirim).toContain('fiziksel pin 33')
+    expect(olaylar.some((e) => e.type === 'status' && /karta uygun değil/.test(e.message))).toBe(true)
+    expect(readFileSync(blinkIno, 'utf8')).toBe(dogru)
+  })
+
+  it('model anlamsal uyarıyı görmezden gelirse döngüye girmez (en fazla bir geri bildirim)', async () => {
+    derlemeSonuclari = [{ success: true, errors: [], log: '' }]
+    const yanlis = 'Adafruit_NeoPixel p(1, LED_BUILTIN, NEO_GRB);\nvoid setup() {}\nvoid loop() {}\n'
+    kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'write_file', args: { path: 'Blink/Blink.ino', content: yanlis } }] })
+    kuyruk.push({ tur: 'metin', metin: 'Yazdım.' })
+    kuyruk.push({ tur: 'metin', metin: 'Bilerek böyle bıraktım, harici şerit 33 numaralı pine bağlı değil.' })
+    const { done } = await kos(servisKur('full-auto', true, miniV2Kimligi()), 'led', { board: MINI_V2 })
+    expect(done.ok).toBe(true)
+    expect(derlemeCagrisi).toBe(1)
+    expect(sonIstek().match(/\[SİSTEM — ANLAMSAL DENETİM\]/g)).toHaveLength(1)
+    // Modelin son açıklaması kullanıcıya ulaşır
+    expect(sonIstek()).toContain('Yazdım.')
   })
 
   it('derleme kilidi doluysa (UI derliyor) araç hata döner, agent çökmez', async () => {

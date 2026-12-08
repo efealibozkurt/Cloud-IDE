@@ -347,12 +347,15 @@ export class AgentService {
         emit,
         istekOnay,
         maksSonucKarakter,
-        durum: { derlenmemis: new Set<string>(), derlemeSayaci: 0 }
+        durum: { derlenmemis: new Set<string>(), derlemeSayaci: 0 },
+        istek: kullaniciIstegi
       }
 
       const maxAdim = yerel ? 30 : 60
       const maxOtoDerleme = yerel ? 3 : 4
       let otoDerlemeDenemesi = 0
+      // Derlenen ama anlamsal denetimden geçemeyen kod için en fazla bir geri bildirim (döngüye girmesin)
+      let anlamsalGeribildirimVerildi = false
       let kodSohbeteYazildiUyarisi = false
       let kesilmeDenemesi = 0
       let bosYanitUyarisi = false
@@ -505,11 +508,19 @@ export class AgentService {
               ctx.durum.derlenmemis.clear()
             } else if (otoDerlemeDenemesi < maxOtoDerleme) {
               otoDerlemeDenemesi++
-              const hatalar = await degisenleriDerle({ ctx, ws, runId, adimlar })
+              const { hatalar, uyarilar } = await degisenleriDerle({ ctx, ws, runId, adimlar })
               if (hatalar.length) {
                 const geribildirim = `[SİSTEM — OTOMATİK DERLEME ${otoDerlemeDenemesi}/${maxOtoDerleme}] Derleme başarısız oldu. Hataları oku, ilgili dosyayı düzelt ve compile ile tekrar doğrula.\n\n${hatalar.join('\n\n')}`
                 mesajlar.push({ role: 'user', content: geribildirim })
                 iz?.geribildirim(geribildirim)
+                continue
+              }
+              if (uyarilar.length && !anlamsalGeribildirimVerildi) {
+                anlamsalGeribildirimVerildi = true
+                const geribildirim = `[SİSTEM — ANLAMSAL DENETİM] Kod derlendi ama seçili kartta beklendiği gibi çalışmayacak. Düzelt ve compile ile doğrula; gerçekten kasıtlıysa nedenini kullanıcıya açıkla.\n\n${uyarilar.join('\n\n')}`
+                mesajlar.push({ role: 'user', content: geribildirim })
+                iz?.geribildirim(geribildirim)
+                emit({ runId, type: 'status', message: 'Kod derlendi ama karta uygun değil; ajan yönlendiriliyor…', warning: true })
                 continue
               }
             } else {
