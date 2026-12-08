@@ -54,6 +54,11 @@ export interface ChatRequest {
   reasoningEffort?: ReasoningEffort
   /** Yalnızca Ollama: istek başına bağlam penceresi (num_ctx) */
   numCtx?: number
+  /**
+   * İstek sınırı (RPM) yüzünden beklenirken çağrılır: `sinir` = 429 alındı, `onleme` = sınırı aşmamak
+   * için istek aralıklandırıldı. Kullanıcıya hata yerine "bekleniyor" göstermek için.
+   */
+  onBekle?: (b: { ms: number; neden: 'sinir' | 'onleme' }) => void
 }
 
 export type StreamEvent =
@@ -68,6 +73,7 @@ export type ProviderErrorKind =
   | 'auth'
   | 'quota'
   | 'overload'
+  | 'rate_limit'
   | 'network'
   | 'bad_request'
   | 'not_found'

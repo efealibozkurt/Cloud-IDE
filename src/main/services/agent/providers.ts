@@ -15,6 +15,7 @@ import {
   type ToolDef
 } from './llmTypes'
 import { GEMINI_ONERILEN_MODELLER } from './staticModels'
+import { AZAMI_TOPLAM_BEKLEME, hizSinirlayici, kotaBitti, sunucuBeklemesi } from './hizSiniri'
 
 // ────────────────────────────────────────────────────────────────────────
 // Sağlayıcı çözümleme (adres, anahtar, model)
@@ -229,18 +230,35 @@ function bekle(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
-/** Bağlantı kurma + durum kontrolü; geçici hatalarda üstel geri çekilmeyle yeniden dener (akış başlamadan önce) */
+/**
+ * Bağlantı kurma + durum kontrolü (akış başlamadan önce). Geçici hatalarda üstel geri çekilmeyle
+ * yeniden dener. İstek sınırında (429, RPM) hata vermek yerine sunucunun söylediği kadar bekler ve
+ * bulut sağlayıcılara istekleri sınırı aşmayacak şekilde aralıklandırır (bkz. hizSiniri.ts).
+ */
 async function baglan(
   p: ResolvedProvider,
   url: string,
   init: RequestInit,
   disSinyal: AbortSignal,
-  zaman: ZamanAsimi
+  zaman: ZamanAsimi,
+  onBekle?: ChatRequest['onBekle']
 ): Promise<{ res: Response; kapat: () => void; zamanlayiciKur: (ms: number) => void }> {
   const denemeSayisi = 3
+  const sinirAnahtari = `${p.id}|${p.baseUrl}`
+  let sinirDenemesi = 0
+  let sinirBeklemesi = 0
   let sonHata: unknown
   for (let deneme = 0; deneme < denemeSayisi; deneme++) {
     if (disSinyal.aborted) throw new AbortedError()
+    if (!p.isLocal) {
+      // Önleme: öğrenilmiş aralık ya da sunucunun bildirdiği sıfırlanma zamanı
+      const onceden = hizSinirlayici.beklemeSuresi(sinirAnahtari, Date.now())
+      if (onceden > 0) {
+        if (onceden >= 1500) onBekle?.({ ms: onceden, neden: 'onleme' })
+        await bekle(onceden, disSinyal)
+      }
+      hizSinirlayici.istekYapildi(sinirAnahtari, Date.now())
+    }
     const ac = new AbortController()
     let zamanAsimiOldu = false
     let timer: NodeJS.Timeout | null = null
@@ -263,8 +281,26 @@ async function baglan(
       if (!res.ok) {
         const govde = await res.text().catch(() => '')
         kapat()
+        if (res.status === 429 && !p.isLocal && !kotaBitti(govde)) {
+          // İstek sınırı: hata göstermek yerine bekle ve aynı isteği yeniden dene (genel deneme hakkını harcamaz)
+          const ms = hizSinirlayici.sinirAsildi(sinirAnahtari, sunucuBeklemesi(res.headers, Date.now()), sinirDenemesi, Date.now())
+          if (sinirBeklemesi + ms > AZAMI_TOPLAM_BEKLEME) {
+            throw new ProviderError(
+              `Sağlayıcının istek sınırı (dakikadaki istek sayısı) aşıldı ve ${Math.round(sinirBeklemesi / 1000)} sn beklemeye rağmen açılmadı. ` +
+                `Biraz sonra tekrar deneyin ya da sağlayıcı panelinden sınırınızı kontrol edin. Sunucunun yanıtı: ${hataSiniflandir(res.status, govde, p).message}`,
+              { kind: 'rate_limit', status: 429 }
+            )
+          }
+          sinirDenemesi++
+          sinirBeklemesi += ms
+          onBekle?.({ ms, neden: 'sinir' })
+          await bekle(ms, disSinyal)
+          deneme--
+          continue
+        }
         throw hataSiniflandir(res.status, govde, p)
       }
+      if (!p.isLocal) hizSinirlayici.yanitAlindi(sinirAnahtari, res.headers, Date.now())
       // Gövde akışı çağıran tarafta okunur; zamanlayıcı orada sessizlik süresine göre yenilenir
       ;(res as Response & { __zamanAsimiOldu?: () => boolean }).__zamanAsimiOldu = () => zamanAsimiOldu
       return { res, kapat, zamanlayiciKur }
@@ -539,7 +575,8 @@ async function* openAiAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Abort
     `${p.baseUrl}/chat/completions`,
     { method: 'POST', headers: basliklar, body: JSON.stringify(govde) },
     sinyal,
-    zaman
+    zaman,
+    req.onBekle
   )
 
   const suzgec = p.isLocal ? new DusunceEtiketiSuzgeci() : null
@@ -694,7 +731,8 @@ async function* anthropicAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Ab
       body: JSON.stringify(govde)
     },
     sinyal,
-    zaman
+    zaman,
+    req.onBekle
   )
 
   const bloklar = new Map<number, { tur: string; id: string; name: string; json: string }>()
@@ -847,7 +885,8 @@ async function* geminiAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Abort
       body: JSON.stringify(govde)
     },
     sinyal,
-    zaman
+    zaman,
+    req.onBekle
   )
 
   const cagrilar: ToolCall[] = []
@@ -957,7 +996,8 @@ async function* ollamaAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Abort
     `${p.baseUrl}/api/chat`,
     { method: 'POST', headers: basliklar, body: JSON.stringify(govde) },
     sinyal,
-    zaman
+    zaman,
+    req.onBekle
   )
 
   const suzgec = new DusunceEtiketiSuzgeci()

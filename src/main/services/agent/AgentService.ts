@@ -410,7 +410,18 @@ export class AgentService {
               maxTokens,
               temperature: sicaklik,
               reasoningEffort: params.reasoningEffort,
-              numCtx: yerel ? Math.min(baglamPenceresi, 131072) : undefined
+              numCtx: yerel ? Math.min(baglamPenceresi, 131072) : undefined,
+              // İstek sınırında hata yerine bekleme durumu göster
+              onBekle: ({ ms, neden }) =>
+                emit({
+                  runId,
+                  type: 'status',
+                  message:
+                    neden === 'sinir'
+                      ? `Sağlayıcının istek sınırına ulaşıldı (dakikadaki istek sayısı); ${Math.ceil(ms / 1000)} sn bekleyip kaldığı yerden devam edecek…`
+                      : `İstek sınırını aşmamak için ${Math.ceil(ms / 1000)} sn bekleniyor…`,
+                  warning: true
+                })
             },
             sinyal
           )) {
