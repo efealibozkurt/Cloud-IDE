@@ -62,6 +62,8 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 
 ### 🤖 Cloud AI asistanı
 - Projenizi okuyabilen, dosya yazıp düzenleyebilen, derleyip hataları düzeltmeyi deneyen bir **agent**
+- **Kart kimliği:** agent seçili kartın gerçek pin adlarını, dahili LED/buton ve sensörlerini, çekirdek API'sini ve kartla gelen kütüphaneleri kurulu kart paketinden okur; ezberden pin adı uydurmaz (ör. Deneyap'ta adreslenebilir RGB LED ile ayrık LEDR/LEDG/LEDB'yi ayırır)
+- **Anlamsal denetim:** derleme hatasına karta özel ipucu ekler; derlense de kartta çalışmayacak kodu (yanlış pine bağlanan NeoPixel, ortam yerine çip sıcaklığı gibi) yakalayıp agent'a düzelttirir
 - **Değişiklik izni sizde:** Onaylı (dosya yazmadan önce farkı gösterir), Yarı otomatik, Tam otomatik. Her yanıttaki değişiklikler tek tıkla geri alınabilir
 - Sağlayıcılar: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM, EVREN (SSB) ve yerel **Ollama / LM Studio** (internetsiz çalışır)
 - Listede olmayan servisler için **özel sağlayıcı ekleme**: OpenAI uyumlu her sunucu (OpenRouter, Groq, Mistral, Together için hazır şablon)
@@ -69,7 +71,7 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 - Seçili kod için **AI ile Düzelt**, **Açıkla** ve **Prompt Gir**; derleme hatası için tek tıkla "bu ne demek?"
 - Uzun sohbetlerde otomatik özetleme, sohbet başlıklarını yapay zekâyla üretme, bağlam göstergesi
 - Yerel **bilgi tabanı (RAG)**: kart bilgileri, kütüphane API'leri ve kendi özel notlarınızla anlamsal + sözcük aramasını birleştirir
-- **Eğitim verisi dışa aktarma:** Cloud AI sohbetlerinizi kendi modelinizi eğitmek (ince ayar) için çok turlu JSONL olarak kaydedin (OpenAI ya da Gemma 4 biçimi). Derlenmeyen, geri alınan ve beğenilmeyen yanıtlar öğretilmez; kişisel bilgiler silinir
+- **Eğitim verisi dışa aktarma:** Cloud AI sohbetlerinizi kendi modelinizi eğitmek (ince ayar) için çok turlu JSONL olarak kaydedin (OpenAI ya da Gemma 4 biçimi). Derlenmeyen, geri alınan, beğenilmeyen ve karta uygun olmayan yanıtlar öğretilmez; kişisel bilgiler silinir
 
 ### 🔌 Pin denetimi ve kart bilgisi
 - Seçili karta göre pin hatalarını kod çalışmadan yakalar: olmayan pin, PWM/kesme desteklemeyen pin, ESP32 flash ve yalnızca-giriş pinleri, Wi-Fi varken ADC2, Servo çakışmaları
@@ -165,6 +167,7 @@ npm run dev          # geliştirme modunda çalıştır
 npm run typecheck    # tip denetimi
 npm run lint         # ESLint
 npm test             # birim testleri (Vitest)
+npm run eval:ajan    # agent'ı gerçek bir modelle 8 kart görevinde ölçer (API anahtarı gerekir; ücretli)
 npm run build:setup  # Windows kurulum dosyası (NSIS): release/Cloud-IDE-Setup-<sürüm>.exe
 npm run build:linux  # Linux: AppImage + .deb (yalnızca Linux'ta)
 ```

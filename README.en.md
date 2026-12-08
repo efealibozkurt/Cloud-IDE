@@ -62,6 +62,8 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 
 ### 🤖 Cloud AI assistant
 - An **agent** that can read your project, write and edit files, build, and try to fix errors
+- **Board identity:** the agent reads the selected board's real pin names, built-in LED/button and sensors, core API and bundled libraries from the installed board package instead of guessing pin names (for example, on Deneyap it tells an addressable RGB LED from separate LEDR/LEDG/LEDB)
+- **Semantic check:** adds a board-specific hint to build errors, and catches code that builds but will not work on the board (a NeoPixel on the wrong pin, chip temperature read instead of room temperature) so the agent fixes it
 - **You control changes:** Approval (shows the diff before writing files), Semi-automatic, Fully automatic. The changes from each reply can be undone with one click
 - Providers: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM, EVREN (SSB) and local **Ollama / LM Studio** (works offline)
 - **Custom providers** for services that are not in the list: any OpenAI-compatible server (templates for OpenRouter, Groq, Mistral, Together)
@@ -69,7 +71,7 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 - **Fix with AI**, **Explain** and **Write a prompt** for selected code; one-click "what does this mean?" for build errors
 - Automatic summarization of long chats, AI-generated chat titles, context meter
 - Local **knowledge base (RAG)**: combines semantic and keyword search over board information, library APIs and your own custom notes
-- **Training data export:** save your Cloud AI chats as multi-turn JSONL to train (fine-tune) your own model (OpenAI or Gemma 4 format). Answers that did not compile, were undone or were not liked are not taught; personal information is removed
+- **Training data export:** save your Cloud AI chats as multi-turn JSONL to train (fine-tune) your own model (OpenAI or Gemma 4 format). Answers that did not compile, were undone, were not liked or did not fit the board are not taught; personal information is removed
 
 ### 🔌 Pin checking and board information
 - Catches pin mistakes for the selected board before the code runs: non-existent pins, pins without PWM/interrupt support, ESP32 flash and input-only pins, ADC2 while Wi-Fi is on, Servo conflicts
@@ -165,6 +167,7 @@ npm run dev          # run in development mode
 npm run typecheck    # type checking
 npm run lint         # ESLint
 npm test             # unit tests (Vitest)
+npm run eval:ajan    # measures the agent with a real model on 8 board tasks (needs an API key; paid)
 npm run build:setup  # Windows installer (NSIS): release/Cloud-IDE-Setup-<version>.exe
 npm run build:linux  # Linux: AppImage + .deb (on Linux only)
 ```
