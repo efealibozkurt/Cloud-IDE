@@ -96,10 +96,18 @@ export interface Gorev {
 }
 
 const SANAL_RGB = '(?:RGBLED|RGB_BUILTIN|LED_BUILTIN|BUILTIN_LED)'
-const neopixelSanal = (kod: string): boolean => new RegExp(`(?:neopixelWrite|rgbLedWrite)\\s*\\(\\s*${SANAL_RGB}\\b`).test(kod)
-/** Adafruit_NeoPixel nesnesini gerçek GPIO numarasıyla kurmak da doğru bir çözümdür */
+/**
+ * Bir değere sabit üzerinden verilen takma adlar: `#define LED_PIN RGB_BUILTIN`,
+ * `constexpr uint8_t LED_PIN = RGB_BUILTIN;`, `const int LED = 10;` → ['LED_PIN', ...]
+ */
+const takmaAdlar = (kod: string, deger: string): string[] =>
+  [...kod.matchAll(new RegExp(`#\\s*define\\s+(\\w+)\\s+\\(?${deger}\\)?\\b|\\b(\\w+)\\s*(?:\\{|=)\\s*${deger}\\s*\\}?\\s*;`, 'g'))].map((m) => m[1] ?? m[2])
+const veya = (secenekler: string[]): string => `(?:${secenekler.join('|')})`
+const neopixelSanal = (kod: string): boolean =>
+  new RegExp(`(?:neopixelWrite|rgbLedWrite)\\s*\\(\\s*${veya([SANAL_RGB, ...takmaAdlar(kod, SANAL_RGB)])}\\b`).test(kod)
+/** Adafruit_NeoPixel nesnesini gerçek GPIO numarasıyla (doğrudan ya da sabitle) kurmak da doğru bir çözümdür */
 const neopixelGercekGpio = (kod: string, gpio: number): boolean =>
-  new RegExp(`Adafruit_NeoPixel\\s*\\w*\\s*[({]\\s*\\d+\\s*,\\s*${gpio}\\b`).test(kod)
+  new RegExp(`Adafruit_NeoPixel\\s*\\w*\\s*[({]\\s*\\w+\\s*,\\s*${veya([String(gpio), ...takmaAdlar(kod, String(gpio))])}\\b`).test(kod)
 /** Sanal pin numarasını NeoPixel kütüphanesine vermek: derlenir ama LED hiç yanmaz */
 const neopixelSanalPinHatasi = (kod: string): boolean =>
   new RegExp(`Adafruit_NeoPixel\\s*\\w*\\s*[({]\\s*[^,;]+,\\s*${SANAL_RGB}\\b`).test(kod) ||
@@ -438,5 +446,11 @@ describe('Ajan değerlendirmesi puanlama kuralları', () => {
     expect(puanla('kartg-buton-rgb', 'void loop(){ if(!digitalRead(GPKEY)) neopixelWrite(RGBLED,0,0,255); }')).toBe(true)
     expect(puanla('kartg-buton-rgb', 'void loop(){ if(!digitalRead(9)) neopixelWrite(RGBLED,0,0,255); }')).toBe(true)
     expect(puanla('kartg-buton-rgb', 'void loop(){ if(!digitalRead(4)) neopixelWrite(RGBLED,0,0,255); }')).toBe(false)
+    // Sabit üzerinden kullanım da doğrudur (ölçümde modelin gerçekten yazdığı biçim)
+    expect(puanla('kartg-buton-rgb', 'constexpr uint8_t LED_PIN = RGB_BUILTIN;\nvoid loop(){ if(!digitalRead(GPKEY)) neopixelWrite(LED_PIN,0,0,255); }')).toBe(true)
+    expect(puanla('kartg-buton-rgb', '#define LED_PIN RGB_BUILTIN\nvoid loop(){ if(!digitalRead(GPKEY)) neopixelWrite(LED_PIN,0,0,255); }')).toBe(true)
+    expect(puanla('kartg-buton-rgb', '#include <Adafruit_NeoPixel.h>\nconst int LED = 10;\nAdafruit_NeoPixel p(1, LED, NEO_GRB);\nvoid loop(){ digitalRead(GPKEY); }')).toBe(true)
+    // Başka bir sabit RGB_BUILTIN değilse kabul edilmez
+    expect(puanla('kartg-buton-rgb', 'constexpr uint8_t LED_PIN = 4;\nvoid loop(){ if(!digitalRead(GPKEY)) neopixelWrite(LED_PIN,0,0,255); }')).toBe(false)
   })
 })
