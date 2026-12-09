@@ -356,6 +356,10 @@ export class AgentService {
         derlemeyiKaydet: this.d.history
           ? (klasor, fqbn, sonuc) => derlemeyiGecmiseIsle(this.d.history!, this.d.settings, klasor, fqbn, sonuc)
           : undefined,
+        yuklemeyiKaydet: this.d.history
+          ? (klasor) => this.d.history!.yuklemeIsaretle(klasor).catch((h) => console.warn('[geçmiş] yükleme işareti yazılamadı:', h instanceof Error ? h.message : h))
+          : undefined,
+        port: params.port ?? undefined,
         boardSkills: this.d.boardSkills,
         board,
         permission: izin,

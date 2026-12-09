@@ -13,6 +13,7 @@ import type { AgentWorkspace } from './AgentWorkspace'
 import { sketchAdiTemizle } from './AgentWorkspace'
 import type { ToolDef } from './llmTypes'
 import { anlamsalDenetle, denetimMetni, type DenetimSonucu } from './anlamsalDenetim'
+import { anlamliSatirlar, baudBul, yuklemeHatasiIpucu } from './yukleme'
 
 // ────────────────────────────────────────────────────────────────────────
 // Araç tanımları (tüm sağlayıcılara aynı şema gönderilir)
@@ -134,6 +135,19 @@ export const TOOL_DEFS: ToolDef[] = [
       properties: {
         sketch: { type: 'string', description: 'Opsiyonel: sketch klasörü yolu/adı (varsayılan: aktif sketch)' },
         fqbn: { type: 'string', description: 'Opsiyonel: kart FQBN (varsayılan: seçili kart)' }
+      }
+    }
+  },
+  {
+    name: 'upload',
+    description:
+      'Sketch\'i derleyip seçili porttaki KARTA YÜKLER, ardından seri portu dinleyip kartın çıktısını ve çökme teşhisini döner (kod gerçekten çalışıyor mu?). YALNIZCA kullanıcı karta yüklemeyi/denemeyi istediyse çağır. Kullanıcı onayı istenebilir.',
+    parameters: {
+      type: 'object',
+      properties: {
+        sketch: { type: 'string', description: 'Opsiyonel: sketch klasörü yolu/adı (varsayılan: aktif sketch)' },
+        port: { type: 'string', description: 'Opsiyonel: seri port (varsayılan: üst çubukta seçili port)' },
+        listen_ms: { type: 'integer', description: 'Yüklemeden sonra seri çıktıyı dinleme süresi (0–8000 ms, varsayılan 4000)' }
       }
     }
   },
@@ -377,6 +391,10 @@ export interface ToolContext {
   }
   /** Kullanıcının son isteği (niyet gerektiren anlamsal denetimler için) */
   istek?: string
+  /** Üst çubukta seçili seri port (upload aracının varsayılanı) */
+  port?: string
+  /** Başarılı yüklemeyi sürüm geçmişine işaretler (varsa) */
+  yuklemeyiKaydet?: (klasor: string) => Promise<void>
   /** Kurulu kütüphanelerin sınıf/metot imzaları (kütüphane kimliği); verilmezse kütüphane ipucu yok */
   kutuphaneSembolleri?: { sembolleriGetir: () => Promise<KutuphaneSembolIndeksi> }
 }
@@ -447,6 +465,8 @@ export async function aracCalistir(ctx: ToolContext, ad: string, args: Record<st
         return await renameSketch(ctx, args)
       case 'compile':
         return await compileTool(ctx, args)
+      case 'upload':
+        return await uploadTool(ctx, args)
       case 'search_docs':
         return await searchDocs(ctx, args)
       case 'get_board_info':
@@ -950,6 +970,124 @@ async function compileTool(ctx: ToolContext, a: Record<string, unknown>): Promis
   }
 }
 
+// ── yükle ve doğrula ──
+
+async function sketchKaynagi(klasor: string): Promise<string> {
+  let kaynak = ''
+  for (const ad of await readdir(klasor)) {
+    if (/\.(ino|cpp|c|h|hpp)$/i.test(ad)) kaynak += `\n${await readFile(join(klasor, ad), 'utf-8')}`
+  }
+  return kaynak
+}
+
+/** Yükleme sonrası port: ESP32-S2/S3 gibi yerel USB'li kartlar yeniden başlarken portu kısa süre kaybeder */
+async function portuAc(ctx: ToolContext, port: string, baud: number): Promise<string | null> {
+  const serial = ctx.serial!
+  if (serial.isOpen(port) && serial.baudAl(port) === baud) return null
+  let sonHata = ''
+  for (let deneme = 0; deneme < 6; deneme++) {
+    if (ctx.signal.aborted) return 'iptal'
+    try {
+      await serial.open(port, baud)
+      return null
+    } catch (e) {
+      sonHata = (e as Error).message
+      await new Promise((r) => setTimeout(r, 500))
+    }
+  }
+  return sonHata || 'port açılamadı'
+}
+
+async function uploadTool(ctx: ToolContext, a: Record<string, unknown>): Promise<ToolOutcome> {
+  let klasor: string
+  try {
+    klasor = sketchKlasoruCoz(ctx, a.sketch)
+  } catch {
+    return { ok: false, label: 'Yükleme', output: 'HATA: Yüklenecek geçerli bir sketch bulunamadı. sketch parametresi ver.' }
+  }
+  const ad = basename(klasor)
+  const fqbn = (ctx.board?.fqbn ?? '').trim()
+  if (!fqbn) return { ok: false, label: 'Yükleme', output: 'HATA: Kart seçili değil. Kullanıcıdan üst çubuktan kartı seçmesini iste.' }
+  const port = str(a.port).trim() || ctx.port || ''
+  if (!port) {
+    return {
+      ok: false,
+      label: 'Yükleme: port yok',
+      output: 'HATA: Seçili seri port yok. Kartın USB ile takılı olduğunu doğrulayıp üst çubuktan portu seçmesini kullanıcıdan iste (ask_user), sonra tekrar dene.'
+    }
+  }
+
+  const ret = await onayAl(ctx, 'yikici', 'upload', `"${ad}" derlenip ${port} portundaki karta (${ctx.board?.name || fqbn}) yüklenecek.`)
+  if (ret) return { ok: false, label: `Reddedildi: ${ad} yüklemesi`, output: ret }
+
+  // 1) Taze derleme: arduino-cli upload kendisi derlemez
+  const d = await derle(ctx, klasor)
+  if (!d.ok) return { ok: false, label: `Derleme hatası: ${ad}`, output: `YÜKLENMEDİ: önce derleme başarısız oldu.\n\n${d.mesaj}` }
+
+  // 2) Yükleme (port açıksa kilit kapatıp sonra geri açar)
+  ctx.emit({ runId: ctx.runId, type: 'status', message: `${ad} → ${port} yükleniyor…` })
+  const opId = `agent-upload-${ctx.runId}-${Date.now()}`
+  const onAbort = (): void => {
+    ctx.arduino.cancelOperation(opId)
+  }
+  ctx.signal.addEventListener('abort', onAbort, { once: true })
+  let yukleme: { success: boolean; log: string; topLevelError?: string }
+  try {
+    yukleme = await ctx.kilit.runUpload(port, () => ctx.arduino.upload(klasor, fqbn, port, opId))
+  } catch (e) {
+    return { ok: false, label: 'Yükleme başlatılamadı', output: `Yükleme başlatılamadı: ${(e as Error).message}. Kullanıcının işlemi bitince tekrar dene.` }
+  } finally {
+    ctx.signal.removeEventListener('abort', onAbort)
+  }
+  const bitis = Date.now()
+  if (!yukleme.success) {
+    const gunluk = `${yukleme.topLevelError ?? ''}\n${yukleme.log}`
+    const kuyruk = gunluk.split(/\r?\n/).filter((s) => s.trim()).slice(-15).join('\n')
+    const ipucu = yuklemeHatasiIpucu(gunluk)
+    return {
+      ok: false,
+      label: `Yükleme başarısız: ${ad}`,
+      output: `YÜKLEME BAŞARISIZ (${port}).\n${kuyruk}${ipucu ? `\n\nİPUCU: ${ipucu}` : ''}`
+    }
+  }
+  await ctx.yuklemeyiKaydet?.(klasor)
+
+  // 3) Doğrulama: kartın seri çıktısını dinle
+  const satirlar: string[] = [`YÜKLEME BAŞARILI: ${ad} → ${port} (${ctx.board?.name || fqbn}).`]
+  const baud = baudBul(await sketchKaynagi(klasor).catch(() => ''))
+  const dinle = Math.min(8000, Math.max(0, Math.floor(Number(a.listen_ms ?? 4000) || 0)))
+  if (!ctx.serial) {
+    satirlar.push('Seri port servisi yok; çalışma doğrulanamadı.')
+  } else if (baud === null) {
+    satirlar.push('Kodda Serial.begin yok: seri çıktı beklenmiyor. Davranışı (LED, motor vb.) kullanıcıya sorarak doğrula.')
+  } else if (dinle > 0) {
+    const hata = await portuAc(ctx, port, baud)
+    if (hata) {
+      satirlar.push(`Seri port ${baud} baud ile açılamadı (${hata}). Kart yeniden başlarken port değişmiş olabilir; kullanıcıdan portu kontrol etmesini iste.`)
+    } else {
+      ctx.emit({ runId: ctx.runId, type: 'status', message: `Kartın çıktısı dinleniyor (${Math.round(dinle / 1000)} sn, ${baud} baud)…` })
+      await ctx.serial.satirBekle({ port, sureMs: dinle, enFazlaSatir: 120, signal: ctx.signal })
+      const kayitlar = ctx.serial.sonSatirlar({ port, limit: 120 }).filter((k) => k.zaman >= bitis)
+      const ham = kayitlar.map((k) => k.satir)
+      const anlamli = anlamliSatirlar(ham, BOOTLOADER_DESENI)
+      if (ham.length === 0) {
+        satirlar.push(`${Math.round(dinle / 1000)} sn içinde seri çıktı gelmedi (${baud} baud). Kod setup()'ta takılıyor olabilir, Serial.begin sonrası yazdırma yoktur ya da kart USB üzerinden seri vermiyordur (ör. ESP32-S2/S3'te "USB CDC On Boot" kapalı).`)
+      } else {
+        satirlar.push(`\nSERİ ÇIKTI (${baud} baud, ${ham.length} satır${anlamli.length < ham.length ? `, ${ham.length - anlamli.length} önyükleyici satırı gizlendi` : ''}):`)
+        satirlar.push(...(anlamli.length ? anlamli : ham).slice(-40).map((s) => `  ${s}`))
+        const teshis = seriCiktiAnalizEt(ham)
+        if (teshis.length) satirlar.push('\nOTOMATİK TEŞHİS (kart çalışırken sorun var, düzelt):', ...teshis.map((t) => `- ${t}`))
+      }
+    }
+  }
+  return {
+    ok: true,
+    label: `Yüklendi: ${ad} → ${port}`,
+    detail: port,
+    output: kisalt(satirlar.join('\n'), ctx.maksSonucKarakter)
+  }
+}
+
 // ── bilgi araçları ──
 
 async function searchDocs(ctx: ToolContext, a: Record<string, unknown>): Promise<ToolOutcome> {
@@ -1299,6 +1437,8 @@ export function aracEtiketi(ad: string, a: Record<string, unknown>): string {
       return `Sketch yeniden adlandırılıyor: ${str(a.new_name)}`
     case 'compile':
       return `Derleniyor${a.sketch ? ': ' + basename(str(a.sketch)) : ''}`
+    case 'upload':
+      return `Karta yükleniyor${a.sketch ? ': ' + basename(str(a.sketch)) : ''}`
     case 'search_docs':
       return `Belgelerde aranıyor: ${str(a.query).slice(0, 40)}`
     case 'get_board_info':

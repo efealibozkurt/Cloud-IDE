@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'http'
 import type { AddressInfo } from 'net'
+import { EventEmitter } from 'events'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -85,6 +86,52 @@ const ORIJINAL_INO = 'void setup() {\n  pinMode(LED_BUILTIN, OUTPUT);\n}\n\nvoid
 let derlemeSonuclari: Array<{ success: boolean; log: string; errors: Array<{ dosya: string; satir: number; sutun: number; mesaj: string; hamMetin: string; tur: 'error' | 'warning' }> }> = []
 let derlemeCagrisi = 0
 let kilitHatasi: string | null = null
+let yuklemeler: Array<{ klasor: string; fqbn: string; port: string }> = []
+let yuklemeSonucu: { success: boolean; log: string; topLevelError?: string } = { success: true, log: '' }
+
+/** Sahte kart + seri port: port açılınca kartın açılış çıktısını gönderir */
+class SahteSeri extends EventEmitter {
+  acik = new Map<string, number>()
+  kayitlar: Array<{ satir: string; zaman: number; port: string }> = []
+  /** Port açıldıktan sonra kartın yazacağı satırlar */
+  kartCiktisi: string[] = []
+  acilanBaudlar: number[] = []
+  isOpen(p?: string): boolean {
+    return p ? this.acik.has(p) : this.acik.size > 0
+  }
+  baudAl(p: string): number | null {
+    return this.acik.get(p) ?? null
+  }
+  aktifPort(): string | null {
+    return [...this.acik.keys()][0] ?? null
+  }
+  acikPortlar(): Array<{ port: string; baud: number }> {
+    return [...this.acik].map(([port, baud]) => ({ port, baud }))
+  }
+  async open(p: string, baud: number): Promise<void> {
+    this.acik.set(p, baud)
+    this.acilanBaudlar.push(baud)
+    const satirlar = [...this.kartCiktisi]
+    setTimeout(() => {
+      for (const satir of satirlar) {
+        const k = { satir, zaman: Date.now(), port: p }
+        this.kayitlar.push(k)
+        this.emit('data', satir, k.zaman, p)
+      }
+    }, 30)
+  }
+  async close(p?: string): Promise<void> {
+    if (p) this.acik.delete(p)
+    else this.acik.clear()
+  }
+  sonSatirlar(o?: { port?: string; limit?: number }): Array<{ satir: string; zaman: number; port: string }> {
+    return this.kayitlar.filter((k) => !o?.port || k.port === o.port).slice(-(o?.limit ?? 60))
+  }
+  satirBekle(o: { port?: string; sureMs: number }): Promise<unknown[]> {
+    return new Promise((r) => setTimeout(() => r([]), Math.min(o.sureMs, 300)))
+  }
+}
+let sahteSeri = new SahteSeri()
 
 function servisKur(izin: AgentPermissionMode, otoDerleme = false, kimlik: KartKimligi | null = null): AgentService {
   const ayarlar: Record<string, unknown> = {
@@ -103,7 +150,11 @@ function servisKur(izin: AgentPermissionMode, otoDerleme = false, kimlik: KartKi
       return derlemeSonuclari.shift() ?? { success: true, errors: [], log: '' }
     },
     cancelOperation: () => true,
-    searchLibraries: async () => []
+    searchLibraries: async () => [],
+    upload: async (klasor: string, fqbn: string, port: string) => {
+      yuklemeler.push({ klasor, fqbn, port })
+      return yuklemeSonucu
+    }
   }
   const boardSkills = {
     getBoardSkillProfile: async () => '',
@@ -114,7 +165,8 @@ function servisKur(izin: AgentPermissionMode, otoDerleme = false, kimlik: KartKi
     runExclusive: async <T,>(is: () => Promise<T>): Promise<T> => {
       if (kilitHatasi) throw new Error(kilitHatasi)
       return is()
-    }
+    },
+    runUpload: async <T,>(_port: string, is: () => Promise<T>): Promise<T> => is()
   }
   return new AgentService({
     secrets,
@@ -125,6 +177,7 @@ function servisKur(izin: AgentPermissionMode, otoDerleme = false, kimlik: KartKi
     sketchService: new SketchService(),
     sketchbookDir: sketchbook,
     userDataDir: userData,
+    serial: sahteSeri,
     kutuphaneSembolleri: {
       sembolleriGetir: async () => ({
         olusturulmaZamani: 0,
@@ -160,6 +213,7 @@ async function kos(
     onay?: (e: Extract<AgentEvent, { type: 'approval' }>) => { approved: boolean; answer?: string }
     olayda?: (e: AgentEvent, runId: string) => void
     board?: AgentRunParams['board']
+    port?: string
     provider?: AgentRunParams['provider']
   } = {}
 ): Promise<Kosu> {
@@ -171,7 +225,8 @@ async function kos(
     model: opts.provider === 'lmstudio' ? 'local-model' : 'gpt-4o',
     messages: [{ rol: 'kullanici', metin: mesaj }],
     workspace: { activeSketchPath: blinkKlasoru, sketchPaths: [blinkKlasoru], activeFilePath: blinkIno },
-    board: opts.board
+    board: opts.board,
+    port: opts.port
   }
   await new Promise<void>((coz) => {
     const emit = (e: AgentEvent): void => {
@@ -216,6 +271,9 @@ beforeEach(() => {
   derlemeSonuclari = []
   derlemeCagrisi = 0
   kilitHatasi = null
+  yuklemeler = []
+  yuklemeSonucu = { success: true, log: '' }
+  sahteSeri = new SahteSeri()
 })
 
 // ────────────────────────────────────────────────────────────────────────
@@ -605,6 +663,81 @@ describe('AgentService uçtan uca (sahte model sunucusu)', () => {
     expect(done.ok).toBe(true)
     expect(sonIstek()).toContain("DHT sınıfında 'readTemp' yok (kurulu DHT sensor library 1.4.6)")
     expect(sonIstek()).toContain('float readTemperature(bool S = false)')
+  })
+
+  describe('upload: karta yükle ve seri çıktıyla doğrula', () => {
+    const KART = { name: 'ESP32 Dev', fqbn: 'esp32:esp32:esp32' }
+    const SERILI = 'void setup() {\n  Serial.begin(9600);\n}\nvoid loop() {\n  Serial.println("Sicaklik: 23.4");\n  delay(1000);\n}\n'
+    const yukleVeBitir = (): void => {
+      kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'write_file', args: { path: 'Blink/Blink.ino', content: SERILI } }] })
+      kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'upload', args: { listen_ms: 500 } }] })
+      kuyruk.push({ tur: 'metin', metin: 'Yükledim, kart sıcaklığı yazıyor.' })
+    }
+
+    it('onaylı modda onay ister; derler, seçili porta yükler, kodun baud hızıyla dinleyip çıktıyı modele döner', async () => {
+      sahteSeri.kartCiktisi = ['ets Jun  8 2016 00:22:57', 'rst:0x1 (POWERON_RESET),boot:0x13', 'Sicaklik: 23.4']
+      yukleVeBitir()
+      const onaylar: string[] = []
+      const { done } = await kos(servisKur('ask'), 'karta yükle ve dene', {
+        board: KART,
+        port: 'COM7',
+        onay: (e) => {
+          onaylar.push(`${e.name}: ${e.message}`)
+          return { approved: true }
+        }
+      })
+      expect(done.ok).toBe(true)
+      expect(onaylar.some((o) => o.startsWith('upload:') && o.includes('COM7'))).toBe(true)
+      expect(yuklemeler).toHaveLength(1)
+      expect(yuklemeler[0]).toMatchObject({ fqbn: 'esp32:esp32:esp32', port: 'COM7' })
+      expect(derlemeCagrisi).toBeGreaterThanOrEqual(1) // yüklemeden önce taze derleme
+      expect(sahteSeri.acilanBaudlar).toEqual([9600])
+      const sonuc = sonIstek()
+      expect(sonuc).toContain('YÜKLEME BAŞARILI: Blink → COM7')
+      expect(sonuc).toContain('Sicaklik: 23.4')
+      expect(sonuc).toMatch(/önyükleyici satırı gizlendi/)
+      expect(done.steps.some((s) => s.name === 'upload' && s.ok)).toBe(true)
+    })
+
+    it('kullanıcı reddederse yüklemez', async () => {
+      yukleVeBitir()
+      const { done } = await kos(servisKur('ask'), 'yükle', { board: KART, port: 'COM7', onay: () => ({ approved: false }) })
+      expect(done.ok).toBe(true)
+      expect(yuklemeler).toHaveLength(0)
+    })
+
+    it('kart çökerse (Guru Meditation) teşhisi modele iletir', async () => {
+      sahteSeri.kartCiktisi = ["Guru Meditation Error: Core  1 panic'ed (LoadProhibited). Exception was unhandled."]
+      yukleVeBitir()
+      await kos(servisKur('full-auto'), 'yükle', { board: KART, port: 'COM7' })
+      expect(sonIstek()).toMatch(/OTOMATİK TEŞHİS[\s\S]*Guru Meditation/)
+    })
+
+    it('ESP32 yükleme moduna girmezse BOOT tuşu ipucu verir', async () => {
+      yuklemeSonucu = { success: false, log: 'Connecting........_____....\nA fatal error occurred: Failed to connect to ESP32: Wrong boot mode detected (0x13)!' }
+      yukleVeBitir()
+      await kos(servisKur('full-auto'), 'yükle', { board: KART, port: 'COM7' })
+      expect(sonIstek()).toContain('YÜKLEME BAŞARISIZ (COM7)')
+      expect(sonIstek()).toContain('BOOT tuşunu basılı tutmasını')
+    })
+
+    it('port seçili değilse yüklemeyi denemez, kullanıcıya sordurur', async () => {
+      yukleVeBitir()
+      await kos(servisKur('full-auto'), 'yükle', { board: KART })
+      expect(yuklemeler).toHaveLength(0)
+      expect(sonIstek()).toContain('Seçili seri port yok')
+    })
+
+    it('derleme başarısızsa yüklemez', async () => {
+      derlemeSonuclari = [
+        { success: false, log: '', errors: [{ dosya: blinkIno, satir: 1, sutun: 1, mesaj: "expected ';' before '}' token", hamMetin: '', tur: 'error' }] }
+      ]
+      kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'upload', args: {} }] })
+      kuyruk.push({ tur: 'metin', metin: 'Derlenmedi.' })
+      await kos(servisKur('full-auto'), 'yükle', { board: KART, port: 'COM7' })
+      expect(yuklemeler).toHaveLength(0)
+      expect(sonIstek()).toContain('YÜKLENMEDİ: önce derleme başarısız oldu')
+    })
   })
 
   it('derleme kilidi doluysa (UI derliyor) araç hata döner, agent çökmez', async () => {

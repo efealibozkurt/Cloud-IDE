@@ -47,7 +47,7 @@ export function sorguImzasi(sorgu: string, kaynak = ''): string {
  */
 export function bilgiButcesi(durum: { ardisikBilgi: number; aramalar: Set<string> }, call: ToolCall): string | null {
   if (!BILGI_ARACLARI.has(call.name)) {
-    if (YAZMA_ARACLARI.has(call.name) || call.name === 'compile') durum.ardisikBilgi = 0
+    if (YAZMA_ARACLARI.has(call.name) || call.name === 'compile' || call.name === 'upload') durum.ardisikBilgi = 0
     return null
   }
   if (call.name === 'search_docs') {
