@@ -63,7 +63,8 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 ### 🤖 Cloud AI assistant
 - An **agent** that can read your project, write and edit files, build, and try to fix errors
 - **Board identity:** the agent reads the selected board's real pin names, built-in LED/button and sensors, core API and bundled libraries from the installed board package instead of guessing pin names (for example, on Deneyap it tells an addressable RGB LED from separate LEDR/LEDG/LEDB)
-- **Semantic check:** adds a board-specific hint to build errors, and catches code that builds but will not work on the board (a NeoPixel on the wrong pin, chip temperature read instead of room temperature) so the agent fixes it
+- **Semantic check:** adds a board-specific hint to build errors, and catches code that builds but will not work on the board (a NeoPixel on the wrong pin, chip temperature read instead of room temperature) so the agent fixes it; for library errors it lists the installed version's real methods and signatures
+- **Upload and verify:** when you ask, the agent uploads the code to the board, reads the board's serial output to check that it runs, and explains and fixes a crash (Guru Meditation, WDT) or an upload problem (ESP32 boot mode, busy port). Uploading always happens only at your request and with your approval
 - **You control changes:** Approval (shows the diff before writing files), Semi-automatic, Fully automatic. The changes from each reply can be undone with one click
 - Providers: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM, EVREN (SSB) and local **Ollama / LM Studio** (works offline)
 - **Custom providers** for services that are not in the list: any OpenAI-compatible server (templates for OpenRouter, Groq, Mistral, Together)
@@ -76,6 +77,7 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 ### 🔌 Pin checking and board information
 - Catches pin mistakes for the selected board before the code runs: non-existent pins, pins without PWM/interrupt support, ESP32 flash and input-only pins, ADC2 while Wi-Fi is on, Servo conflicts
 - **Pin map** of the selected board (PWM, analog, interrupt, I2C, SPI…), with the pins used in your code highlighted
+- **Board check (no AI):** on every build, adds a hint under a build error based on the installed board package and libraries (e.g. "this board has no `D_RGB`, use `RGB_BUILTIN`"), and shows code that builds but will not work on the board in the Problems panel and with a yellow underline in the editor
 - Ready for Arduino Uno/Nano/Mega, ESP32 and ESP8266; board picker with photos, including Deneyap boards
 
 ### 🔗 Wiring guide
@@ -100,6 +102,7 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 - The baud rate **follows** the `Serial.begin()` value in your code
 - **Multiple ports**: watch several boards at the same time in tabs
 - **Live plot** (`value`, `1,2,3` or `label:value` formats), timestamps, bootloader output hiding
+- **Automatic reconnection:** when the board is unplugged and plugged back in, or loses its port while restarting (ESP32-S2/S3), the port reopens at the same speed as soon as it comes back
 
 ### 🕘 Version history
 - Per-project snapshots, side-by-side comparison with the current code, and restore
@@ -235,8 +238,7 @@ Cloud-IDE/
 This version includes the editor, build/upload, the Cloud AI agent with live code writing, pin checking, the wiring guide, version history, templates, notes, an English/Turkish interface and one-click problem reporting. Linux support is experimental.
 
 **Next**
-- Command palette and code linting (catching common mistakes)
-- Automatic serial port reconnection
+- Command palette
 - Pin maps and rules for more boards
 
 **Long-term vision**

@@ -63,7 +63,8 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 ### 🤖 Cloud AI asistanı
 - Projenizi okuyabilen, dosya yazıp düzenleyebilen, derleyip hataları düzeltmeyi deneyen bir **agent**
 - **Kart kimliği:** agent seçili kartın gerçek pin adlarını, dahili LED/buton ve sensörlerini, çekirdek API'sini ve kartla gelen kütüphaneleri kurulu kart paketinden okur; ezberden pin adı uydurmaz (ör. Deneyap'ta adreslenebilir RGB LED ile ayrık LEDR/LEDG/LEDB'yi ayırır)
-- **Anlamsal denetim:** derleme hatasına karta özel ipucu ekler; derlense de kartta çalışmayacak kodu (yanlış pine bağlanan NeoPixel, ortam yerine çip sıcaklığı gibi) yakalayıp agent'a düzelttirir
+- **Anlamsal denetim:** derleme hatasına karta özel ipucu ekler; derlense de kartta çalışmayacak kodu (yanlış pine bağlanan NeoPixel, ortam yerine çip sıcaklığı gibi) yakalayıp agent'a düzelttirir; kütüphane hatalarında kurulu sürümün gerçek metotlarını ve imzalarını söyler
+- **Yükle ve doğrula:** istediğinizde agent kodu karta yükler, kartın seri çıktısını okuyup çalıştığını kontrol eder; çökme (Guru Meditation, WDT) ya da yükleme sorunu (ESP32 BOOT modu, meşgul port) varsa nedenini söyleyip düzeltir. Karta yükleme her zaman sizin isteğinizle ve onayınızla yapılır
 - **Değişiklik izni sizde:** Onaylı (dosya yazmadan önce farkı gösterir), Yarı otomatik, Tam otomatik. Her yanıttaki değişiklikler tek tıkla geri alınabilir
 - Sağlayıcılar: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM, EVREN (SSB) ve yerel **Ollama / LM Studio** (internetsiz çalışır)
 - Listede olmayan servisler için **özel sağlayıcı ekleme**: OpenAI uyumlu her sunucu (OpenRouter, Groq, Mistral, Together için hazır şablon)
@@ -76,6 +77,7 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 ### 🔌 Pin denetimi ve kart bilgisi
 - Seçili karta göre pin hatalarını kod çalışmadan yakalar: olmayan pin, PWM/kesme desteklemeyen pin, ESP32 flash ve yalnızca-giriş pinleri, Wi-Fi varken ADC2, Servo çakışmaları
 - Seçili kartın **pin haritası** (PWM, analog, kesme, I2C, SPI…); kodda kullandığınız pinler işaretli
+- **Kart denetimi (yapay zekâsız):** her derlemede, kurulu kart paketi ve kütüphanelere göre derleme hatasının altına ipucu yazar (ör. "bu kartta `D_RGB` yok, `RGB_BUILTIN` kullanın"); derlense de kartta çalışmayacak kodu Sorunlar panelinde ve editörde sarı çizgiyle gösterir
 - Arduino Uno/Nano/Mega, ESP32 ve ESP8266 için hazır; Deneyap kartları dahil kart fotoğraflı kart seçici
 
 ### 🔗 Bağlantı kılavuzu
@@ -100,6 +102,7 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 - Baud hızı koddaki `Serial.begin()` değerine göre **kendiliğinden ayarlanır**
 - **Çoklu port**: birden çok kartı sekmelerle aynı anda izleme
 - **Canlı grafik** (`değer`, `1,2,3` ya da `etiket:değer` biçimleri), zaman damgası, bootloader gizleme
+- **Otomatik yeniden bağlanma:** kart çıkarılıp takılınca ya da yeniden başlarken portu kaybedince (ESP32-S2/S3) port geri gelir gelmez aynı hızla açılır
 
 ### 🕘 Sürüm geçmişi
 - Projeye özel kayıt, şu ankiyle yan yana karşılaştırma ve geri yükleme
@@ -235,8 +238,7 @@ Cloud-IDE/
 Editör, derleme/yükleme, Cloud AI agent'ı ve canlı kod yazımı, pin denetimi, bağlantı kılavuzu, sürüm geçmişi, şablonlar, notlar, Türkçe/İngilizce arayüz ve tek tıkla sorun bildirme bu sürümde. Linux desteği deneysel.
 
 **Sırada**
-- Komut paleti ve kod denetimi (sık yapılan hataları yakalama)
-- Seri portun otomatik yeniden bağlanması
+- Komut paleti
 - Daha fazla kart için pin haritası ve kural desteği
 
 **Uzun vadeli vizyon**
