@@ -124,7 +124,26 @@ function servisKur(izin: AgentPermissionMode, otoDerleme = false, kimlik: KartKi
     deviceLock,
     sketchService: new SketchService(),
     sketchbookDir: sketchbook,
-    userDataDir: userData
+    userDataDir: userData,
+    kutuphaneSembolleri: {
+      sembolleriGetir: async () => ({
+        olusturulmaZamani: 0,
+        kutuphaneler: [
+          {
+            kutuphane: 'DHT sensor library',
+            surum: '1.4.6',
+            basliklar: ['DHT.h'],
+            siniflar: ['DHT'],
+            uyeler: [
+              { ad: 'readTemperature', sinif: 'DHT', donusTipi: 'float', parametreler: 'bool S = false', imza: 'float readTemperature(bool S = false)' },
+              { ad: 'begin', sinif: 'DHT', donusTipi: 'void', parametreler: '', imza: 'void begin()' }
+            ],
+            sabitler: [],
+            anahtarKelimeler: []
+          }
+        ]
+      })
+    }
   } as unknown as ConstructorParameters<typeof AgentService>[0])
 }
 
@@ -571,6 +590,21 @@ describe('AgentService uçtan uca (sahte model sunucusu)', () => {
     expect(araclar[9]).toMatch(/KART KİMLİĞİ/)
     expect(done.usage?.atlananArama).toBe(2)
     expect(done.egitimIzi?.kaliteNotlari).toEqual(['arama-butcesi'])
+  })
+
+  it('kütüphane kimliği: olmayan metot hatasına kurulu sürümün gerçek metotları eklenir (kart kimliği olmadan da)', async () => {
+    derlemeSonuclari = [
+      { success: false, log: '', errors: [{ dosya: blinkIno, satir: 4, sutun: 9, mesaj: "'class DHT' has no member named 'readTemp'", hamMetin: '', tur: 'error' }] },
+      { success: true, errors: [], log: '' }
+    ]
+    kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'edit_file', args: { path: 'Blink/Blink.ino', old_text: 'delay(1000);', new_text: 'delay(1001);' } }] })
+    kuyruk.push({ tur: 'metin', metin: 'Yazdım.' })
+    kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'edit_file', args: { path: 'Blink/Blink.ino', old_text: 'delay(1001);', new_text: 'delay(1000);' } }] })
+    kuyruk.push({ tur: 'metin', metin: 'Düzelttim.' })
+    const { done } = await kos(servisKur('full-auto', true), 'sıcaklık oku', { board: { name: 'Uno', fqbn: 'arduino:avr:uno' } })
+    expect(done.ok).toBe(true)
+    expect(sonIstek()).toContain("DHT sınıfında 'readTemp' yok (kurulu DHT sensor library 1.4.6)")
+    expect(sonIstek()).toContain('float readTemperature(bool S = false)')
   })
 
   it('derleme kilidi doluysa (UI derliyor) araç hata döner, agent çökmez', async () => {

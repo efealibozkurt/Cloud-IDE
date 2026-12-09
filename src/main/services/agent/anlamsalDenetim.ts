@@ -1,3 +1,4 @@
+import type { KutuphaneSembolKaydi, KutuphaneUyeSembolu } from '@shared/types'
 import type { KartKimligi } from '../kartKimligi'
 
 /**
@@ -7,7 +8,9 @@ import type { KartKimligi } from '../kartKimligi'
  *    Modelin hatayı anlamak için onlarca kez belge araması yapmasını önler.
  *  - uyarilar: DERLENEN ama kartta yanlış çalışacak kod (ör. Adafruit_NeoPixel'e sanal pin vermek).
  *    Derleyici bunları yakalayamaz.
- * Saf fonksiyondur; dosya okumaz, model çağırmaz. Kimlik yoksa hiçbir şey söylemez (yanlış alarm vermez).
+ * Kurulu kütüphanelerin imzaları verilirse olmayan metot, yanlış parametre ve eksik #include için
+ * kurulu sürümden doğrusunu söyler (kart kimliği olmasa da). Saf fonksiyondur; dosya okumaz, model
+ * çağırmaz. Kart kimliği yoksa karta dair hiçbir şey söylemez (yanlış alarm vermez).
  */
 
 export interface DenetimGirdisi {
@@ -18,6 +21,8 @@ export interface DenetimGirdisi {
   kimlik: KartKimligi | null
   /** Kullanıcının isteği (niyet gerektiren denetimler için; ör. ortam sıcaklığı) */
   istek?: string
+  /** Kurulu kütüphanelerin başlıklarından çıkarılmış sınıf/metot imzaları (kütüphane kimliği) */
+  kutuphaneler?: KutuphaneSembolKaydi[]
 }
 
 export interface DenetimSonucu {
@@ -126,9 +131,107 @@ function apiIpucu(k: KartKimligi, ad: string, kaynak: string): string | null {
   return null
 }
 
+// ── Kütüphane kimliği ──
+
+/** İki ad arasındaki düzenleme uzaklığı (büyük/küçük harf duyarsız) */
+function uzaklik(a: string, b: string): number {
+  const x = a.toLowerCase()
+  const y = b.toLowerCase()
+  const onceki = Array.from({ length: y.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= x.length; i++) {
+    let solUst = onceki[0]
+    onceki[0] = i
+    for (let j = 1; j <= y.length; j++) {
+      const gecici = onceki[j]
+      onceki[j] = Math.min(onceki[j] + 1, onceki[j - 1] + 1, solUst + (x[i - 1] === y[j - 1] ? 0 : 1))
+      solUst = gecici
+    }
+  }
+  return onceki[y.length]
+}
+
+function sinifiBul(kutuphaneler: KutuphaneSembolKaydi[], sinif: string): KutuphaneSembolKaydi | undefined {
+  return kutuphaneler.find((l) => l.siniflar.includes(sinif))
+}
+
+/** Sınıfın metotlarını, aranan ada en yakın olanlar başta olacak şekilde imzalarıyla listeler */
+function uyeListesi(l: KutuphaneSembolKaydi, sinif: string, aranan?: string, sinir = 14): string {
+  const uyeler = l.uyeler.filter((u) => u.sinif === sinif && !u.kurucu)
+  const tekil = new Map<string, KutuphaneUyeSembolu>()
+  for (const u of uyeler) if (!tekil.has(u.imza)) tekil.set(u.imza, u)
+  // Aranan adı içeren (readTemp → readTemperature) önce, sonra düzenleme uzaklığına göre
+  const icerir = (u: KutuphaneUyeSembolu): number =>
+    aranan && u.ad.toLowerCase().includes(aranan.toLowerCase()) ? 0 : 1
+  const sirali = [...tekil.values()].sort((a, b) =>
+    aranan ? icerir(a) - icerir(b) || uzaklik(a.ad, aranan) - uzaklik(b.ad, aranan) || a.ad.localeCompare(b.ad) : 0
+  )
+  const gosterilen = sirali.slice(0, sinir).map((u) => u.imza)
+  return gosterilen.join('; ') + (sirali.length > sinir ? `; … (+${sirali.length - sinir})` : '')
+}
+
+/** Sınıfın başlık dosyası: adı sınıfa ya da kütüphaneye en çok benzeyen başlık */
+function baslikSec(l: KutuphaneSembolKaydi, sinif: string): string | undefined {
+  const sade = (s: string): string => s.toLowerCase().replace(/\.(h|hpp)$/, '').replace(/[^a-z0-9]/g, '')
+  return (
+    l.basliklar.find((b) => sade(b) === sade(sinif)) ??
+    l.basliklar.find((b) => sade(l.kutuphane).includes(sade(b)) || sade(b).includes(sade(sinif))) ??
+    l.basliklar[0]
+  )
+}
+
+/**
+ * Derleme hatalarını kurulu kütüphanelerin gerçek API'siyle karşılaştırır: olmayan metot, yanlış
+ * parametreler ve eksik #include için kurulu sürümden doğrusunu söyler. Model böylece kütüphane
+ * API'sini (sürümler arası değişenler dahil) tahmin etmek ya da defalarca aramak zorunda kalmaz.
+ */
+export function kutuphaneIpuclari(hatalar: string[], kaynak: string, kutuphaneler: KutuphaneSembolKaydi[]): string[] {
+  if (kutuphaneler.length === 0) return []
+  const ipuclari: string[] = []
+  const ekle = (s: string): void => {
+    if (!ipuclari.includes(s)) ipuclari.push(s)
+  }
+  const tirnak = `[‘'\`"]`
+  const kapan = `[’'\`"]`
+  for (const h of hatalar) {
+    // 1) Olmayan üye: 'class DHT' has no member named 'readTemp'
+    const uye = h.match(new RegExp(`${tirnak}(?:class|struct) (\\w+)${kapan} has no member named ${tirnak}(\\w+)${kapan}`))
+    if (uye) {
+      const [, sinif, ad] = uye
+      const l = sinifiBul(kutuphaneler, sinif)
+      if (l) ekle(`${sinif} sınıfında '${ad}' yok (kurulu ${l.kutuphane} ${l.surum}). Bu sürümdeki metotlar: ${uyeListesi(l, sinif, ad)}`)
+      continue
+    }
+    // 2) Yanlış parametreler: no matching function for call to 'DHT::DHT(int)' / 'Servo::attach()'
+    const cagri = h.match(new RegExp(`no matching function for call to ${tirnak}(\\w+)::(\\w+)\\(`))
+    if (cagri) {
+      const [, sinif, ad] = cagri
+      const l = sinifiBul(kutuphaneler, sinif)
+      if (l) {
+        const adaylar = [...new Set(l.uyeler.filter((u) => u.sinif === sinif && (ad === sinif ? u.kurucu : u.ad === ad)).map((u) => u.imza))]
+        if (adaylar.length)
+          ekle(`${sinif}::${ad} için kurulu ${l.kutuphane} ${l.surum} sürümündeki imzalar: ${adaylar.slice(0, 6).join('; ')}. Parametreleri buna göre ver.`)
+      }
+      continue
+    }
+    // 3) Eksik include: 'DHT' was not declared in this scope / 'Adafruit_SSD1306' does not name a type
+    const tanimsiz = h.match(new RegExp(`${tirnak}(\\w+)${kapan} (?:was not declared in this scope|does not name a type|has not been declared)`))
+    if (tanimsiz) {
+      const sinif = tanimsiz[1]
+      const l = sinifiBul(kutuphaneler, sinif)
+      const baslik = l && baslikSec(l, sinif)
+      if (l && baslik && !new RegExp(`#\\s*include\\s*[<"]${baslik.replace(/\./g, '\\.')}[>"]`).test(kaynak)) {
+        ekle(`${sinif}, kurulu ${l.kutuphane} ${l.surum} kütüphanesindedir: dosyanın başına #include <${baslik}> ekle.`)
+      }
+    }
+  }
+  return ipuclari
+}
+
 export function anlamsalDenetle(g: DenetimGirdisi): DenetimSonucu {
   const ipuclari: string[] = []
   const uyarilar: string[] = []
+  // Kurulu kütüphanelerin gerçek API'si: kart kimliğinden bağımsızdır, her kartta çalışır
+  for (const ip of kutuphaneIpuclari(g.hatalar, g.kaynak, g.kutuphaneler ?? [])) if (!ipuclari.includes(ip)) ipuclari.push(ip)
   const k = g.kimlik
   if (!k) return { ipuclari, uyarilar }
   const kod = yorumsuz(g.kaynak)

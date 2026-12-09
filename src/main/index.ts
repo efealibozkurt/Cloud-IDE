@@ -239,7 +239,8 @@ app.whenReady().then(async () => {
     serial: serialService,
     sketchbookDir: varsayilanSketchbookDizini(app.getPath('documents')),
     userDataDir: app.getPath('userData'),
-    history: historyService
+    history: historyService,
+    kutuphaneSembolleri: kutuphaneSembolServisi
   })
 
   // Uygulama geneli bilgi ucu

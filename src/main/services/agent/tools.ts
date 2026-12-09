@@ -3,7 +3,7 @@ import { basename, dirname, join, relative, resolve } from 'path'
 import { BAGLANTI_DOSYA_ADI, baglantiKilavuzuDogrula } from '@shared/baglantiKilavuzu'
 import { pinleriDenetle, pinOzetiCikar, type PinKaynakDosya } from '@shared/pinCheck'
 import { BOOTLOADER_DESENI, seriCiktiAnalizEt } from '@shared/seriTeshis'
-import type { AgentDiffPreview, AgentEvent, AgentPermissionMode, AgentPlanItem, CompileResult, LineEnding } from '@shared/types'
+import type { AgentDiffPreview, AgentEvent, AgentPermissionMode, AgentPlanItem, CompileResult, KutuphaneSembolIndeksi, LineEnding } from '@shared/types'
 import type { ArduinoCliService } from '../ArduinoCliService'
 import type { DeviceLock } from '../DeviceLock'
 import type { RagKind } from '../RagService'
@@ -377,6 +377,8 @@ export interface ToolContext {
   }
   /** Kullanıcının son isteği (niyet gerektiren anlamsal denetimler için) */
   istek?: string
+  /** Kurulu kütüphanelerin sınıf/metot imzaları (kütüphane kimliği); verilmezse kütüphane ipucu yok */
+  kutuphaneSembolleri?: { sembolleriGetir: () => Promise<KutuphaneSembolIndeksi> }
 }
 
 function kisalt(s: string, max: number): string {
@@ -868,14 +870,17 @@ function relativeOrBase(dosya: string, klasor: string): string {
 async function sketchiDenetle(ctx: ToolContext, klasor: string, fqbn: string, sonuc: CompileResult): Promise<DenetimSonucu> {
   const bos: DenetimSonucu = { ipuclari: [], uyarilar: [] }
   try {
-    const kimlik = await ctx.boardSkills.getBoardIdentityData?.({ ...ctx.board, fqbn })
-    if (!kimlik) return bos
+    const kimlik = (await ctx.boardSkills.getBoardIdentityData?.({ ...ctx.board, fqbn })) ?? null
+    // Kütüphane imzaları yalnızca derleme hatası varsa gerekir (başarılı derlemede kütüphane ipucu üretilmez)
+    const kutuphaneler =
+      !sonuc.success && ctx.kutuphaneSembolleri ? (await ctx.kutuphaneSembolleri.sembolleriGetir().catch(() => null))?.kutuphaneler ?? [] : []
+    if (!kimlik && kutuphaneler.length === 0) return bos
     let kaynak = ''
     for (const ad of await readdir(klasor)) {
       if (/\.(ino|cpp|c|h|hpp)$/i.test(ad)) kaynak += `\n${await readFile(join(klasor, ad), 'utf-8')}`
     }
     const hatalar = [...sonuc.errors.filter((e) => e.tur === 'error').map((e) => e.mesaj), sonuc.topLevelError ?? '']
-    return anlamsalDenetle({ kaynak, hatalar, kimlik, istek: ctx.istek })
+    return anlamsalDenetle({ kaynak, hatalar, kimlik, istek: ctx.istek, kutuphaneler })
   } catch {
     return bos
   }

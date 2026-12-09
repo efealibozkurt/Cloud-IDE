@@ -51,6 +51,8 @@ export interface AgentServiceBagimliliklari {
   userDataDir: string
   /** Verilirse agent çalışmasından önce proje anlık görüntüsü alınır */
   history?: HistoryService
+  /** Kurulu kütüphanelerin sınıf/metot imzaları: derleme hatasına kütüphane ipucu için */
+  kutuphaneSembolleri?: ToolContext['kutuphaneSembolleri']
 }
 
 function karakterSayisi(m: LlmMessage): number {
@@ -362,7 +364,8 @@ export class AgentService {
         istekOnay,
         maksSonucKarakter,
         durum,
-        istek: kullaniciIstegi
+        istek: kullaniciIstegi,
+        kutuphaneSembolleri: this.d.kutuphaneSembolleri
       }
 
       const maxAdim = yerel ? 30 : 60
