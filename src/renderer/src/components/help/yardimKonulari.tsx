@@ -256,6 +256,7 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
           <Madde baslik="AI'a Sor ve hata vurgusu">ESP32 çökme, Watchdog (WDT) veya güç düşümü (Brownout) satırları kırmızıyla vurgulanır. Üstteki <Ad>AI'a Sor</Ad> düğmesi son çıktıyı doğrudan Cloud AI'a gönderir; ayrıca asistan çalışırken açık seri portu kendisi de okuyabilir.</Madde>
         </Liste>
         <Ipucu>Yükleme sırasında ilgili port kısa süre kendiliğinden kapatılır ve yükleme bitince yeniden açılır. Bu sırada "Yükleme için geçici kapatıldı" yazar; endişelenmeyin.</Ipucu>
+        <Ipucu>Kart çıkarılırsa ya da yeniden başlarken portu kısa süre kaybederse (ESP32-S2/S3 gibi yerel USB'li kartlar) "Bağlantı koptu, … bekleniyor" yazar. Kart geri gelince port aynı hızla kendiliğinden açılır; beklemek istemezseniz <Ad>Beklemeyi durdur</Ad>'a basın.</Ipucu>
       </>
     )
   },

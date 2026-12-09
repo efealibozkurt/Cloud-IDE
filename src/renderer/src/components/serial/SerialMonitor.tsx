@@ -55,6 +55,8 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
   const kaydirmaRef = useRef<HTMLDivElement>(null)
 
   const durum = state.serial.status
+  /** Bağlantısı kopan ve geri gelince kendiliğinden açılacak port */
+  const beklenenPort = durum.reconnecting?.[0] ?? null
   const portlar = durum.portlar
   // Seçili sekmedeki port kapandıysa "tümü" görünümüne dön
   const aktifSekme = sekme !== 'hepsi' && !portlar.some((p) => p.port === sekme) ? 'hepsi' : sekme
@@ -216,7 +218,9 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
     <div className="flex h-full flex-col text-xs">
       <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1.5 border-b border-panel-border px-2 py-1.5">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className={`h-2 w-2 shrink-0 rounded-full ${durum.open ? 'bg-emerald-500' : 'bg-gray-600'}`} />
+          <span
+            className={`h-2 w-2 shrink-0 rounded-full ${durum.open ? 'bg-emerald-500' : beklenenPort ? 'animate-pulse bg-amber-500' : 'bg-gray-600'}`}
+          />
           <span className="truncate text-gray-300">
             {durum.open
               ? portlar.length > 1
@@ -224,7 +228,9 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
                 : t('Bağlı: {port} @ {baud}', { port: hedefPort ?? '', baud: hedefBaud ?? '' })
               : durum.temporarilyClosedForUpload
                 ? t('Yükleme için geçici kapatıldı...')
-                : t('Bağlı değil')}
+                : beklenenPort
+                  ? t('Bağlantı koptu, {port} bekleniyor...', { port: beklenenPort })
+                  : t('Bağlı değil')}
           </span>
         </span>
         {durum.open && (
@@ -239,11 +245,24 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
         )}
         <div className="flex-1" />
         <button
-          onClick={() => (durum.open ? void disconnectSerial(hedefPort ?? undefined) : void connectSerial())}
+          onClick={() =>
+            durum.open
+              ? void disconnectSerial(hedefPort ?? undefined)
+              : beklenenPort
+                ? void disconnectSerial(beklenenPort)
+                : void connectSerial()
+          }
           disabled={durum.temporarilyClosedForUpload}
+          title={!durum.open && beklenenPort ? t('Kart yeniden takılınca port aynı hızla kendiliğinden açılır') : undefined}
           className="h-6 shrink-0 rounded border border-panel-border px-2 text-gray-200 hover:enabled:bg-panel-border disabled:opacity-50"
         >
-          {!durum.open ? t('Bağlan') : portlar.length > 1 ? `${kisaAd(hedefPort ?? '')} ${t('kes')}` : t('Bağlantıyı kes')}
+          {!durum.open
+            ? beklenenPort
+              ? t('Beklemeyi durdur')
+              : t('Bağlan')
+            : portlar.length > 1
+              ? `${kisaAd(hedefPort ?? '')} ${t('kes')}`
+              : t('Bağlantıyı kes')}
         </button>
         {konum === 'sag' && konumDugmeleri}
         {/* Dar sağ panelde ikinci satır; geniş görünümlerde hepsi tek satıra sığar */}

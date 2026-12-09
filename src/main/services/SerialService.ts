@@ -25,7 +25,18 @@ interface Oturum {
   baud: number
   /** Satır sonu görülmemiş, bir sonraki parçayla birleştirilecek veri */
   yarimSatir: string
+  /** Kullanıcı ya da uygulama bilerek kapattı (kopma değil): yeniden bağlanılmaz */
+  kasitli?: boolean
 }
+
+export interface YenidenBaglanmaAyari {
+  /** Port listesinin yoklanma aralığı */
+  yoklamaMs: number
+  /** Kopan port en fazla bu kadar beklenir */
+  azamiBeklemeMs: number
+}
+
+const VARSAYILAN_YENIDEN_BAGLANMA: YenidenBaglanmaAyari = { yoklamaMs: 1000, azamiBeklemeMs: 10 * 60_000 }
 
 /**
  * Seri port bağlantılarını yöneten servis. Aynı anda birden çok port açık olabilir
@@ -40,6 +51,74 @@ export class SerialService extends EventEmitter {
   private sira: string[] = []
   /** Son gelen seri çıktı satırları (AI teşhis araçları için dairesel tampon) */
   private tampon: SeriKayit[] = []
+  /** Beklenmedik biçimde kopan ve geri gelmesi beklenen portlar → açılacak baud ve son bekleme zamanı */
+  private bekleyenler = new Map<string, { baud: number; bitis: number }>()
+  private yoklayici: ReturnType<typeof setInterval> | null = null
+  private yoklaniyor = false
+
+  constructor(private readonly yenidenBaglanma: YenidenBaglanmaAyari = VARSAYILAN_YENIDEN_BAGLANMA) {
+    super()
+  }
+
+  /**
+   * Kopan portun geri gelmesini bekleyen portlar. Kart çıkarılıp takılınca ya da yerel USB'li kartlar
+   * (ESP32-S2/S3) yeniden başlarken port kısa süre kaybolur; geri gelince aynı baud ile açılır.
+   */
+  yenidenBaglananlar(): string[] {
+    return [...this.bekleyenler.keys()]
+  }
+
+  /** Portun geri gelmesini beklemeye başla (kopma ya da yükleme sonrası açılamama) */
+  yenidenBaglanmayiBaslat(yol: string, baud: number): void {
+    this.bekleyenler.set(yol, { baud, bitis: Date.now() + this.yenidenBaglanma.azamiBeklemeMs })
+    if (!this.yoklayici) {
+      this.yoklayici = setInterval(() => void this.yokla(), this.yenidenBaglanma.yoklamaMs)
+      this.yoklayici.unref?.()
+    }
+    this.emit('status')
+  }
+
+  /** Port bekleniyorsa beklemeyi bırakır ve beklenen baud'u döner (yükleme sırasında portu kapmasın diye) */
+  yenidenBaglanmayiAskiyaAl(yol: string): number | null {
+    const b = this.bekleyenler.get(yol)
+    if (!b) return null
+    this.yenidenBaglanmayiDurdur(yol)
+    return b.baud
+  }
+
+  /** Beklemeyi bırak (verilmezse hepsini) */
+  yenidenBaglanmayiDurdur(yol?: string): void {
+    const vardi = yol ? this.bekleyenler.delete(yol) : this.bekleyenler.size > 0
+    if (!yol) this.bekleyenler.clear()
+    if (this.bekleyenler.size === 0 && this.yoklayici) {
+      clearInterval(this.yoklayici)
+      this.yoklayici = null
+    }
+    if (vardi) this.emit('status')
+  }
+
+  private async yokla(): Promise<void> {
+    if (this.yoklaniyor) return
+    this.yoklaniyor = true
+    try {
+      const simdi = Date.now()
+      for (const [yol, b] of this.bekleyenler) if (simdi > b.bitis) this.yenidenBaglanmayiDurdur(yol)
+      if (this.bekleyenler.size === 0) return
+      const mevcut = new Set((await SerialPort.list()).map((p) => p.path))
+      for (const [yol, b] of [...this.bekleyenler]) {
+        if (!mevcut.has(yol) || this.isOpen(yol)) continue
+        try {
+          await this.open(yol, b.baud)
+        } catch {
+          // Port listede ama henüz açılamıyor (sürücü hazır değil): sonraki yoklamada yeniden dene
+        }
+      }
+    } catch {
+      // Port listelenemedi: sonraki yoklamada yeniden dene
+    } finally {
+      this.yoklaniyor = false
+    }
+  }
 
   /** Sistemdeki tüm seri portları listeler (serialport paketi üzerinden, arduino-cli'den bağımsız) */
   async listPorts(): Promise<SerialPortInfo[]> {
@@ -147,6 +226,8 @@ export class SerialService extends EventEmitter {
         }
         const oturum: Oturum = { port: yeniPort, yol: port, baud, yarimSatir: '' }
         this.oturumlar.set(port, oturum)
+        // Port geri geldi ya da kullanıcı elle açtı: artık beklenmiyor
+        if (this.bekleyenler.has(port)) this.yenidenBaglanmayiDurdur(port)
         this.sira = this.sira.filter((y) => y !== port)
         this.sira.push(port)
         this.dinleyicileriBagla(oturum)
@@ -176,7 +257,11 @@ export class SerialService extends EventEmitter {
     })
     port.on('close', () => {
       // Aynı yol için yeni bir oturum açılmışsa (yeniden bağlanma) ona dokunma
-      if (this.oturumlar.get(yol) === oturum) this.oturumuKaldir(yol)
+      if (this.oturumlar.get(yol) === oturum) {
+        this.oturumuKaldir(yol)
+        // Bilerek kapatılmadıysa kart koptu (çıkarıldı / yeniden başladı): geri gelince aynı hızla aç
+        if (!oturum.kasitli) this.yenidenBaglanmayiBaslat(yol, oturum.baud)
+      }
       this.emit('status')
     })
     port.on('error', () => {
@@ -191,13 +276,16 @@ export class SerialService extends EventEmitter {
 
   /** Portu kapatır (verilmezse birincil portu); zaten kapalıysa hata fırlatmadan sessizce döner */
   async close(port?: string): Promise<void> {
-    const yol = port ?? this.aktifPort()
+    const yol = port ?? this.aktifPort() ?? this.yenidenBaglananlar()[0]
     if (!yol) return
+    // Bilerek kapatma: kopan portu beklemek de biter
+    this.yenidenBaglanmayiDurdur(yol)
     const oturum = this.oturumlar.get(yol)
     if (!oturum || !oturum.port.isOpen) {
       this.oturumuKaldir(yol)
       return
     }
+    oturum.kasitli = true
     await new Promise<void>((resolve, reject) => {
       oturum.port.close((hata) => {
         if (hata) {
@@ -215,6 +303,7 @@ export class SerialService extends EventEmitter {
   }
 
   async closeAll(): Promise<void> {
+    this.yenidenBaglanmayiDurdur()
     for (const yol of [...this.sira]) await this.close(yol)
   }
 

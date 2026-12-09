@@ -54,17 +54,21 @@ export class DeviceLock {
    */
   async runUpload<T>(port: string, uploadFn: () => Promise<T>): Promise<T> {
     return this.runExclusive(async () => {
+      // Kopmuş ve geri gelmesi beklenen port: yükleme sırasında yoklama portu arduino-cli'den kapmasın
+      const bekleyenBaud = this.serial.yenidenBaglanmayiAskiyaAl(port)
       // Yalnızca yüklenen port kapatılır; açık olan diğer portlara dokunulmaz
-      const portAcikMiydi = this.serial.isOpen(port)
+      const portAcikMiydi = this.serial.isOpen(port) || bekleyenBaud !== null
       // Port zaten açıksa gerçek baud'u kullan; kapalıysa geri açma adımı
       // hiç çalışmayacağı için bu değer kullanılmaz.
-      const oncekiBaud = this.serial.baudAl(port) ?? 115200
+      const oncekiBaud = this.serial.baudAl(port) ?? bekleyenBaud ?? 115200
 
       try {
         if (portAcikMiydi) {
           this.uploadIcinGeciciKapatildi = true
-          await this.serial.close(port)
-          await beklet(300)
+          if (this.serial.isOpen(port)) {
+            await this.serial.close(port)
+            await beklet(300)
+          }
         }
         return await uploadFn()
       } finally {
@@ -73,9 +77,10 @@ export class DeviceLock {
           try {
             await this.serial.open(port, oncekiBaud)
           } catch {
-            // Port geri açılamadı (ör. cihaz çıkarıldı). Yükleme sonucunu
-            // etkilemesin diye burada yutuluyor; kullanıcı seri monitörden
-            // "Bağlan" ile tekrar deneyebilir.
+            // Port hemen açılamadı: yerel USB'li kartlar (ESP32-S2/S3) yeniden başlarken portu
+            // kısa süre kaybeder ya da kart çıkarılmış olabilir. Yükleme sonucunu etkilemesin;
+            // port geri gelince aynı hızla açılsın diye beklemeye alınır.
+            this.serial.yenidenBaglanmayiBaslat(port, oncekiBaud)
           } finally {
             this.uploadIcinGeciciKapatildi = false
           }

@@ -20,7 +20,8 @@ export function serialIpcKaydet(_mainWindow: BrowserWindow, service: SerialServi
       port: service.aktifPort(),
       baud: service.aktifBaud(),
       portlar: service.acikPortlar(),
-      temporarilyClosedForUpload: deviceLock.isTemporarilyClosedForUpload()
+      temporarilyClosedForUpload: deviceLock.isTemporarilyClosedForUpload(),
+      reconnecting: service.yenidenBaglananlar()
     }
     BrowserWindow.getAllWindows().forEach((win) => {
       if (!win.isDestroyed()) {

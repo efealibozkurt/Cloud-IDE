@@ -190,6 +190,7 @@ export const YARDIM_KONULARI_EN: YardimKonusu[] = [
           <Madde baslik="Ask AI and error highlighting">ESP32 crash, Watchdog (WDT) or Brownout lines are highlighted in red. The <Ad>Ask AI</Ad> button at the top sends the latest output straight to Cloud AI; the assistant can also read the open serial port itself while it works.</Madde>
         </Liste>
         <Ipucu>During an upload the relevant port is closed briefly and reopened when the upload finishes. It says "Temporarily closed for upload" meanwhile; don't worry.</Ipucu>
+        <Ipucu>If the board is unplugged, or briefly loses its port while restarting (native-USB boards such as ESP32-S2/S3), it says "Connection lost, waiting for …". When the board comes back the port reopens at the same speed by itself; press <Ad>Stop waiting</Ad> if you don't want to wait.</Ipucu>
       </>
     )
   },

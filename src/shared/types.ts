@@ -453,6 +453,8 @@ export interface SerialStatus {
   portlar: Array<{ port: string; baud: number }>
   /** true ise upload sırasında DeviceLock tarafından geçici olarak kapatıldı demektir */
   temporarilyClosedForUpload: boolean
+  /** Bağlantısı kopan ve geri gelince otomatik açılacak portlar */
+  reconnecting?: string[]
 }
 
 // ────────────────────────────────────────────────────────────────────────
