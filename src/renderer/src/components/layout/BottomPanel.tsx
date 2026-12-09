@@ -56,7 +56,9 @@ function BottomPanel({ activeTab, onTabChange, onClose, seri }: BottomPanelProps
   const pinSorunlari = pinSonuc.sorunlar
   const hataSayisi = state.build.errors.filter((h) => h.tur === 'error').length + pinSorunlari.filter((p) => p.tur === 'error').length
   const uyariSayisi =
-    state.build.errors.filter((h) => h.tur === 'warning').length + pinSorunlari.filter((p) => p.tur !== 'error').length
+    state.build.errors.filter((h) => h.tur === 'warning').length +
+    pinSorunlari.filter((p) => p.tur !== 'error').length +
+    (state.build.denetim?.uyarilar.length ?? 0)
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
     if (!isDragging.current) return

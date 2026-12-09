@@ -17,6 +17,7 @@ import type {
   BaudRate,
   BoardOption,
   BuildSize,
+  KodDenetimSonucu,
   CompileResult,
   DerlemeHatasi,
   DetectedPort,
@@ -105,6 +106,8 @@ interface AppState {
     revealTarget: { path: string; line: number } | null
     /** Son başarılı derlemenin flash/RAM kullanımı */
     boyut: BuildSize | null
+    /** Son derlemenin yapay zekâsız kod denetimi (kart/kütüphane ipuçları, kartta çalışmayacak kod) */
+    denetim: KodDenetimSonucu | null
   }
   serial: {
     status: SerialStatus
@@ -171,7 +174,7 @@ const baslangicDurumu: AppState = {
     selectedBaud: DEFAULT_BAUD_RATE
   },
   sketch: { info: null, tabs: [], activeTabPath: null, workspaceSketches: [], activeSketchPath: null },
-  build: { currentOperation: null, log: '', errors: [], revealTarget: null, boyut: null },
+  build: { currentOperation: null, log: '', errors: [], revealTarget: null, boyut: null, denetim: null },
   serial: {
     status: { open: false, port: null, baud: null, portlar: [], temporarilyClosedForUpload: false },
     lines: []
@@ -453,7 +456,14 @@ function reducer(state: AppState, action: Action): AppState {
         // Yükleme öncesi derlemeden gelen boyut bilgisi yükleme sırasında kaybolmasın
         return {
           ...state,
-          build: { currentOperation: action.kind, log: '', errors: [], revealTarget: null, boyut: action.kind === 'upload' ? state.build.boyut : null }
+          build: {
+            currentOperation: action.kind,
+            log: '',
+            errors: [],
+            revealTarget: null,
+            boyut: action.kind === 'upload' ? state.build.boyut : null,
+            denetim: action.kind === 'upload' ? state.build.denetim : null
+          }
         }
       }
       if (action.phase === 'log' && action.message) {
@@ -480,6 +490,7 @@ function reducer(state: AppState, action: Action): AppState {
               ? [{ dosya: '', satir: 0, sutun: 0, tur: 'error', mesaj: action.result.topLevelError, hamMetin: action.result.topLevelError }]
               : action.result.errors,
           boyut: action.result.success ? (action.result.boyut ?? null) : null,
+          denetim: action.result.denetim ?? null,
           log: action.result.topLevelError ? state.build.log + action.result.topLevelError + '\n' : state.build.log
         }
       }

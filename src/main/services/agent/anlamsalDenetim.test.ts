@@ -142,7 +142,8 @@ describe('anlamsalDenetle: derleme hatası ipuçları', () => {
   it('kimlik yoksa hiçbir şey söylemez', () => {
     expect(anlamsalDenetle({ kaynak: 'Adafruit_NeoPixel p(1, RGB_BUILTIN, NEO_GRB);', hatalar: ["'D_RGB' was not declared"], kimlik: null })).toEqual({
       ipuclari: [],
-      uyarilar: []
+      uyarilar: [],
+      uyariIzleri: []
     })
   })
 })

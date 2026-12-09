@@ -365,6 +365,22 @@ export interface CompileResult {
   topLevelError?: string
   /** Başarılı derlemede flash/RAM kullanımı */
   boyut?: BuildSize
+  /** Yapay zekâsız kod denetimi: kart/kütüphane ipuçları ve kartta çalışmayacak kod uyarıları */
+  denetim?: KodDenetimSonucu
+}
+
+/** Derlense de seçili kartta beklendiği gibi çalışmayacak kod */
+export interface KodDenetimUyarisi {
+  mesaj: string
+  dosya?: string
+  satir?: number
+  sutun?: number
+}
+
+export interface KodDenetimSonucu {
+  /** Derleme hatalarının kart / kurulu kütüphane özelindeki nedeni ve doğrusu */
+  ipuclari: string[]
+  uyarilar: KodDenetimUyarisi[]
 }
 
 /** Kartın bir ayar seçeneği (arduino-cli "config_options"): ör. Processor, Partition Scheme */

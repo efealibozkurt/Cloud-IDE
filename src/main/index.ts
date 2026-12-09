@@ -257,7 +257,8 @@ app.whenReady().then(async () => {
   arduinoCliIpcKaydet(mainWindow, arduinoCliService, deviceLock, {
     history: historyService,
     settings: settingsService,
-    kutuphaneSembolleri: kutuphaneSembolServisi
+    kutuphaneSembolleri: kutuphaneSembolServisi,
+    kimlikGetir: (b) => boardSkillEngine.getBoardIdentityData(b)
   })
   sketchIpcKaydet(mainWindow, app.getPath('documents'), sketchService, settingsService)
   serialIpcKaydet(mainWindow, serialService, deviceLock)

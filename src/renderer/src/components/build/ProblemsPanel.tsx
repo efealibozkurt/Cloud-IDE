@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import type { PinSorunu } from '@shared/pinCheck'
 import { eksikBaslikBul } from '@shared/errorHints'
+import { ipuclariniEslestir } from '@shared/kodDenetimi'
 import type { DerlemeHatasi, LibrarySuggestionResult } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
@@ -36,7 +37,10 @@ const KUCUK_DUGME =
 function ProblemsPanel({ pinSorunlari }: { pinSorunlari: PinSorunu[] }): ReactElement {
   const t = useT()
   const { state, requestReveal } = useAppState()
-  const { errors, currentOperation } = state.build
+  const { errors, currentOperation, denetim } = state.build
+  // Kart/kütüphane ipuçları ilgili hatanın altına; hiçbir hataya bağlanamayanlar "Kart denetimi" bölümüne
+  const { hataIpuclari, bagimsiz } = ipuclariniEslestir(errors, denetim?.ipuclari ?? [])
+  const uyarilar = denetim?.uyarilar ?? []
 
   if (currentOperation === 'compile') {
     return (
@@ -47,14 +51,14 @@ function ProblemsPanel({ pinSorunlari }: { pinSorunlari: PinSorunu[] }): ReactEl
     )
   }
 
-  if (errors.length === 0 && pinSorunlari.length === 0) {
+  if (errors.length === 0 && pinSorunlari.length === 0 && uyarilar.length === 0 && bagimsiz.length === 0) {
     return <p className="p-2 text-xs text-gray-500">{t('Sorun bulunamadı. Derlemek için Ctrl+R kullanın.')}</p>
   }
 
   return (
     <div className="h-full overflow-y-auto overflow-x-hidden text-xs">
       {errors.map((hata, i) => (
-        <HataSatiri key={i} hata={hata} onGit={() => hata.dosya && void requestReveal(hata.dosya, hata.satir)} />
+        <HataSatiri key={i} hata={hata} ipuclari={hataIpuclari[i]} onGit={() => hata.dosya && void requestReveal(hata.dosya, hata.satir)} />
       ))}
       {pinSorunlari.length > 0 && (
         <>
@@ -78,11 +82,56 @@ function ProblemsPanel({ pinSorunlari }: { pinSorunlari: PinSorunu[] }): ReactEl
           ))}
         </>
       )}
+      {(uyarilar.length > 0 || bagimsiz.length > 0) && (
+        <>
+          <div className="sticky top-0 border-b border-panel-border bg-panel-light px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-gray-500">
+            {t('Kart denetimi · seçili karta göre')}
+          </div>
+          {uyarilar.map((u, i) => (
+            <button
+              key={`kart-${i}`}
+              onClick={() => u.dosya && void requestReveal(u.dosya, u.satir ?? 1)}
+              className="flex w-full items-start gap-2 border-b border-panel-border px-2 py-1.5 text-left hover:bg-panel-border/50"
+            >
+              <span className={`shrink-0 font-semibold ${TUR_RENGI.warning}`}>{t(TUR_ETIKETI.warning)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-gray-300 [overflow-wrap:anywhere]">{u.mesaj}</span>
+                {u.dosya && (
+                  <span className="block truncate text-gray-500">
+                    {dosyaAdi(u.dosya)}:{u.satir}:{u.sutun}
+                  </span>
+                )}
+              </span>
+            </button>
+          ))}
+          {bagimsiz.map((ip, i) => (
+            <div key={`ipucu-${i}`} className="flex items-start gap-2 border-b border-panel-border px-2 py-1.5">
+              <span className="shrink-0 font-semibold text-sky-400">{t('İpucu')}</span>
+              <span className="min-w-0 flex-1 text-gray-300 [overflow-wrap:anywhere]">{ip}</span>
+            </div>
+          ))}
+        </>
+      )}
     </div>
   )
 }
 
-function HataSatiri({ hata, onGit }: { hata: DerlemeHatasi; onGit: () => void }): ReactElement {
+/** Bir derleme hatasının altındaki kart/kütüphane ipucu satırları */
+function IpucuSatirlari({ ipuclari }: { ipuclari: string[] }): ReactElement {
+  const t = useT()
+  return (
+    <div className="space-y-1 px-2 pb-1.5 pl-[3.25rem]">
+      {ipuclari.map((ip, i) => (
+        <p key={i} className="flex items-start gap-1.5 text-[11px] text-gray-400 [overflow-wrap:anywhere]" title={t('Kurulu kart paketi ve kütüphanelerden')}>
+          <span aria-hidden>💡</span>
+          <span className="min-w-0 flex-1">{ip}</span>
+        </p>
+      ))}
+    </div>
+  )
+}
+
+function HataSatiri({ hata, ipuclari, onGit }: { hata: DerlemeHatasi; ipuclari?: string[]; onGit: () => void }): ReactElement {
   const t = useT()
   const { state, askDretAi } = useAppState()
   const baslik = hata.tur === 'error' ? eksikBaslikBul(hata.mesaj, hata.hamMetin) : null
@@ -129,6 +178,7 @@ function HataSatiri({ hata, onGit }: { hata: DerlemeHatasi; onGit: () => void })
           </AiDugmesi>
         )}
       </div>
+      {ipuclari && ipuclari.length > 0 && <IpucuSatirlari ipuclari={ipuclari} />}
       {baslik && <EksikKutuphane baslik={baslik} />}
     </div>
   )

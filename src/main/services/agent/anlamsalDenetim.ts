@@ -28,6 +28,8 @@ export interface DenetimGirdisi {
 export interface DenetimSonucu {
   ipuclari: string[]
   uyarilar: string[]
+  /** Her uyarının kodda yerini bulmak için aranacak ifade (uyarilar ile aynı sırada) */
+  uyariIzleri?: string[]
 }
 
 /** Yorumları ve dize/karakter sabitlerinin İÇERİĞİNİ atar (Serial.println("neopixelWrite(") kod sayılmasın) */
@@ -230,10 +232,15 @@ export function kutuphaneIpuclari(hatalar: string[], kaynak: string, kutuphanele
 export function anlamsalDenetle(g: DenetimGirdisi): DenetimSonucu {
   const ipuclari: string[] = []
   const uyarilar: string[] = []
+  const uyariIzleri: string[] = []
+  const uyar = (mesaj: string, iz: string): void => {
+    uyarilar.push(mesaj)
+    uyariIzleri.push(iz)
+  }
   // Kurulu kütüphanelerin gerçek API'si: kart kimliğinden bağımsızdır, her kartta çalışır
   for (const ip of kutuphaneIpuclari(g.hatalar, g.kaynak, g.kutuphaneler ?? [])) if (!ipuclari.includes(ip)) ipuclari.push(ip)
   const k = g.kimlik
-  if (!k) return { ipuclari, uyarilar }
+  if (!k) return { ipuclari, uyarilar, uyariIzleri }
   const kod = yorumsuz(g.kaynak)
 
   // ── Derleme hatası ipuçları ──
@@ -257,9 +264,10 @@ export function anlamsalDenetle(g: DenetimGirdisi): DenetimSonucu {
     for (const p of [...neo, ...fast]) {
       const gercek = pinSabitleri.get(p) ?? p
       if (sanalAdlar.includes(gercek)) {
-        uyarilar.push(
+        uyar(
           `${p === gercek ? gercek : `${p} (= ${gercek})`} bir "sanal" pindir (SOC_GPIO_PIN_COUNT + ${led.gpio}); Adafruit_NeoPixel/FastLED bunu tanımaz ve LED yanmaz. ` +
-            `Ya kütüphaneye fiziksel pin ${led.gpio} ver ya da kütüphanesiz neopixelWrite(RGB_BUILTIN, r, g, b) kullan.`
+            `Ya kütüphaneye fiziksel pin ${led.gpio} ver ya da kütüphanesiz neopixelWrite(RGB_BUILTIN, r, g, b) kullan.`,
+          neo.includes(p) ? 'Adafruit_NeoPixel' : 'addLeds'
         )
         break
       }
@@ -268,21 +276,23 @@ export function anlamsalDenetle(g: DenetimGirdisi): DenetimSonucu {
 
   // Ayrık LED'li kartta adreslenebilir LED API'si
   if (led.tur === 'ayrik') {
-    if (/\bneopixelWrite\s*\(|\brgbLedWrite\s*\(|Adafruit_NeoPixel\s+\w+\s*\([^)]*\b(?:LED_BUILTIN|LEDR|LEDG|LEDB|RGB_BUILTIN)\b/.test(kod)) {
-      uyarilar.push(`Bu kartta (${k.kartAdi}) adreslenebilir RGB LED YOK; neopixelWrite / Adafruit_NeoPixel dahili LED'i yakmaz. ${ledOzeti(k)}`)
+    const m = kod.match(/\b(neopixelWrite|rgbLedWrite)\s*\(|(Adafruit_NeoPixel)\s+\w+\s*\([^)]*\b(?:LED_BUILTIN|LEDR|LEDG|LEDB|RGB_BUILTIN)\b/)
+    if (m) {
+      uyar(`Bu kartta (${k.kartAdi}) adreslenebilir RGB LED YOK; neopixelWrite / Adafruit_NeoPixel dahili LED'i yakmaz. ${ledOzeti(k)}`, m[1] ?? m[2])
     }
   }
 
   // Ortam sıcaklığı isteniyor ama çip sıcaklığı okunuyor
   if (/\btemperatureRead\s*\(/.test(kod) && g.istek && /ortam|oda|hava|çevre|cevre|ambient|room/i.test(g.istek) && !/çip|(^|[^a-zçğıöşü])cip|chip|işlemci|islemci|mcu/i.test(g.istek)) {
     const imu = k.kutuphaneler.some((l) => l.siniflar.includes('LSM6DSM')) && [...k.pinler.keys()].some((p) => p.startsWith('IMU'))
-    uyarilar.push(
+    uyar(
       `temperatureRead() çipin İÇ sıcaklığıdır, ortam/oda sıcaklığı değildir (çip ısındıkça yüksek okur). ` +
-        (imu ? 'Bu kartta dahili IMU var: IMU.readTempC() (lsm6dsm.h) ortama daha yakın değer verir.' : 'Bu kartta dahili ortam sensörü yok; harici sensör (DHT22, DS18B20, SHT3x, BME280) gerekir — kullanıcıya belirt.')
+        (imu ? 'Bu kartta dahili IMU var: IMU.readTempC() (lsm6dsm.h) ortama daha yakın değer verir.' : 'Bu kartta dahili ortam sensörü yok; harici sensör (DHT22, DS18B20, SHT3x, BME280) gerekir — kullanıcıya belirt.'),
+      'temperatureRead'
     )
   }
 
-  return { ipuclari, uyarilar }
+  return { ipuclari, uyarilar, uyariIzleri }
 }
 
 /** Ajan için tek metin bloğu; boşsa boş dize */

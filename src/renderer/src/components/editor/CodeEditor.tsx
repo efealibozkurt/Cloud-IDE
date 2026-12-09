@@ -173,6 +173,10 @@ function CodeEditor({
   const decorationsRef = useRef<string[]>([])
   const errorsRef = useRef(errors)
   errorsRef.current = errors
+  // Yapay zekâsız kod denetiminin "kartta çalışmaz" uyarıları: sarı dalgalı çizgi
+  const denetimUyarilari = state.build.denetim?.uyarilar
+  const denetimRef = useRef(denetimUyarilari)
+  denetimRef.current = denetimUyarilari
   const [secim, setSecim] = useState<SecimBilgisi | null>(null)
   const [overlayDurum, setOverlayDurum] = useState<AiYazimOverlayDurum>('bosta')
   const [overlayToplam, setOverlayToplam] = useState(0)
@@ -225,6 +229,21 @@ function CodeEditor({
       endColumn: (h.sutun || 1) + 1
     }))
     monaco.editor.setModelMarkers(model, 'dret-derleme', markerlar)
+    const denetimMarkerlari: monaco.editor.IMarkerData[] = (denetimRef.current ?? [])
+      .filter((u) => u.dosya && u.satir && normalizeYol(u.dosya) === buDosya)
+      .map((u) => {
+        const satir = Math.min(u.satir!, model.getLineCount())
+        return {
+          severity: monaco.MarkerSeverity.Warning,
+          source: 'Kart denetimi',
+          message: u.mesaj,
+          startLineNumber: satir,
+          startColumn: model.getLineFirstNonWhitespaceColumn(satir) || 1,
+          endLineNumber: satir,
+          endColumn: model.getLineMaxColumn(satir)
+        }
+      })
+    monaco.editor.setModelMarkers(model, 'dret-denetim', denetimMarkerlari)
   }
 
   const handleMount: OnMount = (editor) => {
@@ -931,7 +950,7 @@ function CodeEditor({
 
   useEffect(() => {
     markerlariUygula()
-  }, [errors, filePath])
+  }, [errors, denetimUyarilari, filePath])
 
   useEffect(() => {
     if (revealLine == null) return

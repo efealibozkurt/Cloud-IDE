@@ -12,7 +12,8 @@ import type { BoardContext, BoardSkillEngine } from '../BoardSkillEngine'
 import type { AgentWorkspace } from './AgentWorkspace'
 import { sketchAdiTemizle } from './AgentWorkspace'
 import type { ToolDef } from './llmTypes'
-import { anlamsalDenetle, denetimMetni, type DenetimSonucu } from './anlamsalDenetim'
+import { denetimMetni, type DenetimSonucu } from './anlamsalDenetim'
+import { sketchiDenetle as kodDenetle } from '../kodDenetimi'
 import { anlamliSatirlar, baudBul, yuklemeHatasiIpucu } from './yukleme'
 
 // ────────────────────────────────────────────────────────────────────────
@@ -888,22 +889,16 @@ function relativeOrBase(dosya: string, klasor: string): string {
  * hatalarına kart özelinde ipucu, derlenen ama kartta yanlış çalışacak koda uyarı. Hata olursa sessiz.
  */
 async function sketchiDenetle(ctx: ToolContext, klasor: string, fqbn: string, sonuc: CompileResult): Promise<DenetimSonucu> {
-  const bos: DenetimSonucu = { ipuclari: [], uyarilar: [] }
-  try {
-    const kimlik = (await ctx.boardSkills.getBoardIdentityData?.({ ...ctx.board, fqbn })) ?? null
-    // Kütüphane imzaları yalnızca derleme hatası varsa gerekir (başarılı derlemede kütüphane ipucu üretilmez)
-    const kutuphaneler =
-      !sonuc.success && ctx.kutuphaneSembolleri ? (await ctx.kutuphaneSembolleri.sembolleriGetir().catch(() => null))?.kutuphaneler ?? [] : []
-    if (!kimlik && kutuphaneler.length === 0) return bos
-    let kaynak = ''
-    for (const ad of await readdir(klasor)) {
-      if (/\.(ino|cpp|c|h|hpp)$/i.test(ad)) kaynak += `\n${await readFile(join(klasor, ad), 'utf-8')}`
-    }
-    const hatalar = [...sonuc.errors.filter((e) => e.tur === 'error').map((e) => e.mesaj), sonuc.topLevelError ?? '']
-    return anlamsalDenetle({ kaynak, hatalar, kimlik, istek: ctx.istek, kutuphaneler })
-  } catch {
-    return bos
-  }
+  const r = await kodDenetle(
+    {
+      kimlikGetir: ctx.boardSkills.getBoardIdentityData ? (b) => ctx.boardSkills.getBoardIdentityData(b) : undefined,
+      kutuphaneSembolleri: ctx.kutuphaneSembolleri
+    },
+    { klasor, board: { ...ctx.board, fqbn }, sonuc, istek: ctx.istek }
+  )
+  // Editör/Sorunlar paneli de aynı sonucu gösterir
+  sonuc.denetim = r.kod
+  return r.denetim
 }
 
 export async function derle(
@@ -933,10 +928,11 @@ export async function derle(
     } catch (e) {
       return { sonuc: null, ok: false, mesaj: `Derleme başlatılamadı: ${(e as Error).message}. Kullanıcının işlemi bitince tekrar dene.` }
     }
+    // Denetim önce: compile_result olayı Sorunlar paneline ipucu/uyarılarla birlikte gitsin
+    const denetim = await sketchiDenetle(ctx, klasor, fqbn, sonuc)
     ctx.emit({ runId: ctx.runId, type: 'compile_result', result: sonuc })
     if (sonuc.success) await ctx.derlemeyiKaydet?.(klasor, fqbn, sonuc)
     ctx.durum.derlenmemis.delete(klasor)
-    const denetim = await sketchiDenetle(ctx, klasor, fqbn, sonuc)
     if (sonuc.success) ctx.durum.sonAnlamsalUyari = denetim.uyarilar.length > 0
     const ek = denetimMetni(denetim)
     return {

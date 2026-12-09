@@ -6,6 +6,7 @@ import type { HistoryService } from '../services/HistoryService'
 import type { KutuphaneSembolServisi } from '../services/KutuphaneSembolServisi'
 import type { SettingsService } from '../services/SettingsService'
 import { derlemeyiGecmiseIsle } from '../services/derlemeGecmisi'
+import { sketchiDenetle, type KodDenetimiBagimliliklari } from '../services/kodDenetimi'
 import { bayraksizMetin, httpAdresi, istegeBagliBayraksiz, mutlakYol } from './yolDogrulama'
 
 /** Kullanıcının "Gözat" diyaloğundan seçtiği son arduino-cli yolu; setCliPath yalnızca bunu kabul eder */
@@ -55,7 +56,13 @@ export function arduinoCliIpcKaydet(
   mainWindow: BrowserWindow,
   service: ArduinoCliService,
   deviceLock: DeviceLock,
-  gecmis?: { history: HistoryService; settings: SettingsService; kutuphaneSembolleri?: KutuphaneSembolServisi }
+  gecmis?: {
+    history: HistoryService
+    settings: SettingsService
+    kutuphaneSembolleri?: KutuphaneSembolServisi
+    /** Kurulu çekirdekten kart kimliği (yapay zekâsız kod denetimi için) */
+    kimlikGetir?: KodDenetimiBagimliliklari['kimlikGetir']
+  }
 ): void {
   const C = IPC_CHANNELS.arduinoCli
 
@@ -166,6 +173,13 @@ export function arduinoCliIpcKaydet(
             )
             .then(async (sonuc) => {
               await derlemeyiKaydet(sketchPath, fqbn, sonuc)
+              // Yapay zekâsız kod denetimi: Sorunlar paneli ve editör işaretleri için
+              sonuc.denetim = (
+                await sketchiDenetle(
+                  { kimlikGetir: gecmis?.kimlikGetir, kutuphaneSembolleri: gecmis?.kutuphaneSembolleri },
+                  { klasor: sketchPath, board: { fqbn }, sonuc }
+                )
+              ).kod
               return sonuc
             })
         })
