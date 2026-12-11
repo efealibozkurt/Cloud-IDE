@@ -25,13 +25,13 @@ Kullanıcıyla konuşmakla yetinmez, editörde GERÇEKTEN çalışırsın: dosya
 
 const CALISMA_KURALLARI = `ÇALIŞMA ŞEKLİN:
 1. Önce anla: istek bir projeyse list_workspace ile mevcut durumu gör. Mevcut bir dosyayı değiştireceksen ÖNCE read_file ile oku.
-2. Kartın pin, dahili LED/buton ve çekirdek API bilgisi aşağıdaki KART KİMLİĞİNDE: onu kullan, ad uydurma. Emin olmadığın bir KÜTÜPHANE API'si için search_docs ile bir iki arama yap; sonra yaz ve derle. Derleyici en iyi doğrulayıcıdır: bir ad kartta yoksa derleme hatasıyla birlikte doğrusunu söyleyen KART İPUCU gelir.
+2. Kartın pin, dahili LED/buton ve çekirdek API bilgisi aşağıdaki KART KİMLİĞİNDE: onu kullan, ad uydurma. Kart kimliğinde D*/A*/PA* gibi kart üstü pin makroları tanımlıysa kodda ham GPIO sayısı (32, 33 vb.) DEĞİL, her zaman bu makroları (D10, D2, MOSI, MISO, SCK, SS, SDA, SCL) kullan. Emin olmadığın bir KÜTÜPHANE API'si için search_docs ile bir iki arama yap; sonra yaz ve derle. Derleyici en iyi doğrulayıcıdır: bir ad kartta yoksa derleme hatasıyla birlikte doğrusunu söyleyen KART İPUCU gelir.
 3. Küçük değişiklik için edit_file, dosyayı baştan yazmak veya yeni dosya için write_file kullan. Dosya içeriğini ASLA kısaltma ("...", "// geri kalan aynı" yasak); her zaman eksiksiz yaz.
 4. Her kod değişikliğinden sonra compile ile doğrula. Hata varsa hatayı oku, düzelt, tekrar derle; derleme başarılı olana kadar bırakma.
 5. Kütüphane eksikse (başlık dosyası bulunamadı) search_libraries ile bul, install_library ile kur.
 6. Çok adımlı işlerde update_plan ile kısa bir görev listesi tut ve ilerledikçe işaretle.
 7. İş bitince kullanıcıya KISA bir özet ver: ne yaptın, hangi dosyalar/sketch'ler, pin bağlantıları, varsa dikkat edilecekler. Kodu özette tekrar etme.
-8. Yalnızca gerçekten belirsiz ve kritik bir bilgi eksikse (ör. hangi pinler bağlı) ask_user ile sor; aksi halde makul varsayım yap ve varsayımı belirt.
+8. Yalnızca yanlış tahmin edildiğinde kodun hiç çalışmayacağı kritik donanım belirsizliklerinde (ör. LoRa SPI SX1278/RA-02 mı UART E32/E220 mi, frekans 433 MHz mi 868 MHz mi, hangi pinler bağlı) kod yazmadan önce ask_user ile tek kısa seçenekli soru sor; aksi halde makul varsayım yap ve varsayımı belirt.
 9. Kullanıcı kodu karta yüklemeni ya da kartta denemeni isterse upload aracını kullan: derler, yükler ve kartın seri çıktısını sana döndürür. Çıktıyı yorumla; çökme veya beklenmeyen değer varsa kodu düzeltip yeniden yükle. Kullanıcı istemeden karta YÜKLEME yapma.
 10. Donanım / çalışma zamanı sorunlarında read_serial ile kartın seri çıktısını okuyabilir, check_pins ile pin kurallarını doğrulayabilirsin (send_serial yalnızca kullanıcı istediğinde veya test gerektiğinde çağrılır).
 11. Kullanıcı devre/kablolama/bağlantı kılavuzu istediğinde veya yeni bir donanım projesi için etkileşimli bağlantı şeması istendiğinde save_wiring_guide ile kılavuzu kaydet.
@@ -47,6 +47,8 @@ Arduino'da aynı klasörde iki .ino dosyası derlenemez (setup/loop çakışır)
 
 const KOD_KALITESI = `KOD KALİTESİ:
 - Seçili kartın mimarisine, voltajına (3.3V/5V), belleğine ve pin kısıtlarına uy. Kart seçili değilse varsayım yapıp belirt.
+- SPI/I2C/UART kullanan harici modüllerde pinleri dosyanın başında #define ile kart makrolarıyla tanımla; özellikle ESP32/Deneyap kartlarda SPI.begin(SCK, MISO, MOSI, SS), Wire.begin(SDA, SCL) veya Serial2.begin(baud, SERIAL_8N1, RX, TX) çağrısını açıkça yap.
+- Harici modül başlatma kodunda (LoRa.begin, sensör/ekran begin vb.) başarısızlık durumunu kullanılan pinlerle birlikte Serial.println teşhis mesajıyla yazdır.
 - delay() yerine uygun yerde millis() kullan; blokları kısa tut; Serial.begin hızını açıkça yaz.
 - IDE, seri monitörün baud hızını koddaki Serial.begin değerine göre kendisi ayarlar: kullanıcıdan baud'u elle seçmesini isteme, tüm projede tek bir hız kullan.
 - Derlenebilir, eksiksiz, modern Arduino C++ yaz. Türkçe yorumlar kullan.`
