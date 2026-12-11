@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { kartProfili, pinleriDenetle, yorumlariTemizle } from './pinCheck'
+import { kartProfili, pinleriDenetle, pinOzetiCikar, yorumlariTemizle, type PinKimlikBilgisi } from './pinCheck'
 
 const UNO = 'arduino:avr:uno'
 const ESP32 = 'esp32:esp32:esp32'
@@ -147,5 +147,63 @@ describe('pinOzetiCikar', () => {
       { pin: 13, roller: ['çıkış'], dosya: 'a.ino', satir: 2 },
       { pin: 14, roller: ['analog okuma'], dosya: 'a.ino', satir: 3 }
     ])
+  })
+})
+
+describe('pin denetimi: kart kimliği ile Deneyap / özel ESP32', () => {
+  const DENEYAP_KIMLIK: PinKimlikBilgisi = {
+    kartAdi: 'Deneyap Kart',
+    mcu: 'esp32',
+    pinler: new Map([
+      ['D0', { gpio: 23, sanal: false }],
+      ['D1', { gpio: 22, sanal: false }],
+      ['D2', { gpio: 1, sanal: false }],
+      ['D4', { gpio: 19, sanal: false }],
+      ['D5', { gpio: 18, sanal: false }],
+      ['D6', { gpio: 5, sanal: false }],
+      ['D8', { gpio: 13, sanal: false }],
+      ['D9', { gpio: 12, sanal: false }],
+      ['D10', { gpio: 21, sanal: false }],
+      ['D11', { gpio: 14, sanal: false }],
+      ['A0', { gpio: 36, sanal: false }],
+      ['SCK', { gpio: 19, sanal: false }],
+      ['MISO', { gpio: 18, sanal: false }],
+      ['MOSI', { gpio: 5, sanal: false }],
+      ['SS', { gpio: 21, sanal: false }]
+    ])
+  }
+
+  it('D* makrolarını ve zincirli sabitleri (#define LORA_SS D10) çözer, temiz LoRa kodunda sorun üretmez', () => {
+    const kod = `
+#define LORA_SS D10
+const int LORA_RST = D11;
+const int LORA_DIO0 = D8;
+void setup() {
+  SPI.begin(SCK, MISO, MOSI, LORA_SS);
+  LoRa.setPins(LORA_SS, LORA_RST, LORA_DIO0);
+}
+void loop() {}
+`
+    const s = pinleriDenetle([{ dosya: 'a.ino', icerik: kod }], 'deneyap:esp32:deneyapkart', DENEYAP_KIMLIK)
+    expect(s).toEqual([])
+    const o = pinOzetiCikar([{ dosya: 'a.ino', icerik: kod }], 'deneyap:esp32:deneyapkart', DENEYAP_KIMLIK)
+    expect(o.kartAdi).toBe('Deneyap Kart')
+    expect(o.kullanimlar.some((k) => k.pin === 21)).toBe(true)
+    expect(o.kullanimlar.some((k) => k.pin === 14)).toBe(true)
+  })
+
+  it('A0 (GPIO 36) çıkış/CS olarak kullanıldığında, flash (6) veya kartta olmayan pin kullanıldığında yakalar', () => {
+    const kod = `
+void setup() {
+  pinMode(A0, OUTPUT);
+  LoRa.setPins(A0, D11, D8);
+  pinMode(6, OUTPUT);
+  pinMode(32, OUTPUT);
+}
+`
+    const m = pinleriDenetle([{ dosya: 'a.ino', icerik: kod }], 'deneyap:esp32:deneyapkart', DENEYAP_KIMLIK).map((x) => x.mesaj)
+    expect(m.some((x) => /yok/.test(x) && /32/.test(x))).toBe(true)
+    expect(m.some((x) => /yok/.test(x) && /6/.test(x))).toBe(true)
+    expect(m.some((x) => /GPIO36 yalnızca giriş/.test(x))).toBe(true)
   })
 })

@@ -1326,8 +1326,9 @@ async function checkPinsTool(ctx: ToolContext, a: Record<string, unknown>): Prom
     if (icerik !== null) kaynaklar.push({ dosya: f.name, icerik })
   }
   const fqbn = str(a.fqbn).trim() || ctx.board?.fqbn || null
-  const pinOzeti = pinOzetiCikar(kaynaklar, fqbn)
-  const sorunlar = pinleriDenetle(kaynaklar, fqbn)
+  const kimlik = (await ctx.boardSkills.getBoardIdentityData?.({ ...ctx.board, fqbn: fqbn ?? undefined }).catch(() => null)) ?? null
+  const pinOzeti = pinOzetiCikar(kaynaklar, fqbn, kimlik)
+  const sorunlar = pinleriDenetle(kaynaklar, fqbn, kimlik)
 
   const satirlar: string[] = [
     `Sketch: ${ozet.name} (${kaynaklar.length} kaynak dosya)`,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { anlamsalDenetle, denetimMetni, tanimsizAdlar } from './anlamsalDenetim'
+import { anlamsalDenetle, cokluSketchDenetle, denetimMetni, tanimsizAdlar } from './anlamsalDenetim'
 import { pinleriAyikla, pinTanimlariniTopla, type KartKimligi } from '../kartKimligi'
 
 // Gerçek Deneyap 2.0.1 varyant dosyalarından kesitler
@@ -188,5 +188,114 @@ describe('anlamsalDenetle: derlenen ama yanlış çalışan kod', () => {
     const m = denetimMetni({ ipuclari: ['a'], uyarilar: ['b'] })
     expect(m).toContain('KART İPUCU (kurulu çekirdekten):\n- a')
     expect(m).toContain('ANLAMSAL UYARI')
+  })
+})
+
+describe('anlamsalDenetle: pin dili, yasaklı pinler, özel SPI ve çoklu sketch', () => {
+  const DENEYAP_LORA_HDR = `
+static const uint8_t LED_BUILTIN = 4;
+#define LEDB LED_BUILTIN
+#define LEDR 3
+#define LEDG 1
+static const uint8_t GPKEY = 0;
+static const uint8_t SDA = 4;
+static const uint8_t SCL = 15;
+static const uint8_t MOSI = 5;
+static const uint8_t MISO = 18;
+static const uint8_t SCK = 19;
+static const uint8_t SS = 21;
+static const uint8_t D0 = 23;
+static const uint8_t D1 = 22;
+static const uint8_t D2 = 1;
+static const uint8_t D4 = 19;
+static const uint8_t D5 = 18;
+static const uint8_t D6 = 5;
+static const uint8_t D8 = 13;
+static const uint8_t D9 = 12;
+static const uint8_t D10 = 21;
+static const uint8_t D11 = 14;
+static const uint8_t D15 = 33;
+static const uint8_t A0 = 36;
+`
+  const deneyapLora = kimlik(DENEYAP_LORA_HDR, 'deneyapkart', { mcu: 'esp32' })
+
+  it('ham GPIO ve kartta olmayan GPIO kullanımını yakalar; kart makrolarıyla temiz geçer', () => {
+    const hamKod = `
+#include <LoRa.h>
+void setup() {
+  SPI.begin(19, 18, 5, 21);
+  LoRa.setPins(21, 14, 32);
+  LoRa.begin(433E6);
+}
+`
+    const r = anlamsalDenetle({ kaynak: hamKod, hatalar: [], kimlik: deneyapLora })
+    expect(r.uyarilar.some((u) => /pin haritasında bulunmuyor/.test(u) && /32/.test(u))).toBe(true)
+    expect(r.uyarilar.some((u) => /ham GPIO numarası yerine/.test(u) && /21 → D10/.test(u))).toBe(true)
+
+    const temizKod = `
+#include <LoRa.h>
+#define LORA_SS D10
+#define LORA_RST D11
+#define LORA_DIO0 D8
+void setup() {
+  SPI.begin(SCK, MISO, MOSI, LORA_SS);
+  LoRa.setPins(LORA_SS, LORA_RST, LORA_DIO0);
+  LoRa.begin(433E6);
+}
+`
+    expect(anlamsalDenetle({ kaynak: temizKod, hatalar: [], kimlik: deneyapLora }).uyarilar).toEqual([])
+  })
+
+  it('flash (6) ve yalnızca-giriş (A0 = GPIO 36) pinlerini çıkış/CS olarak kullanınca uyarır', () => {
+    const r = anlamsalDenetle({
+      kaynak: `
+#include <LoRa.h>
+void setup() {
+  SPI.begin(SCK, MISO, MOSI, SS);
+  LoRa.setPins(A0, D11, D8);
+  pinMode(6, OUTPUT);
+  LoRa.begin(433E6);
+}
+`,
+      hatalar: [],
+      kimlik: deneyapLora
+    })
+    expect(r.uyarilar.some((u) => /flash belleğine bağlı/.test(u) && /GPIO 6/.test(u))).toBe(true)
+    expect(r.uyarilar.some((u) => /yalnızca giriş/.test(u) && /A0 \(GPIO 36\)/.test(u))).toBe(true)
+  })
+
+  it('özel SPI pinli kartta SPI.begin(SCK, MISO, MOSI, SS) eksikse uyarır', () => {
+    const eksik = `
+#include <LoRa.h>
+void setup() {
+  LoRa.setPins(D10, D11, D8);
+  LoRa.begin(433E6);
+}
+`
+    const r = anlamsalDenetle({ kaynak: eksik, hatalar: [], kimlik: deneyapLora })
+    expect(r.uyarilar.some((u) => /SPI\.begin\(SCK, MISO, MOSI, SS\)/.test(u))).toBe(true)
+  })
+
+  it('cokluSketchDenetle: uyumsuz frekans, syncWord ve spreading factor yakalar', () => {
+    const uyumsuz = cokluSketchDenetle([
+      {
+        ad: 'verici',
+        kaynak: '#define FREQ 433E6\nvoid setup(){ LoRa.begin(FREQ); LoRa.setSyncWord(0xF3); LoRa.setSpreadingFactor(9); }'
+      },
+      {
+        ad: 'alici',
+        kaynak: 'void setup(){ LoRa.begin(868E6); LoRa.setSyncWord(0x12); LoRa.setSpreadingFactor(7); }'
+      }
+    ])
+    expect(uyumsuz).toHaveLength(3)
+    expect(uyumsuz[0]).toContain('frekansları uyuşmuyor')
+    expect(uyumsuz[1]).toContain('syncWord')
+    expect(uyumsuz[2]).toContain('SpreadingFactor')
+
+    const uyumlu = cokluSketchDenetle([
+      { ad: 'verici', kaynak: '#define FREQ 433E6\nvoid setup(){ LoRa.begin(FREQ); LoRa.setSyncWord(0xF3); LoRa.setSpreadingFactor(9); }' },
+      { ad: 'alici', kaynak: 'void setup(){ LoRa.begin(433000000); LoRa.setSyncWord(0xF3); LoRa.setSpreadingFactor(9); }' }
+    ])
+    expect(uyumlu).toEqual([])
   })
 })

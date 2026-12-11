@@ -3,6 +3,7 @@ import { basename } from 'path'
 import type { AgentChangeItem, AgentToolStep } from '@shared/types'
 import type { ToolCall } from './llmTypes'
 import { aracCalistir, aracEtiketi, derle, type ToolContext } from './tools'
+import { cokluSketchDenetle } from './anlamsalDenetim'
 import type { AgentWorkspace } from './AgentWorkspace'
 
 /** Dosya sistemini değiştiren araçlar: ardından renderer'a `changes` olayı gönderilir */
@@ -146,6 +147,7 @@ export async function degisenleriDerle(
 ): Promise<{ hatalar: string[]; uyarilar: string[] }> {
   const hatalar: string[] = []
   const uyarilar: string[] = []
+  let derlenenSayisi = 0
   for (const klasor of [...d.ctx.durum.derlenmemis]) {
     if (!d.ws.sketchMi(klasor)) {
       d.ctx.durum.derlenmemis.delete(klasor)
@@ -168,7 +170,37 @@ export async function degisenleriDerle(
     })
     d.adimlar.push({ callId, name: 'compile', label: etiket, ok: r.ok })
     if (!r.ok) hatalar.push(`### ${ad}\n${r.mesaj}`)
-    else if (r.uyarilar?.length) uyarilar.push(`### ${ad}\n${r.uyarilar.map((u) => `- ${u}`).join('\n')}`)
+    else {
+      derlenenSayisi++
+      if (r.uyarilar?.length) uyarilar.push(`### ${ad}\n${r.uyarilar.map((u) => `- ${u}`).join('\n')}`)
+    }
   }
+
+  if (hatalar.length === 0 && derlenenSayisi > 0) {
+    try {
+      const acikKlasorler = d.ws.bilinenSketchKlasorleri?.() ?? []
+      if (acikKlasorler.length >= 2) {
+        const sketchler: Array<{ ad: string; kaynak: string }> = []
+        for (const k of acikKlasorler) {
+          const ozet = await d.ws.sketchOzeti(k).catch(() => null)
+          if (!ozet) continue
+          const parcalar: string[] = []
+          for (const f of ozet.files) {
+            if (!d.ws.kaynakDosyaMi(f.path)) continue
+            const icerik = await d.ws.oku(f.path).catch(() => '')
+            if (icerik) parcalar.push(icerik)
+          }
+          if (parcalar.length > 0) sketchler.push({ ad: ozet.name, kaynak: parcalar.join('\n') })
+        }
+        const cokluUyarilar = cokluSketchDenetle(sketchler)
+        if (cokluUyarilar.length > 0) {
+          uyarilar.push(`### Çoklu Sketch Tutarlılığı\n${cokluUyarilar.map((u) => `- ${u}`).join('\n')}`)
+        }
+      }
+    } catch {
+      // Çoklu sketch tutarlılık kontrolü hatasında derleme akışı bozulmaz
+    }
+  }
+
   return { hatalar, uyarilar }
 }

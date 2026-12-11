@@ -35,8 +35,16 @@ interface Kullanim {
   nesne?: string
 }
 
+export interface PinKimlikBilgisi {
+  kartAdi: string
+  mcu?: string
+  pinler: ReadonlyMap<string, { gpio: number | null; sanal: boolean }>
+  takmaAdlar?: ReadonlyMap<string, string>
+}
+
 interface KartProfili {
   ad: string
+  mcuTur?: 'esp32' | 'esp32s2' | 'esp32s3' | 'esp32c3' | 'esp8266' | 'avr' | 'diger'
   gecerliPin: (pin: number) => boolean
   pwm?: (pin: number) => boolean
   kesme?: (pin: number) => boolean
@@ -100,6 +108,7 @@ export function kartProfili(fqbn: string | null | undefined): KartProfili | null
     if (v.startsWith('mega')) {
       return {
         ad: 'Arduino Mega',
+        mcuTur: 'avr',
         gecerliPin: (p) => p >= 0 && p <= 69,
         pwm: (p) => (p >= 2 && p <= 13) || (p >= 44 && p <= 46),
         kesme: (p) => [2, 3, 18, 19, 20, 21].includes(p),
@@ -111,6 +120,7 @@ export function kartProfili(fqbn: string | null | undefined): KartProfili | null
       const enYuksek = nano ? 21 : 19
       return {
         ad: nano ? 'Arduino Nano' : 'Arduino Uno',
+        mcuTur: 'avr',
         gecerliPin: (p) => p >= 0 && p <= enYuksek,
         pwm: (p) => [3, 5, 6, 9, 10, 11].includes(p),
         kesme: (p) => p === 2 || p === 3,
@@ -123,6 +133,7 @@ export function kartProfili(fqbn: string | null | undefined): KartProfili | null
   if (vendor === 'esp32' && arch === 'esp32' && !/(s2|s3|c2|c3|c5|c6|h2|p4)/.test(v)) {
     return {
       ad: 'ESP32',
+      mcuTur: 'esp32',
       gecerliPin: (p) => p >= 0 && p <= 39 && ![20, 24, 28, 29, 30, 31].includes(p),
       analogAlias: () => null
     }
@@ -131,6 +142,7 @@ export function kartProfili(fqbn: string | null | undefined): KartProfili | null
   if (vendor === 'esp8266' && arch === 'esp8266') {
     return {
       ad: 'ESP8266',
+      mcuTur: 'esp8266',
       gecerliPin: (p) => p >= 0 && p <= 17,
       analogAlias: (n) => (n === 0 ? 17 : null)
     }
@@ -138,34 +150,83 @@ export function kartProfili(fqbn: string | null | undefined): KartProfili | null
   return null
 }
 
+function kimliktenProfil(kimlik: PinKimlikBilgisi): KartProfili {
+  const m = (kimlik.mcu ?? '').toLowerCase().trim()
+  const mcuTur: KartProfili['mcuTur'] =
+    m === 'esp32' || m === 'esp32s2' || m === 'esp32s3' || m === 'esp32c3' || m === 'esp8266' ? m : 'diger'
+  const gecerli = new Set<number>()
+  for (const v of kimlik.pinler.values()) {
+    if (!v.sanal && v.gpio !== null) gecerli.add(v.gpio)
+  }
+  const gecerliPin = (p: number): boolean => {
+    if (gecerli.size >= 4) return gecerli.has(p)
+    if (mcuTur === 'esp32') return p >= 0 && p <= 39 && ![20, 24, 28, 29, 30, 31].includes(p)
+    if (mcuTur === 'esp32s2' || mcuTur === 'esp32s3') return p >= 0 && p <= 48
+    if (mcuTur === 'esp32c3') return p >= 0 && p <= 21
+    return true
+  }
+  return {
+    ad: kimlik.kartAdi,
+    mcuTur,
+    gecerliPin,
+    analogAlias: (n) => {
+      const v = kimlik.pinler.get(`A${n}`)
+      return v && !v.sanal ? v.gpio : null
+    }
+  }
+}
+
 const ESP32_FLASH = new Set([6, 7, 8, 9, 10, 11])
+const ESP32_S2_S3_FLASH = new Set([26, 27, 28, 29, 30, 31, 32])
+const ESP32_C3_FLASH = new Set([12, 13, 14, 15, 16, 17])
 const ESP32_SADECE_GIRIS = new Set([34, 35, 36, 37, 38, 39])
 const ESP32_ADC2 = new Set([0, 2, 4, 12, 13, 14, 15, 25, 26, 27])
 const ESP32_STRAPPING = new Set([0, 2, 5, 12, 15])
+const ESP32_S2_STRAPPING = new Set([0, 45, 46])
+const ESP32_S3_STRAPPING = new Set([0, 3, 45, 46])
+const ESP32_C3_STRAPPING = new Set([2, 8, 9])
 
 // ───────── ayıklama ─────────
 
-function sabitleriTopla(temiz: string, profil: KartProfili | null): Map<string, number> {
+function sabitleriTopla(temiz: string, profil: KartProfili | null, kimlik?: PinKimlikBilgisi | null): Map<string, number> {
   const harita = new Map<string, number>()
+  if (kimlik) {
+    for (const [ad, v] of kimlik.pinler) {
+      if (!v.sanal && v.gpio !== null) harita.set(ad, v.gpio)
+    }
+    if (kimlik.takmaAdlar) {
+      for (const [ad, hedef] of kimlik.takmaAdlar) {
+        let h = hedef
+        for (let i = 0; i < 6 && kimlik.takmaAdlar.has(h); i++) h = kimlik.takmaAdlar.get(h)!
+        const g = harita.get(h)
+        if (g !== undefined) harita.set(ad, g)
+      }
+    }
+  }
+
   const cozum = (v: string): number | null => {
     if (/^\d+$/.test(v)) return Number(v)
+    if (harita.has(v)) return harita.get(v)!
     const a = /^A(\d+)$/.exec(v)
     return a && profil ? profil.analogAlias(Number(a[1])) : null
   }
-  for (const m of temiz.matchAll(/#define\s+(\w+)\s+(A?\d+)\b/g)) {
-    const d = cozum(m[2])
-    if (d !== null) harita.set(m[1], d)
-  }
-  for (const m of temiz.matchAll(
-    /\b(?:(?:constexpr|const|static|volatile)\s+)*(?:unsigned\s+)?(?:int|byte|uint8_t|uint16_t|short|long|gpio_num_t)\s+(\w+)\s*=\s*(A?\d+)\s*;/g
-  )) {
-    // const olmayan değişkenler yalnızca genel kapsamda sabit sayılır (döngü sayaçları pin değildir)
-    if (!/\b(?:constexpr|const)\b/.test(m[0])) {
-      const oncesi = temiz.slice(0, m.index ?? 0)
-      if ((oncesi.match(/\{/g)?.length ?? 0) !== (oncesi.match(/\}/g)?.length ?? 0)) continue
+
+  for (let tur = 0; tur < 2; tur++) {
+    for (const m of temiz.matchAll(/#define\s+(\w+)\s+([A-Za-z_]\w*|\d+)\b/g)) {
+      const d = cozum(m[2])
+      if (d !== null) harita.set(m[1], d)
     }
-    const d = cozum(m[2])
-    if (d !== null) harita.set(m[1], d)
+    for (const m of temiz.matchAll(
+      /\b(?:(?:constexpr|const|static|volatile)\s+)*(?:unsigned\s+)?(?:int|byte|uint8_t|uint16_t|short|long|gpio_num_t)\s+(\w+)\s*=\s*([A-Za-z_]\w*|\d+)\s*;/g
+    )) {
+      // const olmayan değişkenler yalnızca genel kapsamda sabit sayılır (döngü sayaçları pin değildir)
+      if (!/\b(?:constexpr|const)\b/.test(m[0])) {
+        const oncesi = temiz.slice(0, m.index ?? 0)
+        if ((oncesi.match(/\{/g)?.length ?? 0) !== (oncesi.match(/\}/g)?.length ?? 0)) continue
+      }
+      const d = cozum(m[2])
+      if (d !== null) harita.set(m[1], d)
+    }
   }
   return harita
 }
@@ -224,16 +285,65 @@ function kullanimlariTopla(
       const pin = coz(m[1])
       if (pin !== null) kullanimlar.push({ pin, rol: 'kesme', fonksiyon: 'attachInterrupt', dosya, ...konumBul(temiz, m.index ?? 0) })
     }
+
+    const cevreEkle = (tok: string | undefined, rol: Rol, fonksiyon: string, indeks: number): void => {
+      if (!tok || tok === '-1') return
+      const pin = coz(tok)
+      if (pin !== null) kullanimlar.push({ pin, rol, fonksiyon, dosya, ...konumBul(temiz, indeks) })
+    }
+
+    for (const m of temiz.matchAll(/\bLoRa\s*\.\s*setPins\s*\(\s*([^,)]+)\s*,\s*([^,)]+)\s*,\s*([^,)]+)\s*\)/g)) {
+      const idx = m.index ?? 0
+      cevreEkle(m[1].trim(), 'cikis', 'LoRa.setPins', idx)
+      cevreEkle(m[2].trim(), 'cikis', 'LoRa.setPins', idx)
+      cevreEkle(m[3].trim(), 'giris', 'LoRa.setPins', idx)
+    }
+
+    for (const m of temiz.matchAll(/\bSPI\s*\.\s*begin\s*\(\s*([^,)]+)\s*,\s*([^,)]+)\s*,\s*([^,)]+)(?:\s*,\s*([^,)]+))?\s*\)/g)) {
+      const idx = m.index ?? 0
+      cevreEkle(m[1].trim(), 'cikis', 'SPI.begin', idx)
+      cevreEkle(m[2].trim(), 'giris', 'SPI.begin', idx)
+      cevreEkle(m[3].trim(), 'cikis', 'SPI.begin', idx)
+      cevreEkle(m[4]?.trim(), 'cikis', 'SPI.begin', idx)
+    }
+
+    for (const m of temiz.matchAll(/\bWire\s*\.\s*begin\s*\(\s*([^,)]+)\s*,\s*([^,)]+)\s*\)/g)) {
+      const idx = m.index ?? 0
+      cevreEkle(m[1].trim(), 'diger', 'Wire.begin', idx)
+      cevreEkle(m[2].trim(), 'diger', 'Wire.begin', idx)
+    }
+
+    for (const m of temiz.matchAll(/\bRF24\s+\w+\s*\(\s*([^,)]+)\s*,\s*([^,)]+)\s*\)/g)) {
+      const idx = m.index ?? 0
+      cevreEkle(m[1].trim(), 'cikis', 'RF24', idx)
+      cevreEkle(m[2].trim(), 'cikis', 'RF24', idx)
+    }
+
+    for (const m of temiz.matchAll(/\bMFRC522\s+\w+\s*\(\s*([^,)]+)\s*,\s*([^,)]+)\s*\)/g)) {
+      const idx = m.index ?? 0
+      cevreEkle(m[1].trim(), 'cikis', 'MFRC522', idx)
+      cevreEkle(m[2].trim(), 'cikis', 'MFRC522', idx)
+    }
+
+    for (const m of temiz.matchAll(/\bSerial[12]\s*\.\s*begin\s*\(\s*[^,)]+\s*,\s*[^,)]+\s*,\s*([^,)]+)\s*,\s*([^,)]+)\s*\)/g)) {
+      const idx = m.index ?? 0
+      cevreEkle(m[1].trim(), 'giris', 'Serial.begin', idx)
+      cevreEkle(m[2].trim(), 'cikis', 'Serial.begin', idx)
+    }
   }
   return { kullanimlar, dinamikPinMode, seri, wifi }
 }
 
 // ───────── denetim ─────────
 
-export function pinleriDenetle(dosyalar: PinKaynakDosya[], fqbn: string | null | undefined): PinSorunu[] {
-  const profil = kartProfili(fqbn)
+export function pinleriDenetle(
+  dosyalar: PinKaynakDosya[],
+  fqbn: string | null | undefined,
+  kimlik?: PinKimlikBilgisi | null
+): PinSorunu[] {
+  const profil = kartProfili(fqbn) ?? (kimlik ? kimliktenProfil(kimlik) : null)
   const hazir = dosyalar.map((d) => ({ dosya: d.dosya, temiz: yorumlariTemizle(d.icerik) }))
-  const sabitler = sabitleriTopla(hazir.map((h) => h.temiz).join('\n'), profil)
+  const sabitler = sabitleriTopla(hazir.map((h) => h.temiz).join('\n'), profil, kimlik)
   const { kullanimlar, dinamikPinMode, seri, wifi } = kullanimlariTopla(hazir, sabitler, profil)
   const sorunlar: PinSorunu[] = []
   const ekle = (k: Kullanim, tur: PinSorunu['tur'], mesaj: string): void => {
@@ -244,18 +354,25 @@ export function pinleriDenetle(dosyalar: PinKaynakDosya[], fqbn: string | null |
 
   // Kart kuralları
   if (profil) {
-    const esp32 = profil.ad === 'ESP32'
-    const esp8266 = profil.ad === 'ESP8266'
-    const avr = !esp32 && !esp8266
+    const mcu = profil.mcuTur ?? (profil.ad === 'ESP32' ? 'esp32' : profil.ad === 'ESP8266' ? 'esp8266' : 'avr')
+    const esp32 = mcu === 'esp32'
+    const esp8266 = mcu === 'esp8266'
+    const espS2S3 = mcu === 'esp32s2' || mcu === 'esp32s3'
+    const espC3 = mcu === 'esp32c3'
+    const avr = mcu === 'avr'
     for (const k of kullanimlar) {
       if (!profil.gecerliPin(k.pin)) {
         ekle(k, 'error', `Pin ${k.pin} ${profil.ad} kartında yok (${k.fonksiyon}).`)
         continue
       }
-      if (esp32 || esp8266) {
-        if (k.pin >= 6 && k.pin <= 11 && (esp8266 || ESP32_FLASH.has(k.pin))) {
-          ekle(k, 'error', `GPIO${k.pin} kartın flash belleğine bağlı; kullanılırsa kart kilitlenir. Başka bir pin seçin.`)
-        }
+      if ((esp32 || esp8266) && ESP32_FLASH.has(k.pin)) {
+        ekle(k, 'error', `GPIO${k.pin} kartın flash belleğine bağlı; kullanılırsa kart kilitlenir. Başka bir pin seçin.`)
+      }
+      if (espS2S3 && ESP32_S2_S3_FLASH.has(k.pin)) {
+        ekle(k, 'error', `GPIO${k.pin} kartın flash belleğine bağlı; kullanılırsa kart kilitlenir. Başka bir pin seçin.`)
+      }
+      if (espC3 && ESP32_C3_FLASH.has(k.pin)) {
+        ekle(k, 'error', `GPIO${k.pin} kartın flash belleğine bağlı; kullanılırsa kart kilitlenir. Başka bir pin seçin.`)
       }
       if (esp32) {
         if (ESP32_SADECE_GIRIS.has(k.pin) && (k.rol === 'cikis' || k.rol === 'pwm')) {
@@ -267,6 +384,20 @@ export function pinleriDenetle(dosyalar: PinKaynakDosya[], fqbn: string | null |
         if (ESP32_STRAPPING.has(k.pin) && k.rol === 'cikis' && k.fonksiyon === 'pinMode') {
           ekle(k, 'note', `GPIO${k.pin} önyükleme (strapping) pinidir; açılışta yanlış seviyede kalırsa kart başlamayabilir.`)
         }
+      }
+      if (mcu === 'esp32s2') {
+        if (k.pin === 46 && (k.rol === 'cikis' || k.rol === 'pwm')) {
+          ekle(k, 'error', `GPIO${k.pin} yalnızca giriş pinidir; ${k.fonksiyon} ile çıkış olarak kullanılamaz.`)
+        }
+        if (ESP32_S2_STRAPPING.has(k.pin) && k.rol === 'cikis' && k.fonksiyon === 'pinMode') {
+          ekle(k, 'note', `GPIO${k.pin} önyükleme (strapping) pinidir; açılışta yanlış seviyede kalırsa kart başlamayabilir.`)
+        }
+      }
+      if (mcu === 'esp32s3' && ESP32_S3_STRAPPING.has(k.pin) && k.rol === 'cikis' && k.fonksiyon === 'pinMode') {
+        ekle(k, 'note', `GPIO${k.pin} önyükleme (strapping) pinidir; açılışta yanlış seviyede kalırsa kart başlamayabilir.`)
+      }
+      if (espC3 && ESP32_C3_STRAPPING.has(k.pin) && k.rol === 'cikis' && k.fonksiyon === 'pinMode') {
+        ekle(k, 'note', `GPIO${k.pin} önyükleme (strapping) pinidir; açılışta yanlış seviyede kalırsa kart başlamayabilir.`)
       }
       if (esp8266 && k.pin === 16) {
         if (k.rol === 'kesme') ekle(k, 'warning', 'GPIO16 kesmeyi desteklemez.')
@@ -347,10 +478,14 @@ const ROL_ADI: Record<Rol, string> = {
 }
 
 /** Kodda hangi pinlerin hangi amaçla kullanıldığını listeler (denetimden bağımsız, bilgi amaçlı). */
-export function pinOzetiCikar(dosyalar: PinKaynakDosya[], fqbn: string | null | undefined): PinOzeti {
-  const profil = kartProfili(fqbn)
+export function pinOzetiCikar(
+  dosyalar: PinKaynakDosya[],
+  fqbn: string | null | undefined,
+  kimlik?: PinKimlikBilgisi | null
+): PinOzeti {
+  const profil = kartProfili(fqbn) ?? (kimlik ? kimliktenProfil(kimlik) : null)
   const hazir = dosyalar.map((d) => ({ dosya: d.dosya, temiz: yorumlariTemizle(d.icerik) }))
-  const sabitler = sabitleriTopla(hazir.map((h) => h.temiz).join('\n'), profil)
+  const sabitler = sabitleriTopla(hazir.map((h) => h.temiz).join('\n'), profil, kimlik)
   const { kullanimlar } = kullanimlariTopla(hazir, sabitler, profil)
   const harita = new Map<number, PinOzetSatiri>()
   for (const k of kullanimlar) {
