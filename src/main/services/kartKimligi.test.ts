@@ -4,13 +4,17 @@ import { join } from 'path'
 import { tmpdir } from 'os'
 import {
   boardsTxtOku,
+  gpioIcinKartEtiketi,
   kartKimligiMetni,
   kartKimligiOku,
   kartKimligiOnbelleginiTemizle,
+  kartPinAnalizi,
+  mcuPinKisitlari,
   pinCoz,
   pinleriAyikla,
   pinTanimlariniTopla,
-  sinifVeMetotlar
+  sinifVeMetotlar,
+  type KartKimligi
 } from './kartKimligi'
 
 // Gerçek Deneyap 2.0.1 / AVR 1.8.8 varyant dosyalarından alınmış kesitler
@@ -227,6 +231,118 @@ describe('kartKimligiOku (geçici çekirdek klasörü)', () => {
     expect(await kartKimligiOku(kok, 'esp32:esp32:esp32')).toBeNull()
     expect(await kartKimligiOku(kok, 'bozuk')).toBeNull()
     expect(await kartKimligiOku(join(kok, 'olmayan'), 'deneyap:esp32:deneyapmini')).toBeNull()
+  })
+})
+
+describe('mcuPinKisitlari ve kartPinAnalizi', () => {
+  const DENEYAP_KART = `
+static const uint8_t LED_BUILTIN = 4;
+#define LEDB LED_BUILTIN
+#define LEDR 3
+#define LEDG 1
+static const uint8_t GPKEY = 0;
+static const uint8_t SDA = 4;
+static const uint8_t SCL = 15;
+static const uint8_t MOSI = 5;
+static const uint8_t MISO = 18;
+static const uint8_t SCK = 19;
+static const uint8_t SS = 21;
+static const uint8_t TX = 1;
+static const uint8_t RX = 3;
+static const uint8_t IMUSD = 4;
+static const uint8_t IMUSC = 15;
+static const uint8_t D0 = 23;
+static const uint8_t D1 = 22;
+static const uint8_t D2 = 1;
+static const uint8_t D3 = 3;
+static const uint8_t D4 = 19;
+static const uint8_t D5 = 18;
+static const uint8_t D6 = 5;
+static const uint8_t D7 = 0;
+static const uint8_t D8 = 13;
+static const uint8_t D9 = 12;
+static const uint8_t D10 = 21;
+static const uint8_t D11 = 14;
+static const uint8_t D12 = 27;
+static const uint8_t D13 = 26;
+static const uint8_t D14 = 25;
+static const uint8_t D15 = 33;
+static const uint8_t A0 = 36;
+static const uint8_t A1 = 39;
+`
+
+  function deneyapKartKimligi(): KartKimligi {
+    const { pinler, takmaAdlar } = pinleriAyikla(pinTanimlariniTopla(DENEYAP_KART))
+    return {
+      fqbn: 'deneyap:esp32:deneyapkart',
+      kartAdi: 'Deneyap Kart',
+      platform: 'deneyap:esp32',
+      surum: '2.0.1',
+      varyant: 'deneyapkart',
+      mcu: 'esp32',
+      pinler,
+      takmaAdlar,
+      apiVar: ['neopixelWrite', 'ledcSetup', 'ledcAttachPin', 'ledcWrite', 'temperatureRead'],
+      apiYok: ['rgbLedWrite', 'ledcAttach'],
+      kutuphaneler: [],
+      digerKutuphaneler: []
+    }
+  }
+
+  it('çip ailesine göre flash, sadece-giriş ve USB kısıtlarını döner', () => {
+    const e32 = mcuPinKisitlari('esp32')
+    expect(e32.flash.has(6)).toBe(true)
+    expect(e32.sadeceGiris.has(36)).toBe(true)
+    expect(e32.usb.size).toBe(0)
+
+    const s2 = mcuPinKisitlari('esp32s2')
+    expect(s2.flash.has(28)).toBe(true)
+    expect(s2.sadeceGiris.has(46)).toBe(true)
+    expect(s2.usb.has(19)).toBe(true)
+
+    const s3 = mcuPinKisitlari('esp32s3')
+    expect(s3.flash.has(26)).toBe(true)
+    expect(s3.strapping.has(45)).toBe(true)
+    expect(s3.usb.has(20)).toBe(true)
+
+    const c3 = mcuPinKisitlari('esp32c3')
+    expect(c3.flash.has(14)).toBe(true)
+    expect(c3.strapping.has(9)).toBe(true)
+    expect(c3.usb.has(18)).toBe(true)
+
+    const bilinmeyen = mcuPinKisitlari('cortex-m0')
+    expect(bilinmeyen.flash.size).toBe(0)
+    expect(bilinmeyen.sadeceGiris.size).toBe(0)
+  })
+
+  it('Deneyap Kart için SPI hat etiketlerini, özel SPI uyarısını, güvenli pinleri ve sadece-giriş pinleri çıkarır', () => {
+    const k = deneyapKartKimligi()
+    expect(gpioIcinKartEtiketi(k, 21)).toBe('D10')
+    expect(gpioIcinKartEtiketi(k, 36)).toBe('A0')
+
+    const analiz = kartPinAnalizi(k)
+    expect(analiz.ozelSpi).toBe(true)
+    expect(analiz.sadeceGirisPinler).toEqual(['A0 (GPIO 36)', 'A1 (GPIO 39)'])
+    // Meşgul/strapping/sadece-giriş pinler güvenli pinlerde olmamalı
+    expect(analiz.guvenliPinler).not.toContain('D4') // SCK
+    expect(analiz.guvenliPinler).not.toContain('D5') // MISO
+    expect(analiz.guvenliPinler).not.toContain('D6') // MOSI
+    expect(analiz.guvenliPinler).not.toContain('D7') // GPKEY (GPIO 0)
+    expect(analiz.guvenliPinler).not.toContain('D9') // strapping (GPIO 12)
+    expect(analiz.guvenliPinler).not.toContain('D10') // SS
+    expect(analiz.guvenliPinler).toEqual(['D0', 'D1', 'D8', 'D11', 'D12', 'D13'])
+
+    const m = kartKimligiMetni(k)
+    expect(m).toContain('SPI: MOSI 5 (= D6), MISO 18 (= D5), SCK 19 (= D4), SS 21 (= D10)')
+    expect(m).toContain('SPI.begin(SCK, MISO, MOSI, SS)')
+    expect(m).toContain('Pin adı kuralı: Bu kartta kart üstü pin makroları (D0..D15)')
+    expect(m).toContain('Harici modül (CS/RST/DIO0/UART) için güvenli boş pinler: D0, D1, D8, D11, D12, D13.')
+    expect(m).toContain('Yalnızca giriş (çıkış/CS/RST/SPI yapılamaz): A0 (GPIO 36), A1 (GPIO 39).')
+
+    const kisa = kartKimligiMetni(k, { kisa: true })
+    expect(kisa).not.toContain('Dijital pin adları')
+    expect(kisa).toContain('Pin adı kuralı:')
+    expect(kisa).toContain('Harici modül (CS/RST/DIO0/UART) için güvenli boş pinler:')
   })
 })
 

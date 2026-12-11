@@ -351,6 +351,182 @@ function adlar(k: KartKimligi): Set<string> {
   return new Set([...k.pinler.keys(), ...k.takmaAdlar.keys()])
 }
 
+export interface McuPinKisitlari {
+  flash: ReadonlySet<number>
+  sadeceGiris: ReadonlySet<number>
+  strapping: ReadonlySet<number>
+  usb: ReadonlySet<number>
+}
+
+export interface KartPinAnalizi {
+  /** Kartta tanımlı numaralı dijital makrolar (D0..Dn; yoksa PA* veya GP*) */
+  dijitalMakrolar: Array<{ ad: string; gpio: number }>
+  /** Harici modüller (CS, RST, DIO0, UART) için önerilen çakışmasız pin adları (en fazla 6) */
+  guvenliPinler: string[]
+  /** Kartta dışarı çıkarılmış ama yalnızca giriş (output/CS/RST yapılamaz) olan pinler */
+  sadeceGirisPinler: string[]
+  /** ESP32 ailesinde standart VSPI (MOSI=23, MISO=19, SCK=18) dışında özel SPI pinleri var mı */
+  ozelSpi: boolean
+}
+
+const BOS_KUME: ReadonlySet<number> = new Set()
+
+/** Çip ailesine göre flash, yalnızca giriş, strapping ve yerel USB pin kısıtlarını döner */
+export function mcuPinKisitlari(mcu?: string): McuPinKisitlari {
+  const m = (mcu ?? '').toLowerCase().trim()
+  if (m === 'esp32') {
+    return {
+      flash: new Set([6, 7, 8, 9, 10, 11]),
+      sadeceGiris: new Set([34, 35, 36, 37, 38, 39]),
+      strapping: new Set([0, 2, 5, 12, 15]),
+      usb: BOS_KUME
+    }
+  }
+  if (m === 'esp32s2') {
+    return {
+      flash: new Set([26, 27, 28, 29, 30, 31, 32]),
+      sadeceGiris: new Set([46]),
+      strapping: new Set([0, 45, 46]),
+      usb: new Set([19, 20])
+    }
+  }
+  if (m === 'esp32s3') {
+    return {
+      flash: new Set([26, 27, 28, 29, 30, 31, 32]),
+      sadeceGiris: BOS_KUME,
+      strapping: new Set([0, 3, 45, 46]),
+      usb: new Set([19, 20])
+    }
+  }
+  if (m === 'esp32c3') {
+    return {
+      flash: new Set([12, 13, 14, 15, 16, 17]),
+      sadeceGiris: BOS_KUME,
+      strapping: new Set([2, 8, 9]),
+      usb: new Set([18, 19])
+    }
+  }
+  if (m === 'esp8266') {
+    return {
+      flash: new Set([6, 7, 8, 9, 10, 11]),
+      sadeceGiris: BOS_KUME,
+      strapping: new Set([0, 2, 15]),
+      usb: BOS_KUME
+    }
+  }
+  return { flash: BOS_KUME, sadeceGiris: BOS_KUME, strapping: BOS_KUME, usb: BOS_KUME }
+}
+
+/** Verilen GPIO numarası için kart üstü etiketi (D*, A*, PA* veya GP*) bulur */
+export function gpioIcinKartEtiketi(k: KartKimligi, gpioNo: number): string | null {
+  const adaylar = [...k.pinler.entries()]
+    .filter(([, v]) => !v.sanal && v.gpio === gpioNo)
+    .map(([ad]) => ad)
+  if (adaylar.length === 0) return null
+
+  const d = adaylar.filter((a) => /^D\d+$/.test(a)).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
+  if (d.length > 0) return d[0]
+
+  const a = adaylar.filter((x) => /^A\d+$/.test(x)).sort((x, y) => Number(x.slice(1)) - Number(y.slice(1)))
+  if (a.length > 0) return a[0]
+
+  const diger = adaylar.filter((x) => /^(?:P[A-Z]\d+|GP\d+)$/.test(x)).sort((x, y) => x.localeCompare(y, undefined, { numeric: true }))
+  return diger[0] ?? null
+}
+
+/** Kartın dijital makrolarını, güvenli boş pinlerini, yalnızca giriş pinlerini ve özel SPI durumunu analiz eder */
+export function kartPinAnalizi(k: KartKimligi): KartPinAnalizi {
+  const dPinler = [...k.pinler.entries()]
+    .filter(([ad, v]) => !v.sanal && v.gpio !== null && /^D\d+$/.test(ad))
+    .sort(([a], [b]) => Number(a.slice(1)) - Number(b.slice(1)))
+    .map(([ad, v]) => ({ ad, gpio: v.gpio as number }))
+
+  const dijitalMakrolar =
+    dPinler.length > 0
+      ? dPinler
+      : [...k.pinler.entries()]
+          .filter(([ad, v]) => !v.sanal && v.gpio !== null && /^(?:P[A-Z]\d+|GP\d+)$/.test(ad))
+          .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+          .map(([ad, v]) => ({ ad, gpio: v.gpio as number }))
+
+  const kisit = mcuPinKisitlari(k.mcu)
+  const mesgulGpio = new Set<number>()
+  const sabitMesgulAdlar = new Set([
+    'LED_BUILTIN',
+    'LEDR',
+    'LEDG',
+    'LEDB',
+    'GPKEY',
+    'KEY_BUILTIN',
+    'BUILTIN_KEY',
+    'USER_BTN',
+    'BOOT',
+    'TX',
+    'RX',
+    'SDA',
+    'SCL',
+    'MOSI',
+    'MISO',
+    'SCK',
+    'SS'
+  ])
+  for (const [ad, v] of k.pinler) {
+    if (v.gpio === null) continue
+    if (sabitMesgulAdlar.has(ad) || /^(?:IMU|MIC|CAM|SD_)/.test(ad)) {
+      mesgulGpio.add(v.gpio)
+    }
+  }
+  for (const ad of sabitMesgulAdlar) {
+    const g = gpio(k, ad)
+    if (g !== null) mesgulGpio.add(g)
+  }
+
+  const guvenliPinler: string[] = []
+  const gorulenGpio = new Set<number>()
+  for (const p of dijitalMakrolar) {
+    if (guvenliPinler.length >= 6) break
+    if (gorulenGpio.has(p.gpio)) continue
+    if (kisit.flash.has(p.gpio) || kisit.sadeceGiris.has(p.gpio) || kisit.usb.has(p.gpio) || kisit.strapping.has(p.gpio) || mesgulGpio.has(p.gpio)) {
+      continue
+    }
+    gorulenGpio.add(p.gpio)
+    guvenliPinler.push(p.ad)
+  }
+
+  if (guvenliPinler.length < 3) {
+    for (const p of dijitalMakrolar) {
+      if (guvenliPinler.length >= 6) break
+      if (gorulenGpio.has(p.gpio)) continue
+      if (p.gpio === 0 || kisit.flash.has(p.gpio) || kisit.sadeceGiris.has(p.gpio) || kisit.usb.has(p.gpio) || mesgulGpio.has(p.gpio)) {
+        continue
+      }
+      gorulenGpio.add(p.gpio)
+      guvenliPinler.push(p.ad)
+    }
+  }
+
+  const sadeceGirisPinler: string[] = []
+  const gorulenGiris = new Set<number>()
+  for (const [, v] of k.pinler) {
+    if (v.sanal || v.gpio === null || gorulenGiris.has(v.gpio) || !kisit.sadeceGiris.has(v.gpio)) continue
+    gorulenGiris.add(v.gpio)
+    const etiket = gpioIcinKartEtiketi(k, v.gpio)
+    sadeceGirisPinler.push(etiket ? `${etiket} (GPIO ${v.gpio})` : `GPIO ${v.gpio}`)
+  }
+
+  const mosi = gpio(k, 'MOSI')
+  const miso = gpio(k, 'MISO')
+  const sck = gpio(k, 'SCK')
+  const ozelSpi =
+    k.platform.toLowerCase().includes('esp32') &&
+    mosi !== null &&
+    miso !== null &&
+    sck !== null &&
+    (mosi !== 23 || miso !== 19 || sck !== 18)
+
+  return { dijitalMakrolar, guvenliPinler, sadeceGirisPinler, ozelSpi }
+}
+
 /**
  * Kart kimliğini sistem prompt'una girecek metne döker. `kisa`: küçük bağlamlı yerel modeller için
  * yalnızca LED, buton, hatlar, donanım ve API (pin listeleri ve standart kütüphaneler atlanır).
@@ -359,6 +535,7 @@ export function kartKimligiMetni(k: KartKimligi, secenek: { kisa?: boolean } = {
   const kisa = secenek.kisa === true
   const s: string[] = []
   const tum = adlar(k)
+  const analiz = kartPinAnalizi(k)
   s.push(
     `[KART KİMLİĞİ: ${k.kartAdi} (${k.fqbn}) — kurulu çekirdekten okundu: ${k.platform} ${k.surum}, varyant ${k.varyant}${k.mcu ? `, çip ${k.mcu}` : ''}]`
   )
@@ -398,7 +575,13 @@ export function kartKimligiMetni(k: KartKimligi, secenek: { kisa?: boolean } = {
 
   // Haberleşme hatları
   const hat = (etiket: string, isimler: string[]): string | null => {
-    const v = isimler.filter((a) => gpio(k, a) !== null).map((a) => `${a} ${gpio(k, a)}`)
+    const v = isimler
+      .map((a) => ({ a, g: gpio(k, a) }))
+      .filter((x): x is { a: string; g: number } => x.g !== null)
+      .map(({ a, g }) => {
+        const kartEtiket = gpioIcinKartEtiketi(k, g)
+        return `${a} ${g}${kartEtiket && kartEtiket !== a ? ` (= ${kartEtiket})` : ''}`
+      })
     return v.length > 0 ? `${etiket}: ${v.join(', ')}` : null
   }
   const hatlar = [
@@ -407,6 +590,23 @@ export function kartKimligiMetni(k: KartKimligi, secenek: { kisa?: boolean } = {
     hat('Seri', ['TX', 'RX'])
   ].filter(Boolean)
   if (hatlar.length > 0) s.push(`- ${hatlar.join(' | ')} (Wire.begin() bu varsayılan SDA/SCL'yi kullanır)`)
+  if (analiz.ozelSpi) {
+    s.push(
+      "  * Bu kartın SPI pinleri standart ESP32'den farklıdır; SPI modüllerde (LoRa, SD, RF24 vb.) SPI.begin(SCK, MISO, MOSI, SS) ile kart pinlerini açıkça başlat."
+    )
+  }
+
+  if (analiz.dijitalMakrolar.length >= 2) {
+    s.push(
+      `- Pin adı kuralı: Bu kartta kart üstü pin makroları (${analiz.dijitalMakrolar[0].ad}..${analiz.dijitalMakrolar[analiz.dijitalMakrolar.length - 1].ad}) tanımlıdır; kodda ham GPIO numarası (32, 33 vb.) yerine bu makroları (veya MOSI/MISO/SCK/SS/SDA/SCL) kullan.`
+    )
+  }
+  if (analiz.guvenliPinler.length > 0) {
+    s.push(`- Harici modül (CS/RST/DIO0/UART) için güvenli boş pinler: ${analiz.guvenliPinler.join(', ')}.`)
+  }
+  if (analiz.sadeceGirisPinler.length > 0) {
+    s.push(`- Yalnızca giriş (çıkış/CS/RST/SPI yapılamaz): ${analiz.sadeceGirisPinler.join(', ')}.`)
+  }
 
   // Numaralı pin grupları
   const grup = (desen: RegExp): string =>
