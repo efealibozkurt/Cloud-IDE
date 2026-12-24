@@ -90,7 +90,7 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
             <Ad>Kartı bağlayıp portu seçin.</Ad> USB kabloyla bağladığınızda port seçicide yeni bir port (ör. COM3) belirir. Port listesi 3 saniyede bir kendiliğinden yenilenir.
           </Adim>
           <Adim no={4}>
-            <Ad>Derleyin.</Ad> <Ad>Derle</Ad> düğmesi (<Tus>Ctrl</Tus>+<Tus>R</Tus>) kodunuzu denetler. Hata varsa altta <Ad>Problems</Ad> sekmesinde satır satır görürsünüz.
+            <Ad>Derleyin.</Ad> <Ad>Derle</Ad> düğmesi (<Tus>Ctrl</Tus>+<Tus>R</Tus>) kodunuzu denetler. Hata varsa altta <Ad>Sorunlar</Ad> sekmesinde satır satır görürsünüz.
           </Adim>
           <Adim no={5}>
             <Ad>Yükleyin.</Ad> <Ad>Yükle</Ad> düğmesi (<Tus>Ctrl</Tus>+<Tus>U</Tus>) önce derler, sonra karta gönderir. Sonucu <Ad>Seri Monitör</Ad>de izleyebilirsiniz.
@@ -202,12 +202,12 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
         <Baslik>Alt panel</Baslik>
         <Liste>
           <Madde baslik="Çıktı">Derleyicinin ve yükleyicinin canlı kayıtları. Bir şey ters giderse nedeni burada yazar.</Madde>
-          <Madde baslik="Problems">Hata ve uyarılar satır numarasıyla listelenir; birine tıklayınca editörde o satıra gidilir. Derleme hatayla biterse bu sekme kendiliğinden açılır.</Madde>
+          <Madde baslik="Sorunlar">Hata ve uyarılar satır numarasıyla listelenir; birine tıklayınca editörde o satıra gidilir. Derleme hatayla biterse bu sekme kendiliğinden açılır.</Madde>
           <Madde baslik="Pin denetimi">Pin kullanımınızı karta göre kontrol eder (ayrı konuya bakın).</Madde>
         </Liste>
         <Baslik>Derleme hatası aldığınızda</Baslik>
         <Liste>
-          <Madde baslik="Açıkla">Problems'taki her hatanın yanındaki düğme, hatayı ve çevresindeki kodu Cloud AI paneline hazırlar; nedenini ve çözümü anlatmasını isteyebilirsiniz.</Madde>
+          <Madde baslik="Açıkla">Sorunlar sekmesindeki her hatanın yanındaki düğme, hatayı ve çevresindeki kodu Cloud AI paneline hazırlar; nedenini ve çözümü anlatmasını isteyebilirsiniz.</Madde>
           <Madde baslik="Eksik kütüphane">“…h: No such file or directory” hatasında altta kurulabilecek kütüphane önerilir. <Ad>Kur ve derle</Ad> kütüphaneyi indirip derlemeyi yeniden başlatır.</Madde>
         </Liste>
         <Baslik>Flash ve RAM çubukları</Baslik>

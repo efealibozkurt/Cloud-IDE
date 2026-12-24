@@ -269,7 +269,7 @@ function CommandPalette({
               </Command.Item>
               <Command.Item value="problems hatalar errors" onSelect={() => calistir(() => onSelectBottomTab('problems'))} className={itemClass}>
                 <AlertCircle className="h-4 w-4 shrink-0 text-ink-muted" />
-                <span className="flex-1">{t('Problems')}</span>
+                <span className="flex-1">{t('Sorunlar')}</span>
               </Command.Item>
             </Command.Group>
 

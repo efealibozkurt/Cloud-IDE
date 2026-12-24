@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertTriangle, CheckCircle2, Cloud, Command, Cpu, Loader2, Usb, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Cloud, Command, Cpu, Loader2, Usb, XCircle, Circle } from 'lucide-react'
 import type { BuildSizeItem } from '@shared/types'
 import { surumAdiBul } from '@shared/surumAdlari'
 import { tumKartlariDuzlestir, useAppState } from '../../state/AppStateContext'
@@ -97,7 +97,7 @@ function StatusBar({ appVersion, onOpenBottomTab, onToggleSerial, onOpenCommandP
             <button
               type="button"
               onClick={() => onOpenBottomTab('problems')}
-              title={t('Problems sekmesini aç')}
+              title={t('Sorunlar sekmesini aç')}
               className="inline-flex items-center gap-2 rounded-[4px] px-1 py-0.5 tabular-nums transition-colors hover:bg-hover hover:text-ink"
             >
               <span className={cn('inline-flex items-center gap-1', hataSayisi > 0 && 'text-status-err')}>
@@ -121,11 +121,13 @@ function StatusBar({ appVersion, onOpenBottomTab, onToggleSerial, onOpenCommandP
             >
               {pinSorun > 0 ? (
                 <AlertTriangle className="h-3 w-3 text-status-warn" aria-hidden="true" />
+              ) : !state.arduinoCli.selectedFqbn ? (
+                <Circle className="h-3 w-3 text-ink-muted" aria-hidden="true" />
               ) : (
                 <CheckCircle2 className="h-3 w-3 text-status-ok" aria-hidden="true" />
               )}
               <span className="tabular-nums">
-                {pinSorun > 0 ? t('{n} bulgu', { n: pinSorun }) : t('Pinler uygun')}
+                {pinSorun > 0 ? t('{n} bulgu', { n: pinSorun }) : state.arduinoCli.selectedFqbn ? t('Pinler uygun') : t('Kart seçilmedi')}
               </span>
             </button>
           )}

@@ -44,7 +44,7 @@ const ADIMLAR: TurAdimi[] = [
     hedef: 'derle',
     yer: 'alt',
     baslik: '3 · Derleyin ve yükleyin',
-    metin: 'Derle kodu denetler (Ctrl+R), Yükle önce derler sonra karta gönderir (Ctrl+U). Hatalar altta Problems sekmesinde görünür.'
+    metin: 'Derle kodu denetler (Ctrl+R), Yükle önce derler sonra karta gönderir (Ctrl+U). Hatalar altta Sorunlar sekmesinde görünür.'
   },
   {
     hedef: 'ornekler',

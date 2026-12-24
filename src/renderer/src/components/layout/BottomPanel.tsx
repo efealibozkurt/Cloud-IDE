@@ -43,7 +43,7 @@ const MAX_HEIGHT = 640
 const DEFAULT_HEIGHT = 240
 
 /**
- * Alt panel: Çıktı, Seri Monitör, Pin denetimi, Bağlantı Kılavuzu ve Problems sekmeleri.
+ * Alt panel: Çıktı, Seri Monitör, Pin denetimi, Bağlantı Kılavuzu ve Sorunlar sekmeleri.
  * `motion` `layoutId` aktif sekme çizgisi ve görünür mavi hover/drag yeniden boyutlandırma tutamacı.
  */
 function BottomPanel({ activeTab, onTabChange, onClose, seri }: BottomPanelProps): ReactElement {
@@ -107,7 +107,7 @@ function BottomPanel({ activeTab, onTabChange, onClose, seri }: BottomPanelProps
     { id: 'baglanti', label: t('Bağlantı Kılavuzu') },
     {
       id: 'problems',
-      label: t('Problems'),
+      label: t('Sorunlar'),
       badge: hataSayisi + uyariSayisi || undefined,
       badgeErr: hataSayisi > 0
     }
