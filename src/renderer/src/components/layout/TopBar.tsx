@@ -235,7 +235,7 @@ function TopBar({
             )}
           >
             <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span className="hidden min-[1420px]:inline">{t('Örnekler')}</span>
+            <span className="hidden min-[1320px]:inline">{t('Örnekler')}</span>
           </button>
           <AnimatePresence>{ornekMenuAcik && <ExamplesMenu onClose={() => setOrnekMenuAcik(false)} />}</AnimatePresence>
         </div>
