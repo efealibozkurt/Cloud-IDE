@@ -1,3 +1,4 @@
+import { basename } from 'path'
 import { BrowserWindow, dialog, ipcMain, WebContents } from 'electron'
 import { ArduinoOperationEvent, ArduinoOperationKind, CompileResult, IPC_CHANNELS } from '@shared/types'
 import { ArduinoCliService, OperationCancelledError } from '../services/ArduinoCliService'
@@ -153,6 +154,55 @@ export function arduinoCliIpcKaydet(
     return service.cokmeCoz(lines as string[])
   })
   ipcMain.handle(C.prepareBoardTest, (_e, fqbn: unknown) => service.kartTestiHazirla(bayraksizMetin(fqbn, 'Kart kimliği')))
+  const gunluk = (gonderici: WebContents, operationId: string, kind: ArduinoOperationKind) => (satir: string): void =>
+    gonderici.send(C.onOperationEvent, { operationId, kind, phase: 'log', message: satir } satisfies ArduinoOperationEvent)
+
+  ipcMain.handle(C.installZipLibrary, async (e, operationId: string) => {
+    const secim = await dialog.showOpenDialog(mainWindow, {
+      title: 'ZIP kütüphanesi seçin (yalnızca güvendiğiniz kaynaklardan kurun)',
+      filters: [{ name: 'ZIP', extensions: ['zip'] }],
+      properties: ['openFile']
+    })
+    const yol = secim.filePaths[0]
+    if (secim.canceled || !yol) return null
+    await islemOlaylariIleCalistir(e.sender, 'installLibrary', operationId, () =>
+      service.installZipLibrary(yol, operationId, gunluk(e.sender, operationId, 'installLibrary'))
+    )
+    gecmis?.kutuphaneSembolleri?.onbellegiTemizle()
+    return basename(yol)
+  })
+
+  ipcMain.handle(C.exportBinary, async (e, sketchPathHam: unknown, fqbnHam: unknown, operationId: string) => {
+    const sketchPath = mutlakYol(sketchPathHam, 'Sketch yolu')
+    const fqbn = bayraksizMetin(fqbnHam, 'Kart kimliği')
+    const secim = await dialog.showOpenDialog(mainWindow, {
+      title: 'Derlenmiş dosyaların kaydedileceği klasör',
+      properties: ['openDirectory', 'createDirectory']
+    })
+    const hedef = secim.filePaths[0]
+    if (secim.canceled || !hedef) return null
+    return mesgulKoruyarakCalistir(e.sender, () =>
+      deviceLock.runExclusive(() =>
+        islemOlaylariIleCalistir(e.sender, 'compile', operationId, () =>
+          service.ikiliDosyaAktar(sketchPath, fqbn, hedef, operationId, gunluk(e.sender, operationId, 'compile'))
+        )
+      )
+    )
+  })
+
+  ipcMain.handle(C.uploadFilesystem, (e, sketchPathHam: unknown, fqbnHam: unknown, portHam: unknown, operationId: string) => {
+    const sketchPath = mutlakYol(sketchPathHam, 'Sketch yolu')
+    const fqbn = bayraksizMetin(fqbnHam, 'Kart kimliği')
+    const port = bayraksizMetin(portHam, 'Port', 200)
+    return mesgulKoruyarakCalistir(e.sender, () =>
+      deviceLock.runUpload(port, () =>
+        islemOlaylariIleCalistir(e.sender, 'upload', operationId, () =>
+          service.dosyaSistemiYukle(sketchPath, fqbn, port, operationId, gunluk(e.sender, operationId, 'upload'))
+        )
+      )
+    )
+  })
+
   ipcMain.handle(C.getBoardOptions, (_e, fqbn: unknown) => service.kartSecenekleri(bayraksizMetin(fqbn, 'Kart kimliği')))
   ipcMain.handle(C.listUpdatableLibraries, (_e, force?: boolean) => service.guncellenebilirKutuphaneler(force === true))
   ipcMain.handle(C.suggestLibrary, (_e, header: unknown) => service.kutuphaneOner(bayraksizMetin(header, 'Başlık')))

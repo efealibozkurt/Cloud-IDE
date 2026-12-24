@@ -1,3 +1,4 @@
+import { KUTUPHANE_OLAYI, araciCalistir } from '../tools/araclar'
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { ChevronDown, ChevronUp, Library, Loader2, RefreshCw, Search, X } from 'lucide-react'
 import type { LibraryInfo, LibrarySearchResult } from '@shared/types'
@@ -282,6 +283,12 @@ function LibraryManager(): ReactElement {
   }, [cliHazir, aramaYap, kurululariYukle])
 
   useEffect(() => {
+    const degisti = (): void => void kurululariYukle(true)
+    window.addEventListener(KUTUPHANE_OLAYI, degisti)
+    return () => window.removeEventListener(KUTUPHANE_OLAYI, degisti)
+  }, [kurululariYukle])
+
+  useEffect(() => {
     return window.api.arduinoCli.onOperationEvent((olay) => {
       if (olay.kind !== 'installLibrary' || olay.operationId !== operationIdRef.current) return
       if (olay.phase === 'log' && olay.message) setKurulumLogu((onceki) => onceki + olay.message + '\n')
@@ -399,6 +406,13 @@ function LibraryManager(): ReactElement {
             }
           }}
         />
+        <button
+          type="button"
+          onClick={() => araciCalistir('zip-kutuphane')}
+          className="mt-1.5 text-[11px] text-ink-muted transition-colors hover:text-ink"
+        >
+          {t('ZIP dosyasından kütüphane kur')}
+        </button>
       </div>
 
       <GuncellemeBandi onBitti={() => void kurululariYukle(true)} etkin={cliHazir} />

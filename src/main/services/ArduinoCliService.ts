@@ -1,6 +1,7 @@
 import { ChildProcess, execFile, spawn } from 'child_process'
-import type { Dirent } from 'fs'
-import { access, readdir, mkdir, writeFile } from 'fs/promises'
+import { existsSync, type Dirent } from 'fs'
+import { access, copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'fs/promises'
+import { tmpdir } from 'os'
 import { basename, join } from 'path'
 import {
   ArduinoCliStatus,
@@ -20,6 +21,7 @@ import {
 } from '@shared/types'
 import { kartKimligiOku, psramGuvenliFqbn } from './kartKimligi'
 import { kartTestiKodu } from '@shared/kartTesti'
+import { derlemeOzellikleri, dosyaSistemiBolumu } from '@shared/dosyaSistemi'
 import { addr2lineCiktisi, cokmeAdresleri, derlemeAraclari, type CokmeCozumu } from '@shared/cokme'
 import { resolveArduinoCliPath } from '../utils/cliPath'
 import { seriIzinIpucu } from '../utils/seriPortIzni'
@@ -373,14 +375,26 @@ export class ArduinoCliService {
     args: string[],
     operationId: string,
     onLog?: (satir: string) => void,
-    jsonFormat: boolean = true
+    jsonFormat: boolean = true,
+    ekOrtam?: Record<string, string>
   ): Promise<{ stdout: string; stderr: string; kod: number | null }> {
     this.ensureReady()
+    const tamArgs = jsonFormat
+      ? [...args, '--config-file', this.ortam!.configPath, '--format', 'json']
+      : [...args, '--config-file', this.ortam!.configPath]
+    return this.surecIzle(this.cliPath as string, tamArgs, operationId, onLog, ekOrtam)
+  }
+
+  /** Uzun süren bir aracı satır satır izleyerek çalıştırır; `cancelOperation` ile durdurulabilir */
+  private surecIzle(
+    komut: string,
+    args: string[],
+    operationId: string,
+    onLog?: (satir: string) => void,
+    ekOrtam?: Record<string, string>
+  ): Promise<{ stdout: string; stderr: string; kod: number | null }> {
     return new Promise((resolve, reject) => {
-      const tamArgs = jsonFormat
-        ? [...args, '--config-file', this.ortam!.configPath, '--format', 'json']
-        : [...args, '--config-file', this.ortam!.configPath]
-      const surec = spawn(this.cliPath as string, tamArgs, { windowsHide: true })
+      const surec = spawn(komut, args, { windowsHide: true, env: { ...process.env, ...ekOrtam } })
       this.surecler.set(operationId, surec)
 
       let stdout = ''
@@ -407,7 +421,7 @@ export class ArduinoCliService {
       })
       surec.on('error', (hata) => {
         this.surecler.delete(operationId)
-        reject(new Error(`arduino-cli çalıştırılamadı: ${hata.message}`))
+        reject(new Error(`${basename(komut)} çalıştırılamadı: ${hata.message}`))
       })
       surec.on('close', (kod, sinyal) => {
         this.surecler.delete(operationId)
@@ -720,6 +734,81 @@ export class ArduinoCliService {
     // Kurulum sonrası önbellekleri geçersiz kıl
     this.kuruluKutuphanelerOnbellegi = null
     this.aramaSonuclariOnbellegi.clear()
+  }
+
+  /** Arduino IDE'deki ".ZIP Kitaplığı Ekle". CLI bunu yalnızca açıkça izin verilince yapar. */
+  async installZipLibrary(zipPath: string, operationId: string, onLog?: (satir: string) => void): Promise<void> {
+    const { stdout, stderr, kod } = await this.calistirVeIzle(['lib', 'install', '--zip-path', zipPath], operationId, onLog, false, {
+      ARDUINO_LIBRARY_ENABLE_UNSAFE_INSTALL: 'true'
+    })
+    if (kod !== 0) throw new Error(ilkSatir(stderr) || ilkSatir(stdout) || 'Kütüphane kurulamadı')
+    this.kuruluKutuphanelerOnbellegi = null
+    this.aramaSonuclariOnbellegi.clear()
+  }
+
+  /** Derler ve karta elle yüklenebilecek .bin/.hex dosyalarını `<hedef>/<sketch>_bin` içine kopyalar */
+  async ikiliDosyaAktar(sketchPath: string, fqbn: string, hedef: string, operationId: string, onLog?: (satir: string) => void): Promise<string> {
+    const gecici = await mkdtemp(join(tmpdir(), 'cloudide-bin-'))
+    try {
+      const sonuc = await this.compile(sketchPath, fqbn, operationId, onLog, gecici)
+      if (!sonuc.success) throw new Error(sonuc.topLevelError || 'Derleme başarısız oldu')
+      const dosyalar = (await readdir(gecici)).filter((d) => /\.(bin|hex)$/i.test(d))
+      const klasor = join(hedef, `${basename(sketchPath)}_bin`)
+      await mkdir(klasor, { recursive: true })
+      for (const d of dosyalar) await copyFile(join(gecici, d), join(klasor, d))
+      return klasor
+    } finally {
+      await rm(gecici, { recursive: true, force: true })
+    }
+  }
+
+  /** Sketch'in `data` klasörünü LittleFS görüntüsü yapıp karttaki dosya sistemi bölümüne yazar (ESP32) */
+  async dosyaSistemiYukle(
+    sketchPath: string,
+    fqbn: string,
+    port: string,
+    operationId: string,
+    onLog?: (satir: string) => void
+  ): Promise<void> {
+    if (fqbn.split(':')[1] !== 'esp32') throw new Error('Dosya yükleme şimdilik yalnızca ESP32 ve Deneyap kartlarında destekleniyor.')
+    const veri = join(sketchPath, 'data')
+    if (!existsSync(veri) || !(await readdir(veri)).length) {
+      throw new Error('Sketch klasöründe "data" adlı bir klasör oluşturup web dosyalarınızı içine koyun.')
+    }
+    const etkin = await this.etkinFqbn(fqbn)
+    const cikti = await this.calistirVeIzle(['compile', '--fqbn', etkin.fqbn, '--show-properties', sketchPath], operationId, undefined, false)
+    const oz = derlemeOzellikleri(cikti.stdout)
+    const kendiTablosu = join(sketchPath, 'partitions.csv')
+    const tablo = existsSync(kendiTablosu)
+      ? kendiTablosu
+      : join(oz['runtime.platform.path'] ?? '', 'tools', 'partitions', `${oz['build.partitions']}.csv`)
+    const bolum = existsSync(tablo) ? dosyaSistemiBolumu(await readFile(tablo, 'utf8')) : null
+    if (!bolum) throw new Error('Kartın bölüm tablosunda dosya sistemi bölümü yok. Kart ayarlarından dosya sistemi içeren bir bölüm düzeni seçin.')
+
+    const uzanti = process.platform === 'win32' ? '.exe' : ''
+    const mklittlefs = join(oz['runtime.tools.mklittlefs.path'] ?? '', `mklittlefs${uzanti}`)
+    const esptool = join(oz['runtime.tools.esptool_py.path'] ?? '', oz['tools.esptool_py.cmd'] || `esptool${uzanti}`)
+    if (!existsSync(mklittlefs) || !existsSync(esptool)) throw new Error('Dosya sistemi araçları bulunamadı. Kart paketini yeniden kurun.')
+
+    const gecici = await mkdtemp(join(tmpdir(), 'cloudide-fs-'))
+    try {
+      const goruntu = join(gecici, 'littlefs.bin')
+      const yapim = await this.surecIzle(mklittlefs, ['-c', veri, '-p', '256', '-b', '4096', '-s', String(bolum.boyut), goruntu], operationId, onLog)
+      if (yapim.kod !== 0) throw new Error(`Dosyalar bölüme sığmadı ya da paketlenemedi: ${ilkSatir(yapim.stderr) || ilkSatir(yapim.stdout)}`)
+      const yazim = await this.surecIzle(
+        esptool,
+        ['--chip', oz['build.mcu'] || 'esp32', '--port', port, '--baud', oz['upload.speed'] || '460800', '--before', 'default_reset',
+          '--after', 'hard_reset', 'write_flash', '-z', `0x${bolum.ofset.toString(16)}`, goruntu],
+        operationId,
+        onLog
+      )
+      if (yazim.kod !== 0) {
+        const log = `${yazim.stdout}\n${yazim.stderr}`
+        throw new Error(log.split(/\r?\n/).find((s) => /error|failed|could not/i.test(s)) || 'Dosyalar karta yazılamadı.')
+      }
+    } finally {
+      await rm(gecici, { recursive: true, force: true })
+    }
   }
 
   async uninstallLibrary(name: string): Promise<void> {

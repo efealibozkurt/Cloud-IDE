@@ -58,6 +58,9 @@ export const IPC_CHANNELS = {
     listUpdatableLibraries: 'arduinoCli:listUpdatableLibraries',
     getBoardOptions: 'arduinoCli:getBoardOptions',
     decodeCrash: 'arduinoCli:decodeCrash',
+    installZipLibrary: 'arduinoCli:installZipLibrary',
+    exportBinary: 'arduinoCli:exportBinary',
+    uploadFilesystem: 'arduinoCli:uploadFilesystem',
     prepareBoardTest: 'arduinoCli:prepareBoardTest',
     uninstallLibrary: 'arduinoCli:uninstallLibrary',
     listExamples: 'arduinoCli:listExamples',
@@ -708,6 +711,12 @@ export interface ArduinoCliAPI {
   getBoardOptions: (fqbn: string) => Promise<BoardConfigOption[]>
   /** Seri satırlardaki çökme adreslerini son derlemeye göre dosya ve satıra çevirir */
   decodeCrash: (lines: string[]) => Promise<CokmeCozumu>
+  /** Kullanıcıya .zip seçtirip kütüphane olarak kurar; vazgeçilirse null */
+  installZipLibrary: (operationId: string) => Promise<string | null>
+  /** Derlenmiş dosyaları kullanıcının seçtiği klasöre yazar; vazgeçilirse null */
+  exportBinary: (sketchPath: string, fqbn: string, operationId: string) => Promise<string | null>
+  /** Sketch'in data klasörünü karttaki LittleFS bölümüne yazar */
+  uploadFilesystem: (sketchPath: string, fqbn: string, port: string, operationId: string) => Promise<void>
   /** Kart testi programını hazırlar; dönen sketch klasörü derlenip yüklenir */
   prepareBoardTest: (fqbn: string) => Promise<string>
   /** Kurulu olup daha yeni sürümü çıkmış kütüphaneler (ağ yoksa boş liste) */

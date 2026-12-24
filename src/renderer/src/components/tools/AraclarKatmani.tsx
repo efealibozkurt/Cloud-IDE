@@ -8,13 +8,16 @@ import ProjeAramaModal from './ProjeAramaModal'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
 import { useT } from '../../i18n'
-import { ARAC_OLAYI, TANIM_OLAYI, type AracId } from './araclar'
+import { ARAC_OLAYI, KUTUPHANE_OLAYI, TANIM_OLAYI, type AracId } from './araclar'
+import AracPenceresi from './AracPenceresi'
+import { Tus } from '../common/Tus'
 
 /** Araç menüsünden ve komut paletinden tetiklenen işlemleri yürütür */
 function AraclarKatmani(): ReactElement | null {
   const t = useT()
   const { toastGoster } = useToast()
-  const { state, saveAllTabs, reloadSketchFolders, updateTabContent, requestReveal } = useAppState()
+  const { state, saveAllTabs, reloadSketchFolders, updateTabContent, requestReveal, efektifFqbnAl } = useAppState()
+  const [dosyaOnayi, setDosyaOnayi] = useState<{ sketch: string; fqbn: string; port: string } | null>(null)
   const [arama, setArama] = useState<AranacakDosya[] | null>(null)
   const [kartTesti, setKartTesti] = useState(false)
 
@@ -61,6 +64,41 @@ function AraclarKatmani(): ReactElement | null {
     )
   }, [state.sketch])
 
+  const etkinKlasor = state.sketch.activeSketchPath ?? state.sketch.info?.folderPath ?? null
+
+  const dosyaYuklemeyiSor = useCallback((): void => {
+    const fqbn = efektifFqbnAl()
+    const port = state.arduinoCli.selectedPort
+    if (!etkinKlasor || !fqbn || !port) return toastGoster(t('Önce bir sketch açın, kartı ve portu seçin'), 'hata')
+    setDosyaOnayi({ sketch: etkinKlasor, fqbn, port })
+  }, [efektifFqbnAl, state.arduinoCli.selectedPort, etkinKlasor, toastGoster, t])
+
+  const dosyaYukle = async (istek: { sketch: string; fqbn: string; port: string }): Promise<void> => {
+    setDosyaOnayi(null)
+    toastGoster(t('Dosyalar karta yükleniyor…'), 'bilgi')
+    try {
+      await window.api.arduinoCli.uploadFilesystem(istek.sketch, istek.fqbn, istek.port, crypto.randomUUID())
+      toastGoster(t('data klasörü karta yüklendi.'), 'basari')
+    } catch (h) {
+      toastGoster(h instanceof Error ? h.message : String(h), 'hata')
+    }
+  }
+
+  const binAktar = useCallback(async (): Promise<void> => {
+    const fqbn = efektifFqbnAl()
+    if (!etkinKlasor || !fqbn) return toastGoster(t('Önce bir sketch açın ve kartı seçin'), 'hata')
+    await saveAllTabs()
+    const klasor = await window.api.arduinoCli.exportBinary(etkinKlasor, fqbn, crypto.randomUUID())
+    if (klasor) toastGoster(t('Dosyalar yazıldı: {klasor}. Kodunuzdaki şifreler bu dosyaların içindedir.').replace('{klasor}', klasor), 'basari')
+  }, [efektifFqbnAl, etkinKlasor, saveAllTabs, toastGoster, t])
+
+  const zipKur = useCallback(async (): Promise<void> => {
+    const ad = await window.api.arduinoCli.installZipLibrary(crypto.randomUUID())
+    if (!ad) return
+    window.dispatchEvent(new Event(KUTUPHANE_OLAYI))
+    toastGoster(t('{ad} kütüphane olarak kuruldu.').replace('{ad}', ad), 'basari')
+  }, [toastGoster, t])
+
   useEffect(() => {
     const tus = (e: KeyboardEvent): void => {
       const harf = e.key.toLowerCase()
@@ -96,15 +134,31 @@ function AraclarKatmani(): ReactElement | null {
       else if (id === 'kart-testi') setKartTesti(true)
       else if (id === 'bicimlendir') bicimle()
       else if (id === 'proje-ara') void projeDosyalari().then(setArama).catch(hata)
+      else if (id === 'dosya-yukle') dosyaYuklemeyiSor()
+      else if (id === 'bin-aktar') void binAktar().catch(hata)
+      else if (id === 'zip-kutuphane') void zipKur().catch(hata)
     }
     window.addEventListener(ARAC_OLAYI, dinle)
     return () => window.removeEventListener(ARAC_OLAYI, dinle)
-  }, [gizliyeTasi, bicimle, projeDosyalari, toastGoster])
+  }, [gizliyeTasi, bicimle, projeDosyalari, dosyaYuklemeyiSor, binAktar, zipKur, toastGoster])
 
   return (
     <>
       {kartTesti && <KartTestiModal onClose={() => setKartTesti(false)} />}
       {arama && <ProjeAramaModal dosyalar={arama} onClose={() => setArama(null)} />}
+      {dosyaOnayi && (
+        <AracPenceresi baslik={t('data klasörünü karta yükle (LittleFS)')} onClose={() => setDosyaOnayi(null)}>
+          <p className="mb-3">
+            {t('Karttaki dosya sistemi silinir ve sketch klasöründeki data klasörü {port} portuna yazılır. Programınız değişmez; dosyaları okumak için kodda LittleFS.begin() kullanın.', { port: dosyaOnayi.port })}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Tus onClick={() => setDosyaOnayi(null)}>{t('Vazgeç')}</Tus>
+            <Tus tur="birincil" onClick={() => void dosyaYukle(dosyaOnayi)}>
+              {t('Yükle')}
+            </Tus>
+          </div>
+        </AracPenceresi>
+      )}
     </>
   )
 }
