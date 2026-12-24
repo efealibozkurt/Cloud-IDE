@@ -13,7 +13,7 @@ interface YardimBaglami {
   /** "Sorun bildir" penceresini açar (rapor hazırlar; hiçbir şey kendiliğinden gönderilmez) */
   sorunBildirAc: () => void
   /** İlk kurulum sihirbazını açar (kart ve yapay zekâ ayarı); Yardım'dan yeniden çalıştırılabilir */
-  kurulumAc: (ilkAcilis?: boolean) => void
+  kurulumAc: (ilkAcilis?: boolean, kartId?: string) => void
 }
 
 const Baglam = createContext<YardimBaglami | null>(null)
@@ -24,7 +24,7 @@ export function YardimProvider({ children, surum }: { children: ReactNode; surum
   const [konu, setKonu] = useState<YardimKonuId | undefined>(undefined)
   const [turAcik, setTurAcik] = useState(false)
   const [sorunAcik, setSorunAcik] = useState(false)
-  const [kurulum, setKurulum] = useState<{ ilkAcilis: boolean } | null>(null)
+  const [kurulum, setKurulum] = useState<{ ilkAcilis: boolean; kartId?: string } | null>(null)
 
   const yardimAc = useCallback((k?: YardimKonuId) => {
     setKonu(k)
@@ -50,9 +50,9 @@ export function YardimProvider({ children, surum }: { children: ReactNode; surum
 
   const sorunBildirAc = useCallback(() => setSorunAcik(true), [])
 
-  const kurulumAc = useCallback((ilkAcilis = false) => {
+  const kurulumAc = useCallback((ilkAcilis = false, kartId?: string) => {
     setAcik(false)
-    setKurulum({ ilkAcilis })
+    setKurulum({ ilkAcilis, kartId })
   }, [])
 
   const deger = useMemo(() => ({ yardimAc, turuBaslat, sorunBildirAc, kurulumAc }), [yardimAc, turuBaslat, sorunBildirAc, kurulumAc])
@@ -66,6 +66,7 @@ export function YardimProvider({ children, surum }: { children: ReactNode; surum
       {kurulum && (
         <IlkKurulumSihirbazi
           ilkAcilis={kurulum.ilkAcilis}
+          ilkKart={kurulum.kartId}
           onBitti={(tur) => {
             setKurulum(null)
             if (tur) setTurAcik(true)

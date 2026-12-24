@@ -1170,4 +1170,5 @@ export const EN: Record<string, string> = {
   'Başlangıç turunu izle': 'Watch the intro tour',
   'AI ile Geliştir (Önizleme)': 'Improve with AI (Preview)',
   'Port seçici': 'Port selector',
+  'Kurulu değil: seçince paketi indirilir': 'Not installed: selecting downloads the package',
 }

@@ -23,9 +23,11 @@ const YEREL_SAGLAYICILAR = AI_PROVIDERS.filter((p) => isLocalProvider(p.id))
 interface Props {
   onBitti: (turuBaslat: boolean) => void
   ilkAcilis: boolean
+  /** Kart seçiciden gelindiyse kurulumu hemen başlatılacak öneri */
+  ilkKart?: string
 }
 
-function IlkKurulumSihirbazi({ onBitti, ilkAcilis }: Props): ReactElement {
+function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactElement {
   const t = useT()
   const { state, selectFqbn, refreshPlatforms, setSelectedAiProvider, setSelectedAiModel, saveApiKey } = useAppState()
   const [adim, setAdim] = useState(0)
@@ -136,6 +138,15 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis }: Props): ReactElement {
     selectFqbn(kart.fqbn)
     if (canli.current) setSecilenKartAdi(kart.name)
   }
+
+  const ilkKartBaslatildi = useRef(false)
+  useEffect(() => {
+    const oneri = KART_ONERILERI.find((o) => o.id === ilkKart)
+    if (!oneri || ilkKartBaslatildi.current) return
+    ilkKartBaslatildi.current = true
+    void kartiSec(oneri)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ilkKart])
 
   const yapayZekayiBagla = async (): Promise<void> => {
     const saglayici = mod === 'bulut' ? bulutSaglayici : yerelSaglayici

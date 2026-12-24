@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Check, ChevronDown, Search } from 'lucide-react'
+import { Check, ChevronDown, Download, Search } from 'lucide-react'
 import type { BoardOption } from '@shared/types'
+import { KART_ONERILERI, cekirdekKurulu } from '@shared/ilkKurulum'
+import { useAppState } from '../../state/AppStateContext'
+import { useYardim } from '../../state/HelpContext'
 import { kartGorseli, kartRengi } from '../../utils/boardImages'
 import BoardThumb from '../common/BoardThumb'
 import { useT } from '../../i18n'
@@ -35,6 +38,13 @@ function BoardPicker({ boards, value, disabled, onChange }: BoardPickerProps): R
   const listeRef = useRef<HTMLUListElement>(null)
 
   const secili = boards.find((b) => b.fqbn === value) ?? null
+  const { state } = useAppState()
+  const { kurulumAc } = useYardim()
+
+  // Paketi kurulu olmayan sık kullanılan kartlar: liste boş kalıp çıkmaza girmesin
+  const kurulabilir = KART_ONERILERI.filter(
+    (o) => !cekirdekKurulu(state.arduinoCli.platforms, o.cekirdek) && o.ad.toLowerCase().includes(arama.trim().toLowerCase())
+  )
 
   const sonuc = useMemo(() => {
     const q = arama.trim().toLowerCase()
@@ -135,7 +145,7 @@ function BoardPicker({ boards, value, disabled, onChange }: BoardPickerProps): R
                   </button>
                 </li>
               )}
-              {sonuc.gorunen.length === 0 && (
+              {sonuc.gorunen.length === 0 && kurulabilir.length === 0 && (
                 <li className="px-3 py-8 text-center text-[12px] text-ink-muted">{t('Eşleşen kart yok.')}</li>
               )}
               {sonuc.gorunen.map((b, i) => {
@@ -169,6 +179,26 @@ function BoardPicker({ boards, value, disabled, onChange }: BoardPickerProps): R
                   {t('{n} kart daha var. Aramayı daraltın.', { n: sonuc.toplam - sonuc.gorunen.length })}
                 </li>
               )}
+              {kurulabilir.length > 0 && (
+                <li className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-ink-muted">{t('Kurulu değil: seçince paketi indirilir')}</li>
+              )}
+              {kurulabilir.map((o) => (
+                <li key={o.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAcik(false)
+                      setArama('')
+                      kurulumAc(false, o.id)
+                    }}
+                    className="flex w-full items-center gap-3 rounded-control px-2.5 py-1.5 text-left transition-colors hover:bg-hover"
+                  >
+                    <BoardThumb src={kartGorseli({ fqbn: o.fqbn, name: o.ad }, true)} renk={kartRengi({ fqbn: o.fqbn, name: o.ad })} genislik={42} alt="" />
+                    <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-ink-secondary">{o.ad}</span>
+                    <Download className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
             </ul>
 
             <p className="border-t border-hairline px-3 py-1.5 text-[11px] text-ink-muted">
