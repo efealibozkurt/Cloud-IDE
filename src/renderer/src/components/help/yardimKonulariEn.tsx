@@ -272,8 +272,8 @@ export const YARDIM_KONULARI_EN: YardimKonusu[] = [
         <Par>With the shield icon next to the input box you choose how free the assistant is:</Par>
         <Liste>
           <Madde baslik="With approval (recommended)">Before writing a file it shows what will change as a diff. You say <Ad>Apply</Ad> or <Ad>Reject</Ad>.</Madde>
-          <Madde baslik="Semi-automatic">Writes files itself; still asks for things like deleting, renaming and installing libraries.</Madde>
-          <Madde baslik="Fully automatic">Asks nothing. Changes can still be undone.</Madde>
+          <Madde baslik="Semi-auto">Writes files itself; still asks for things like deleting, renaming and installing libraries.</Madde>
+          <Madde baslik="Full auto">Asks nothing. Changes can still be undone.</Madde>
         </Liste>
         <Par>When the assistant finishes, the result card under the reply shows the changed files and whether the code compiled; its <Ad>Undo</Ad> button restores all file changes in that reply with one click. A snapshot of your project is also taken in <Ad>Version history</Ad> before the assistant works.</Par>
         <Baslik>Working with selected code</Baslik>

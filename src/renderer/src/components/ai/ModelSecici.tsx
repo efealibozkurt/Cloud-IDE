@@ -38,7 +38,7 @@ function modelAdi(model: string): [string, string | null] {
 }
 
 /**
- * Yazı kutusunda yalnızca seçili modelin logosu durur; tıklanınca sağlayıcılar ve altlarındaki
+ * Yazı kutusunda seçili modelin logosu ve düşünme düzeyi durur; tıklanınca sağlayıcılar ve altlarındaki
  * modeller logolarıyla listelenir, altta düşünme düzeyi seçilir.
  */
 function ModelSecici(p: Props): ReactElement {
@@ -106,11 +106,12 @@ function ModelSecici(p: Props): ReactElement {
         aria-label={t('Model ve düşünme düzeyi')}
         title={`${p.model || t('Model seçin')} · ${saglayiciAdi} · ${t(duzey.ad)}${p.anahtarVar ? '' : ` · ${t('anahtar yok')}`}`}
         className={cn(
-          'relative flex h-7 items-center gap-1 rounded-control border pl-1.5 pr-1 transition-colors hover:bg-hover',
+          'relative flex h-7 items-center gap-1.5 rounded-control border pl-1.5 pr-1 transition-colors hover:bg-hover',
           acik ? 'border-accent-border bg-accent-soft' : 'border-hairline bg-elevated'
         )}
       >
         <BrandLogo id={marka.id} size={16} label={marka.ad} className="text-ink" />
+        <span className="text-[11px] font-medium text-ink-secondary">{t(duzey.ad)}</span>
         <ChevronDown className="h-3 w-3 text-ink-muted" />
         {!p.anahtarVar && (
           <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-status-warn" aria-hidden="true" />

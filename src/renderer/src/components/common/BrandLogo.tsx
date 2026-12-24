@@ -12,6 +12,13 @@ import lmstudioSvg from '../../assets/logos/lmstudio.svg'
 import arduinoSvg from '../../assets/logos/arduino.svg'
 import espressifSvg from '../../assets/logos/espressif.svg'
 import raspberrypiSvg from '../../assets/logos/raspberrypi.svg'
+import qwenSvg from '../../assets/logos/qwen.svg'
+import zhipuSvg from '../../assets/logos/zhipu.svg'
+import gemmaSvg from '../../assets/logos/gemma.svg'
+import metaSvg from '../../assets/logos/meta.svg'
+import mistralSvg from '../../assets/logos/mistral.svg'
+// evren.ssyz.org.tr sitesindeki resmî "E" işareti
+import evrenPng from '../../assets/logos/evren.png'
 
 export type BrandId =
   | 'openai'
@@ -24,6 +31,11 @@ export type BrandId =
   | 'ollama'
   | 'lmstudio'
   | 'evren'
+  | 'qwen'
+  | 'zhipu'
+  | 'gemma'
+  | 'meta'
+  | 'mistral'
   | 'arduino'
   | 'espressif'
   | 'raspberrypi'
@@ -33,9 +45,11 @@ interface LogoMeta {
   alt: string
   /** Tek renkli SVG'ler `mask-image` + `currentColor` ile açık/koyu temaya otomatik uyar */
   mono: boolean
+  /** Renkli logoya özel ek sınıf (ör. koyu temada okunurluk) */
+  sinif?: string
 }
 
-const LOGOS: Record<Exclude<BrandId, 'evren'>, LogoMeta> = {
+const LOGOS: Record<BrandId, LogoMeta> = {
   openai: { src: openaiSvg, alt: 'OpenAI', mono: true },
   anthropic: { src: anthropicSvg, alt: 'Anthropic', mono: true },
   claude: { src: claudeSvg, alt: 'Claude', mono: false },
@@ -47,7 +61,14 @@ const LOGOS: Record<Exclude<BrandId, 'evren'>, LogoMeta> = {
   lmstudio: { src: lmstudioSvg, alt: 'LM Studio', mono: true },
   arduino: { src: arduinoSvg, alt: 'Arduino', mono: true },
   espressif: { src: espressifSvg, alt: 'Espressif', mono: true },
-  raspberrypi: { src: raspberrypiSvg, alt: 'Raspberry Pi', mono: true }
+  raspberrypi: { src: raspberrypiSvg, alt: 'Raspberry Pi', mono: true },
+  qwen: { src: qwenSvg, alt: 'Qwen', mono: false },
+  zhipu: { src: zhipuSvg, alt: 'GLM (Zhipu)', mono: false },
+  gemma: { src: gemmaSvg, alt: 'Gemma', mono: false },
+  meta: { src: metaSvg, alt: 'Meta Llama', mono: false },
+  mistral: { src: mistralSvg, alt: 'Mistral', mono: false },
+  // Koyu lacivert işaret koyu zeminde seçilsin diye parlatılır
+  evren: { src: evrenPng, alt: 'EVREN (SSB)', mono: false, sinif: 'dark:brightness-[1.7]' }
 }
 
 interface BrandLogoProps {
@@ -65,22 +86,6 @@ interface BrandLogoProps {
  */
 export function BrandLogo({ id, size = 16, className, forceMono = false, label }: BrandLogoProps): ReactElement {
   const key = id.toLowerCase() as BrandId
-  if (key === 'evren') {
-    return (
-      <span
-        aria-label={label ?? 'EVREN (SSB)'}
-        title={label ?? 'EVREN (SSB)'}
-        style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.48)) }}
-        className={cn(
-          'inline-flex shrink-0 items-center justify-center rounded-[4px] border border-strong bg-elevated font-display font-semibold leading-none tracking-tight text-ink',
-          className
-        )}
-      >
-        EV
-      </span>
-    )
-  }
-
   const meta = LOGOS[key]
   if (!meta) {
     const ch = (label || id || '?').trim().charAt(0).toUpperCase()
@@ -127,7 +132,7 @@ export function BrandLogo({ id, size = 16, className, forceMono = false, label }
       width={size}
       height={size}
       draggable={false}
-      className={cn('inline-block shrink-0 object-contain', className)}
+      className={cn('inline-block shrink-0 object-contain', meta.sinif, className)}
       style={{ width: size, height: size }}
     />
   )
