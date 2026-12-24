@@ -330,9 +330,9 @@ function OtaModal({ onClose, onOpenSerial }: OtaModalProps): ReactElement {
           {/* OTA Hazırlık Kontrolü */}
           {aktifSketch && kaynak === 'derle' && !hazirlik.hazir && (
             <Alert
-              tone="warning"
-              title={t('Projede OTA hazırlığı eksik görünüyor')}
-              action={
+              tur="warn"
+              baslik={t('Projede OTA hazırlığı eksik görünüyor')}
+              eylem={
                 <Tus onClick={() => void otaKoduEkle()} disabled={calisiyor} className="h-6 text-[11px]">
                   <Plus className="h-3 w-3" />
                   <span>{t('OTA kodu ekle')}</span>
@@ -579,13 +579,13 @@ function OtaModal({ onClose, onOpenSerial }: OtaModalProps): ReactElement {
             </div>
           )}
 
-          {hataMesaji && <Alert tone="error" title={t('OTA yüklemesi başarısız')}>{hataMesaji}</Alert>}
+          {hataMesaji && <Alert tur="error" baslik={t('OTA yüklemesi başarısız')}>{hataMesaji}</Alert>}
 
           {bittiBasarili && (
             <Alert
-              tone="info"
-              title={t('OTA yüklemesi tamamlandı')}
-              action={
+              tur="info"
+              baslik={t('OTA yüklemesi tamamlandı')}
+              eylem={
                 onOpenSerial ? (
                   <Tus
                     onClick={() => {

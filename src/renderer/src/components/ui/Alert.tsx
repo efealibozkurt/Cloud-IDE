@@ -7,6 +7,8 @@ export type AlertTur = 'info' | 'warn' | 'error' | 'success'
 interface AlertProps {
   tur?: AlertTur
   baslik?: string
+  /** Kutunun sağında duran düğme */
+  eylem?: ReactNode
   children: ReactNode
   className?: string
   role?: 'alert' | 'status'
@@ -35,7 +37,7 @@ const ALERT_STIL: Record<AlertTur, { kutu: string; ikon: string }> = {
  * ReUI standardında tek tip uyarı ve bilgi kutusu:
  * çepeçevre 1px yumuşak çerçeve, düşük doygunluklu semantik zemin, tek ikon ve nötr gövde metni.
  */
-export function Alert({ tur = 'info', baslik, children, className, role }: AlertProps): ReactElement {
+export function Alert({ tur = 'info', baslik, eylem, children, className, role }: AlertProps): ReactElement {
   const stil = ALERT_STIL[tur]
   const Ikon =
     tur === 'warn' ? AlertTriangle : tur === 'error' ? XCircle : tur === 'success' ? CheckCircle2 : Info
@@ -54,6 +56,7 @@ export function Alert({ tur = 'info', baslik, children, className, role }: Alert
         {baslik && <p className="mb-0.5 font-semibold text-ink">{baslik}</p>}
         <div>{children}</div>
       </div>
+      {eylem && <div className="shrink-0">{eylem}</div>}
     </div>
   )
 }

@@ -40,9 +40,10 @@ async function sahteEspOtaCihazi(parola?: string): Promise<{
       const sock = connect(localPort, '127.0.0.1')
       sock.on('data', (c) => toplanan.push(c))
       sock.on('end', () => {
-        sock.end('OK')
+        if (!sock.writableEnded) sock.end('OK')
       })
       setTimeout(() => {
+        if (sock.writableEnded) return
         const birlesik = Buffer.concat(toplanan)
         if (md5(birlesik) === beklenenMd5) sock.write('OK')
         else sock.write('ERROR md5 mismatch')
@@ -66,6 +67,7 @@ async function sahteEspOtaCihazi(parola?: string): Promise<{
         const sock = connect(localPort, '127.0.0.1')
         sock.on('data', (c) => toplanan.push(c))
         setTimeout(() => {
+          if (sock.writableEnded) return
           const birlesik = Buffer.concat(toplanan)
           if (md5(birlesik) === beklenenMd5) sock.write('OK')
           else sock.write('ERROR md5')
