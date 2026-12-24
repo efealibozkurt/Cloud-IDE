@@ -69,7 +69,7 @@ function AiYazimOverlay({
               </span>
               <div className="flex flex-col leading-tight">
                 <span className="text-[11.5px] font-medium">{t('Cloud AI yazıyor')}</span>
-                <span ref={sayacRef} className="ai-stream-hud-muted font-mono text-[10px] tabular-nums">
+                <span ref={sayacRef} className="ai-stream-hud-muted font-mono text-[11px] tabular-nums">
                   0 / {toplamDegisen} {t('satır')}
                 </span>
               </div>

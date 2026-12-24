@@ -135,7 +135,7 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
                       >
                         {aktif && <span className="absolute inset-y-1 left-0 w-[2px] rounded-r bg-accent" />}
                         {s.ad}
-                        {!ok && <span className="ml-1.5 text-[10.5px] text-ink-muted">{s.uyumlu.map((u) => AILE_ADI[u]).join(' / ')} gerekir</span>}
+                        {!ok && <span className="ml-1.5 text-[11px] text-ink-muted">{s.uyumlu.map((u) => AILE_ADI[u]).join(' / ')} gerekir</span>}
                       </button>
                     )
                   })}

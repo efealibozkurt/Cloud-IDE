@@ -128,7 +128,7 @@ export function RagVectorView({
                       </p>
                       <p className="mt-1 flex items-center gap-1.5 text-[11px] text-ink-muted">
                         <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', nokta)} aria-hidden="true" />
-                        <span className="shrink-0 font-mono text-[10.5px]">{c.boardFamily || t('genel')}</span>
+                        <span className="shrink-0 font-mono text-[11px]">{c.boardFamily || t('genel')}</span>
                         <span className="opacity-50">·</span>
                         <span className="truncate">{c.sourceOwner}</span>
                         {c.isCustom && (

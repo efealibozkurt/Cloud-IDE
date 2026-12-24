@@ -63,7 +63,7 @@ function CloudAiDugmesi({ aktif, onClick }: CloudAiDugmesiProps): ReactElement {
         {onayBekliyor ? (
           <>
             <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-status-warn sm:hidden" aria-hidden="true" />
-            <span className="hidden items-center gap-1 text-[10.5px] font-medium text-status-warn sm:inline-flex" aria-label={t('Onay bekliyor')}>
+            <span className="hidden items-center gap-1 text-[11px] font-medium text-status-warn sm:inline-flex" aria-label={t('Onay bekliyor')}>
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-status-warn" />
               {t('onay')}
             </span>

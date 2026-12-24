@@ -27,7 +27,7 @@ function MiniBar({ ad, oge }: { ad: string; oge: BuildSizeItem }): ReactElement 
   const renk = oran >= 95 ? 'bg-status-err' : oran >= 85 ? 'bg-status-warn' : 'bg-accent'
   return (
     <span
-      className="hidden items-center gap-1.5 font-mono text-[10.5px] tabular-nums text-ink-muted min-[1120px]:inline-flex"
+      className="hidden items-center gap-1.5 font-mono text-[11px] tabular-nums text-ink-muted min-[1120px]:inline-flex"
       title={`${ad}: ${oge.kullanilan.toLocaleString('tr-TR')} / ${oge.azami.toLocaleString('tr-TR')} bayt`}
     >
       <span>{ad}</span>
@@ -148,7 +148,7 @@ function StatusBar({ appVersion, onOpenBottomTab, onToggleSerial, onOpenCommandP
             title={t("Seri Monitör'ü aç/kapat (Ctrl+Shift+M)")}
           >
             <Usb className={cn('h-3 w-3', serialDurum.open && 'text-status-ok')} aria-hidden="true" />
-            <span className="font-mono text-[10.5px] tabular-nums">
+            <span className="font-mono text-[11px] tabular-nums">
               {serialDurum.open ? `${serialDurum.port ?? ''} @ ${serialDurum.baud ?? ''}` : state.arduinoCli.selectedPort ?? t('Port yok')}
             </span>
           </button>
@@ -161,7 +161,7 @@ function StatusBar({ appVersion, onOpenBottomTab, onToggleSerial, onOpenCommandP
           <button
             type="button"
             onClick={onOpenCommandPalette}
-            className="hidden items-center gap-1 rounded-[4px] px-1 py-0.5 font-mono text-[10.5px] transition-colors hover:bg-hover hover:text-ink min-[640px]:inline-flex"
+            className="hidden items-center gap-1 rounded-[4px] px-1 py-0.5 font-mono text-[11px] transition-colors hover:bg-hover hover:text-ink min-[640px]:inline-flex"
             title={t('Komut Paleti (Ctrl+K)')}
           >
             <Search className="h-3 w-3" aria-hidden="true" />
@@ -201,7 +201,7 @@ function StatusBar({ appVersion, onOpenBottomTab, onToggleSerial, onOpenCommandP
               type="button"
               onClick={rozeteTiklandi}
               title={t('Sürüm bilgisi')}
-              className="inline-flex items-center gap-1 rounded-[4px] px-1 py-0.5 font-mono text-[10.5px] tabular-nums transition-[background-color,color,transform] duration-100 hover:bg-hover hover:text-ink active:scale-95"
+              className="inline-flex items-center gap-1 rounded-[4px] px-1 py-0.5 font-mono text-[11px] tabular-nums transition-[background-color,color,transform] duration-100 hover:bg-hover hover:text-ink active:scale-95"
             >
               <span>v{appVersion}</span>
               <span className="hidden text-accent-text min-[520px]:inline">{surumAdiBul(appVersion).ad}</span>

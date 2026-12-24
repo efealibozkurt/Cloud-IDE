@@ -120,7 +120,7 @@ function HelpModal({ baslangicKonusu, surum, onClose }: HelpModalProps): ReactEl
               {t('Sorun bildir')}
             </Tus>
           </div>
-          <div className="px-3 pb-2.5 text-[10.5px] leading-relaxed text-ink-muted">
+          <div className="px-3 pb-2.5 text-[11px] leading-relaxed text-ink-muted">
             <span className="font-mono">Cloud IDE v{surum} {surumAdiBul(surum).ad}</span> · GPL-3.0
             <div className="mt-1 flex items-center gap-1">
               <span>{t('Yardımı açmak/kapatmak için')}</span>

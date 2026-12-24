@@ -329,7 +329,7 @@ function CommandPalette({
                 {t('Çalıştır')}
               </span>
             </span>
-            <span className="font-mono text-[10.5px]">Cloud IDE</span>
+            <span className="font-mono text-[11px]">Cloud IDE</span>
           </div>
         </Command>
       </motion.div>

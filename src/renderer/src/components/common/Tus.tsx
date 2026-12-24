@@ -42,7 +42,7 @@ export function Tus({ tur = 'ikincil', className, children, type = 'button', ...
 /** Kurulu durumunu gösteren küçük durum noktası + sürüm yazısı. */
 export function Led({ metin, baslik }: { metin: string; baslik?: string }): ReactElement {
   return (
-    <span title={baslik ?? 'Kurulu'} className="flex shrink-0 items-center gap-1.5 font-mono text-[10.5px] tabular-nums text-ink-muted">
+    <span title={baslik ?? 'Kurulu'} className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums text-ink-muted">
       <span className="h-1.5 w-1.5 rounded-full bg-status-ok" aria-hidden="true" />
       {metin}
     </span>
@@ -58,7 +58,7 @@ export function KurulumGunlugu({ baslik, gunluk }: { baslik: string; gunluk: str
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-text" />
         {baslik}
       </div>
-      <pre className="max-h-24 overflow-y-auto whitespace-pre-wrap font-mono text-[10.5px] leading-relaxed text-ink-muted">
+      <pre className="max-h-24 overflow-y-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-ink-muted">
         {gunluk || t('arduino-cli işleminin bitmesi bekleniyor…')}
       </pre>
     </div>
@@ -80,7 +80,7 @@ export function Kbd({ children, className }: { children: ReactNode; className?: 
   return (
     <kbd
       className={cn(
-        'inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] border border-hairline bg-inset px-1 font-mono text-[10px] font-medium leading-none text-ink-muted',
+        'inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] border border-hairline bg-inset px-1 font-mono text-[11px] font-medium leading-none text-ink-muted',
         className
       )}
     >

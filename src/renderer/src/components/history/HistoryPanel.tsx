@@ -310,7 +310,7 @@ function HistoryPanel(): ReactElement {
                       <span className="tabular-nums">{gorelZaman(s.zaman, t, yerel)}</span>
                       {TUR_ETIKETI[s.tur] && <span>· {t(TUR_ETIKETI[s.tur])}</span>}
                       {s.etiketler.map((e) => (
-                        <span key={e} className="rounded-[4px] border border-strong bg-elevated px-1.5 font-mono text-[10px] text-ink">
+                        <span key={e} className="rounded-[4px] border border-strong bg-elevated px-1.5 font-mono text-[11px] text-ink">
                           {e}
                         </span>
                       ))}
@@ -325,7 +325,7 @@ function HistoryPanel(): ReactElement {
                         <span className="h-1.5 w-1.5 rounded-full bg-status-ok" aria-hidden="true" />
                         {s.derleme.yuklendi ? t('derlendi ve yüklendi') : t('derlendi')}
                       </span>
-                      {boyut && <span className="font-mono text-[10.5px] tabular-nums">{boyut}</span>}
+                      {boyut && <span className="font-mono text-[11px] tabular-nums">{boyut}</span>}
                     </p>
                   )}
                   <div className="mt-2 flex flex-wrap gap-1 opacity-75 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
@@ -521,7 +521,7 @@ function MenuSatiri({ ad, aciklama, onClick }: { ad: string; aciklama?: string; 
         className="block w-full rounded-[4px] px-2.5 py-1.5 text-left text-[12px] text-ink transition-colors hover:bg-hover"
       >
         {ad}
-        {aciklama && <span className="block text-[10.5px] text-ink-muted">{aciklama}</span>}
+        {aciklama && <span className="block text-[11px] text-ink-muted">{aciklama}</span>}
       </button>
     </li>
   )

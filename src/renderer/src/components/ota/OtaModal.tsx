@@ -388,7 +388,7 @@ function OtaModal({ onClose, onOpenSerial }: OtaModalProps): ReactElement {
                           <span className="truncate font-medium text-ink">{c.name}</span>
                           {c.authRequired && <Lock className="h-3 w-3 shrink-0 text-status-warn" />}
                         </div>
-                        <div className="truncate font-mono text-[10.5px] text-ink-muted">
+                        <div className="truncate font-mono text-[11px] text-ink-muted">
                           {c.host}:{c.port} · {c.protocol === 'http-update' ? 'HTTP' : 'ArduinoOTA'}
                         </div>
                       </div>
@@ -523,7 +523,7 @@ function OtaModal({ onClose, onOpenSerial }: OtaModalProps): ReactElement {
                   type="button"
                   onClick={() => void kayitliSil()}
                   disabled={calisiyor}
-                  className="inline-flex items-center gap-1 text-[10.5px] text-ink-muted hover:text-status-err"
+                  className="inline-flex items-center gap-1 text-[11px] text-ink-muted hover:text-status-err"
                 >
                   <Trash2 className="h-3 w-3" />
                   <span>{t('Kayıtlı parolayı sil')}</span>
@@ -572,7 +572,7 @@ function OtaModal({ onClose, onOpenSerial }: OtaModalProps): ReactElement {
                 />
               </div>
               {ilerleme?.totalBytes && (
-                <p className="mt-1.5 font-mono text-[10.5px] tabular-nums text-ink-muted">
+                <p className="mt-1.5 font-mono text-[11px] tabular-nums text-ink-muted">
                   {boyutMetni(ilerleme.sentBytes)} / {boyutMetni(ilerleme.totalBytes)}
                 </p>
               )}

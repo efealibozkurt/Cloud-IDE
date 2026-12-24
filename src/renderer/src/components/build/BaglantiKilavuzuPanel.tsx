@@ -216,7 +216,7 @@ function BaglantiKilavuzuPanel(): ReactElement {
           {aiAktifMi ? t('Cloud AI kılavuzu') : t('Koddan otomatik')}
         </span>
 
-        <span className="rounded-control border border-hairline bg-inset px-2 py-0.5 font-mono text-[10.5px] text-ink-secondary">
+        <span className="rounded-control border border-hairline bg-inset px-2 py-0.5 font-mono text-[11px] text-ink-secondary">
           {aktifKilavuz.kartAdi} · {aktifKilavuz.mantikVoltaj}
         </span>
 
@@ -272,7 +272,7 @@ function BaglantiKilavuzuPanel(): ReactElement {
             onHatHover={setVurguluHatId}
             onHatToggle={hatDurumDegistir}
           />
-          <p className="mt-1.5 text-[10.5px] text-ink-muted">
+          <p className="mt-1.5 text-[11px] text-ink-muted">
             {t('İpucu: Şemadaki bir kablonun üzerine gelerek hattı vurgulayın; tıklayarak “Bağladım” işaretleyin.')}
           </p>
         </div>
@@ -316,10 +316,10 @@ function BaglantiKilavuzuPanel(): ReactElement {
                     >
                       <div className="text-[11px] font-medium">
                         {b.ad}
-                        {b.voltaj && <span className="ml-1.5 font-mono text-[10px] text-ink-muted">{b.voltaj}</span>}
+                        {b.voltaj && <span className="ml-1.5 font-mono text-[11px] text-ink-muted">{b.voltaj}</span>}
                       </div>
                       {b.ekParcalar && b.ekParcalar.length > 0 && (
-                        <div className="text-[10px] text-status-warn">+ {b.ekParcalar.join(', ')}</div>
+                        <div className="text-[11px] text-status-warn">+ {b.ekParcalar.join(', ')}</div>
                       )}
                     </button>
                   )
@@ -362,13 +362,13 @@ function BaglantiKilavuzuPanel(): ReactElement {
                       <div className={cn('min-w-0 flex-1', tamam && 'opacity-55')}>
                         <div className={cn('flex flex-wrap items-center gap-1.5 text-[11.5px]', tamam && 'line-through')}>
                           <span className="font-semibold text-ink">{h.bilesen}</span>
-                          <span className="font-mono text-[10.5px] text-ink-muted">{h.bilesenPini}</span>
+                          <span className="font-mono text-[11px] text-ink-muted">{h.bilesenPini}</span>
                           <span className="text-ink-muted">→</span>
-                          <span className="rounded-[4px] border border-hairline bg-inset px-1.5 py-px font-mono text-[10.5px] text-accent-text">
+                          <span className="rounded-[4px] border border-hairline bg-inset px-1.5 py-px font-mono text-[11px] text-accent-text">
                             {h.kartPini}
                           </span>
                         </div>
-                        {h.not && <p className="mt-0.5 text-[10.5px] text-ink-muted">{h.not}</p>}
+                        {h.not && <p className="mt-0.5 text-[11px] text-ink-muted">{h.not}</p>}
                       </div>
                     </div>
                   )

@@ -445,7 +445,7 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
           aria-pressed={hexModu}
           title={t('ASCII / HEX görünümü arasında geçiş yap')}
           className={cn(
-            'flex h-6 shrink-0 items-center rounded-control border px-1.5 font-mono text-[10.5px] font-semibold transition-colors',
+            'flex h-6 shrink-0 items-center rounded-control border px-1.5 font-mono text-[11px] font-semibold transition-colors',
             hexModu
               ? 'border-accent-border bg-accent-soft text-accent-text'
               : 'border-hairline text-ink-muted hover:bg-hover hover:text-ink'
@@ -559,7 +559,7 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
               disabled={!durum.open}
               onClick={() => void writeSerial(m, satirSonu, hedefPort ?? undefined)}
               title={t('Tek tıkla gönder: {cmd}', { cmd: m })}
-              className="h-5 px-2 font-mono text-[10.5px] text-ink-secondary transition-colors hover:enabled:text-ink disabled:opacity-45"
+              className="h-5 px-2 font-mono text-[11px] text-ink-secondary transition-colors hover:enabled:text-ink disabled:opacity-45"
             >
               {m}
             </button>
@@ -584,12 +584,12 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
                 if (e.key === 'Escape') setYeniMakroAcik(false)
               }}
               placeholder={t('Komut (ör. AT+RST)')}
-              className={cn(GIRDI_SINIFI, 'h-5 w-28 px-1.5 font-mono text-[10.5px]')}
+              className={cn(GIRDI_SINIFI, 'h-5 w-28 px-1.5 font-mono text-[11px]')}
             />
             <button
               type="button"
               onClick={makroEkle}
-              className="h-5 rounded-control bg-accent px-1.5 text-[10.5px] font-medium text-white"
+              className="h-5 rounded-control bg-accent px-1.5 text-[11px] font-medium text-white"
             >
               {t('Ekle')}
             </button>
@@ -615,7 +615,7 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
           placeholder={t('Süz…')}
           aria-label={t('Seri çıktıyı süz')}
           title={t('Yalnızca bu metni içeren satırları göster')}
-          className={cn(GIRDI_SINIFI, 'h-5 w-20 px-1.5 font-mono text-[10.5px]', suzgec && 'border-accent-border')}
+          className={cn(GIRDI_SINIFI, 'h-5 w-20 px-1.5 font-mono text-[11px]', suzgec && 'border-accent-border')}
         />
       </div>
 

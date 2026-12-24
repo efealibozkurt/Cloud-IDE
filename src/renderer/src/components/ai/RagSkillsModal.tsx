@@ -234,7 +234,7 @@ export function RagSkillsModal({ isOpen, onClose, activeBoardContext }: RagSkill
                       <Ikon className={cn('h-3.5 w-3.5', secili && 'text-accent-text')} />
                       <span>{sek.ad}</span>
                       {sek.sayi !== undefined && (
-                        <span className="font-mono text-[10.5px] tabular-nums text-ink-muted">{sek.sayi}</span>
+                        <span className="font-mono text-[11px] tabular-nums text-ink-muted">{sek.sayi}</span>
                       )}
                       {secili && (
                         <motion.span

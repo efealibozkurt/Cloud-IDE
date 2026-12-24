@@ -145,7 +145,7 @@ function ExampleGroupItem({ grup, zorlaAcik, onSelect }: ExampleGroupItemProps):
         <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform duration-150', gosterilecekAcik && 'rotate-90')} />
         <span className="truncate font-medium">{grup.ownerName}</span>
         {grup.source === 'core' && grup.coreName && (
-          <span className="ml-auto shrink-0 truncate pl-1 font-mono text-[10px] text-ink-muted">{grup.coreName}</span>
+          <span className="ml-auto shrink-0 truncate pl-1 font-mono text-[11px] text-ink-muted">{grup.coreName}</span>
         )}
       </button>
       {gosterilecekAcik && (

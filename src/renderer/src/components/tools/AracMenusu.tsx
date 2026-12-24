@@ -67,7 +67,7 @@ function AracMenusu(): ReactElement {
               >
                 <a.ikon className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
                 <span className="flex-1">{t(a.ad)}</span>
-                {a.kisayol && <span className="font-mono text-[10.5px] text-ink-muted">{a.kisayol}</span>}
+                {a.kisayol && <span className="font-mono text-[11px] text-ink-muted">{a.kisayol}</span>}
               </button>
             ))}
           </motion.div>

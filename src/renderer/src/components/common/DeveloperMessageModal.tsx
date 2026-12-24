@@ -120,7 +120,7 @@ function DeveloperMessageModal({ onClose }: DeveloperMessageModalProps): ReactEl
                       <Ikon />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[12px] font-medium text-ink-secondary group-hover:text-ink">{t(b.name)}</span>
-                        <span className="block truncate font-mono text-[10.5px] text-ink-muted">{b.label}</span>
+                        <span className="block truncate font-mono text-[11px] text-ink-muted">{b.label}</span>
                       </span>
                       <ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
                     </button>

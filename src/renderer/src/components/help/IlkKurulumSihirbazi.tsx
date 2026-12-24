@@ -237,7 +237,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
             >
               <span
                 className={cn(
-                  'flex h-4 w-4 items-center justify-center rounded-full font-mono text-[10px] font-semibold',
+                  'flex h-4 w-4 items-center justify-center rounded-full font-mono text-[11px] font-semibold',
                   i === adim ? 'bg-accent text-white' : i < adim ? 'bg-status-ok-soft text-status-ok' : 'bg-hover text-ink-muted'
                 )}
               >
@@ -274,7 +274,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
                   <div className="mt-2 h-1 overflow-hidden rounded-full bg-hairline" aria-hidden="true">
                     <div className="h-full w-1/3 animate-[kurulum-kayan_1.4s_ease-in-out_infinite] rounded-full bg-accent" />
                   </div>
-                  <p className="mt-1.5 truncate font-mono text-[10.5px] text-ink-muted">{kurulumSatiri || t('Paket listesi hazırlanıyor…')}</p>
+                  <p className="mt-1.5 truncate font-mono text-[11px] text-ink-muted">{kurulumSatiri || t('Paket listesi hazırlanıyor…')}</p>
                   <p className="mt-0.5 text-[11px] text-ink-muted">{t('Bitene kadar bu pencere açık kalsın.')}</p>
                 </div>
               )}
@@ -303,7 +303,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
                           <span className="block truncate text-[12.5px] font-medium text-ink">
                             {o.ad}
                             {o.id === 'uno' && (
-                              <span className="ml-1.5 rounded-[4px] border border-accent-border bg-accent-soft px-1 text-[10px] font-medium text-accent-text">
+                              <span className="ml-1.5 rounded-[4px] border border-accent-border bg-accent-soft px-1 text-[11px] font-medium text-accent-text">
                                 {t('Önerilen')}
                               </span>
                             )}

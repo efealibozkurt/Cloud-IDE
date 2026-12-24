@@ -470,7 +470,7 @@ function TopBar({
               >
                 <Compass className="h-3.5 w-3.5 text-accent-text" />
                 <span className="flex-1">{t('AI ile Geliştir')}</span>
-                <span className="text-[10.5px] text-ink-muted">{t('Önizleme')}</span>
+                <span className="text-[11px] text-ink-muted">{t('Önizleme')}</span>
               </button>
 
               {onOpenDeveloperMessage && (

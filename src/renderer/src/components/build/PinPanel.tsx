@@ -77,7 +77,7 @@ function PinCipi({
     >
       <span
         className={cn(
-          'font-mono text-[10.5px] font-medium leading-tight tabular-nums',
+          'font-mono text-[11px] font-medium leading-tight tabular-nums',
           flash || sorunTuru === 'error'
             ? 'text-status-err'
             : sorunTuru === 'warning'
@@ -237,7 +237,7 @@ function PinPanel({ sonuc, onOpenBaglanti }: { sonuc: PinDenetimSonucu; onOpenBa
               <span className={cn('w-10 shrink-0 text-[11px] font-semibold', TUR_RENGI[s.tur])}>{t(TUR_ETIKETI[s.tur])}</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-ink [overflow-wrap:anywhere]">{s.mesaj}</span>
-                <span className="mt-0.5 block truncate font-mono text-[10.5px] tabular-nums text-ink-muted">
+                <span className="mt-0.5 block truncate font-mono text-[11px] tabular-nums text-ink-muted">
                   {dosyaAdi(s.dosya)}:{s.satir}
                 </span>
               </span>
@@ -282,7 +282,7 @@ function PinPanel({ sonuc, onOpenBaglanti }: { sonuc: PinDenetimSonucu; onOpenBa
                 </div>
                 {seciliPin.not && <p className="mt-0.5 text-[11px] text-status-warn">{seciliPin.not}</p>}
                 {seciliKullanim && (
-                  <p className="mt-0.5 font-mono text-[10.5px] text-accent-text">
+                  <p className="mt-0.5 font-mono text-[11px] text-accent-text">
                     {t('Kodda')}: {seciliKullanim.roller.join(', ')} ({dosyaAdi(seciliKullanim.dosya)}:{seciliKullanim.satir})
                   </p>
                 )}
@@ -314,7 +314,7 @@ function PinPanel({ sonuc, onOpenBaglanti }: { sonuc: PinDenetimSonucu; onOpenBa
             </div>
           )}
 
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-ink-muted">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted">
             {NOKTA_OZELLIKLERI.filter((o) => harita.gruplar.some((g) => g.pinler.some((p) => p.ozellikler.includes(o)))).map((o) => (
               <span key={o} className="flex items-center gap-1">
                 <span className="h-1.5 w-1.5 rounded-full" style={{ background: OZELLIK_RENGI[o] }} />
@@ -325,13 +325,13 @@ function PinPanel({ sonuc, onOpenBaglanti }: { sonuc: PinDenetimSonucu; onOpenBa
               <span className="font-mono text-[9px]">G</span> {t('yalnızca giriş')}
             </span>
             <span className="flex items-center gap-1">
-              <span className="text-[10px] font-bold text-status-warn">!</span> {t('önyükleme pini')}
+              <span className="text-[11px] font-bold text-status-warn">!</span> {t('önyükleme pini')}
             </span>
             <span className="flex items-center gap-1">
               <span className="h-2.5 w-2.5 rounded-[3px] border border-accent-border bg-accent-soft" /> {t('kodda kullanılıyor')}
             </span>
           </div>
-          <p className="mt-1.5 text-[10.5px] text-ink-muted">{t('Bir pine tıklayarak satıra gidebilir veya #define ekleyebilirsiniz.')}</p>
+          <p className="mt-1.5 text-[11px] text-ink-muted">{t('Bir pine tıklayarak satıra gidebilir veya #define ekleyebilirsiniz.')}</p>
         </div>
       ) : (
         <p className="px-3 pb-3 text-[12px] text-ink-muted">
@@ -353,7 +353,7 @@ function PinPanel({ sonuc, onOpenBaglanti }: { sonuc: PinDenetimSonucu; onOpenBa
               <tr key={k.pin} className="cursor-pointer transition-colors hover:bg-hover" onClick={() => void requestReveal(k.dosya, k.satir)}>
                 <td className="w-16 px-3 py-1.5 font-mono font-medium tabular-nums text-ink [overflow-wrap:anywhere]">{k.pin}</td>
                 <td className="py-1.5 text-ink-secondary [overflow-wrap:anywhere]">{k.roller.join(', ')}</td>
-                <td className="w-36 px-3 py-1.5 text-right font-mono text-[10.5px] tabular-nums text-ink-muted [overflow-wrap:anywhere]">
+                <td className="w-36 px-3 py-1.5 text-right font-mono text-[11px] tabular-nums text-ink-muted [overflow-wrap:anywhere]">
                   {dosyaAdi(k.dosya)}:{k.satir}
                 </td>
               </tr>

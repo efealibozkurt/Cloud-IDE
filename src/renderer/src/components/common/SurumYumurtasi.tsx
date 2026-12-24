@@ -224,7 +224,7 @@ function SurumYumurtasi({ surum, onKapat }: SurumYumurtasiProps): ReactElement {
                         className="absolute inset-0 rounded-panel border border-accent-border bg-accent-soft"
                       />
                     )}
-                    <span className="relative z-10 w-12 shrink-0 font-mono text-[10.5px] tabular-nums text-ink-muted">
+                    <span className="relative z-10 w-12 shrink-0 font-mono text-[11px] tabular-nums text-ink-muted">
                       v{a.baslangic[0]}.{a.baslangic[1]}
                       {a.ad === 'Cumulonimbus' ? '+' : ''}
                     </span>

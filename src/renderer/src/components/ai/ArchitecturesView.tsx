@@ -41,7 +41,7 @@ function Bolum({
           <div className="flex items-center gap-2">
             <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-ink">{baslik}</h3>
             {sayac !== undefined && (
-              <span className="font-mono text-[10.5px] tabular-nums text-ink-muted">{sayac}</span>
+              <span className="font-mono text-[11px] tabular-nums text-ink-muted">{sayac}</span>
             )}
           </div>
           {aciklama && <p className="mt-0.5 text-[11.5px] text-ink-muted">{aciklama}</p>}
@@ -349,7 +349,7 @@ export function ArchitecturesView({
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-status-ok" title={t('seçili kart')} />
                       )}
                     </span>
-                    <span className="block truncate font-mono text-[10.5px] tabular-nums text-ink-muted">
+                    <span className="block truncate font-mono text-[11px] tabular-nums text-ink-muted">
                       {p.models?.length || 1} · {p.voltage}
                     </span>
                   </span>

@@ -106,7 +106,7 @@ function HistoryDiffModal({ baslik, dosyalar, onKapat }: HistoryDiffModalProps):
                     )}
                   >
                     <span className="truncate font-mono">{d.ad}</span>
-                    <span className={cn('shrink-0 text-[10.5px] font-medium', DURUM_RENK[d.durum])}>{t(DURUM_ETIKETI[d.durum])}</span>
+                    <span className={cn('shrink-0 text-[11px] font-medium', DURUM_RENK[d.durum])}>{t(DURUM_ETIKETI[d.durum])}</span>
                   </button>
                 </li>
               ))}

@@ -144,7 +144,7 @@ function BottomPanel({ activeTab, onTabChange, onClose, seri }: BottomPanelProps
               {tab.badge !== undefined && (
                 <span
                   className={cn(
-                    'rounded-full px-1.5 py-px font-mono text-[10px] leading-tight tabular-nums',
+                    'rounded-full px-1.5 py-px font-mono text-[11px] leading-tight tabular-nums',
                     tab.badgeErr ? 'bg-status-err-soft text-status-err' : 'bg-hover text-ink-secondary'
                   )}
                 >
@@ -227,7 +227,7 @@ function BoyutCubugu({ ad, oge }: { ad: string; oge: BuildSizeItem }): ReactElem
       <span className="h-1.5 w-16 overflow-hidden rounded-full bg-hairline">
         <span className={cn('block h-full rounded-full transition-[width] duration-200', renk)} style={{ width: `${oran}%` }} />
       </span>
-      <span className="font-mono text-[10.5px] tabular-nums text-ink-secondary">
+      <span className="font-mono text-[11px] tabular-nums text-ink-secondary">
         %{Math.round(oran)} · {bayt(oge.kullanilan)}
       </span>
     </div>

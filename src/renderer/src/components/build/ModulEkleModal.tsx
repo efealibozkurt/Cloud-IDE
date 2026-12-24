@@ -154,7 +154,7 @@ function ModulEkleModal({ kullanilanPinler, onClose, onEklendi }: ModulEkleModal
         <div className="flex h-11 shrink-0 items-center justify-between border-b border-hairline bg-chrome px-4">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-ink">{t('Sensör / Modül Hızlı Ekle')}</h2>
-            <span className="truncate font-mono text-[10.5px] text-ink-muted">{kartAdi}</span>
+            <span className="truncate font-mono text-[11px] text-ink-muted">{kartAdi}</span>
           </div>
           <button
             type="button"
@@ -185,7 +185,7 @@ function ModulEkleModal({ kullanilanPinler, onClose, onEklendi }: ModulEkleModal
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[12px] font-medium">{m.ad}</span>
-                      <span className="mt-0.5 block text-[10.5px] text-ink-muted">{t(KATEGORI_ETIKET[m.kategori])}</span>
+                      <span className="mt-0.5 block text-[11px] text-ink-muted">{t(KATEGORI_ETIKET[m.kategori])}</span>
                     </span>
                   </button>
                 </li>

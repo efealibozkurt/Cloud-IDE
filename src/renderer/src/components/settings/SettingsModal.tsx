@@ -292,7 +292,7 @@ function SettingsModal({ onClose }: SettingsModalProps): ReactElement {
                   <Ikon className={cn('mt-0.5 h-4 w-4 shrink-0', secili ? 'text-accent-text' : 'text-ink-muted')} strokeWidth={1.75} />
                   <span className="min-w-0">
                     <span className={cn('block text-[12.5px]', secili ? 'font-semibold text-ink' : 'font-medium')}>{t(s.ad)}</span>
-                    <span className="mt-0.5 block truncate text-[10.5px] leading-snug text-ink-muted">{t(s.ozet)}</span>
+                    <span className="mt-0.5 block truncate text-[11px] leading-snug text-ink-muted">{t(s.ozet)}</span>
                   </span>
                 </button>
               )
@@ -399,7 +399,7 @@ function SettingsModal({ onClose }: SettingsModalProps): ReactElement {
                               <span className="min-w-0 flex-1 leading-tight">
                                 <span className="block truncate">{anaAd}</span>
                                 {altAd && (
-                                  <span className="mt-0.5 block truncate text-[10px] font-normal text-ink-muted">{altAd}</span>
+                                  <span className="mt-0.5 block truncate text-[11px] font-normal text-ink-muted">{altAd}</span>
                                 )}
                               </span>
                               {hazir && !isLocalProvider(p.id) && (

@@ -32,7 +32,7 @@ function AdimSatiri({ label, durum, detail }: { label: string; durum: 'calisiyor
       <span className={cn('min-w-0 flex-1 truncate', durum === 'hata' ? 'text-status-err' : 'text-ink-secondary')} title={label}>
         {label}
       </span>
-      {detail && <span className="shrink-0 font-mono text-[10.5px] text-ink-muted">{detail}</span>}
+      {detail && <span className="shrink-0 font-mono text-[11px] text-ink-muted">{detail}</span>}
     </li>
   )
 }

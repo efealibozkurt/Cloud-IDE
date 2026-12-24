@@ -243,7 +243,7 @@ function BoardManager(): ReactElement {
             <div className="flex flex-col gap-1.5 rounded-control border border-hairline bg-inset p-2">
               {(state.settings?.boardManagerUrls ?? []).map((url) => (
                 <div key={url} className="flex items-center justify-between gap-1.5">
-                  <span className="truncate font-mono text-[10.5px] text-ink-secondary" title={url}>
+                  <span className="truncate font-mono text-[11px] text-ink-secondary" title={url}>
                     {url}
                   </span>
                   <button
@@ -332,7 +332,7 @@ function BoardManager(): ReactElement {
                       </div>
                       {p.installed && <Led metin={`v${p.installedVersion}`} baslik={t('Bu kart platformu bilgisayarınızda kurulu')} />}
                     </div>
-                    <div className="mt-0.5 truncate font-mono text-[10.5px] text-ink-muted" title={p.id}>
+                    <div className="mt-0.5 truncate font-mono text-[11px] text-ink-muted" title={p.id}>
                       {p.id}
                       {p.maintainer ? ` · ${p.maintainer}` : ''}
                     </div>
@@ -405,7 +405,7 @@ function BoardManager(): ReactElement {
                           </div>
                           <Led metin={`v${platform.installedVersion}`} />
                         </div>
-                        <div className="mt-0.5 truncate font-mono text-[10.5px] text-ink-muted" title={platform.id}>
+                        <div className="mt-0.5 truncate font-mono text-[11px] text-ink-muted" title={platform.id}>
                           {platform.id}
                         </div>
                         {platform.maintainer && (
@@ -435,7 +435,7 @@ function BoardManager(): ReactElement {
                             <span
                               key={b.fqbn || b.name}
                               title={b.fqbn}
-                              className="rounded-[4px] border border-hairline bg-inset px-1.5 py-0.5 text-[10.5px] text-ink-secondary"
+                              className="rounded-[4px] border border-hairline bg-inset px-1.5 py-0.5 text-[11px] text-ink-secondary"
                             >
                               {b.name}
                             </span>

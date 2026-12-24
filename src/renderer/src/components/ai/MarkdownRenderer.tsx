@@ -134,14 +134,14 @@ function ChatCodeBlock({ language, code }: { language: string; code: string }): 
 
   return (
     <div className="my-2.5 overflow-hidden rounded-panel border border-hairline bg-codeblock">
-      <div className="flex items-center justify-between border-b border-hairline bg-chrome px-2.5 py-1 text-[10.5px] text-ink-muted">
+      <div className="flex items-center justify-between border-b border-hairline bg-chrome px-2.5 py-1 text-[11px] text-ink-muted">
         <span className="font-mono font-medium uppercase tracking-wider tabular-nums">
           {language} · {code.split('\n').length}
         </span>
         <button
           type="button"
           onClick={() => void kopyala()}
-          className="inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+          className="inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-surface px-1.5 py-0.5 text-[11px] font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
         >
           {kopyalandi ? (
             <>

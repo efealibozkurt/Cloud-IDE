@@ -73,9 +73,9 @@ function ModelSecici(p: Props): ReactElement {
         <BrandLogo id={p.saglayici} size={13} label={saglayiciAdi} className="text-ink-secondary" />
         <span className="truncate font-medium text-ink">{kisaModel}</span>
         {p.anahtarVar ? (
-          <span className="shrink-0 text-[10.5px] text-ink-muted">{t(duzey.ad)}</span>
+          <span className="shrink-0 text-[11px] text-ink-muted">{t(duzey.ad)}</span>
         ) : (
-          <span className="shrink-0 text-[10.5px] font-medium text-status-warn">{t('anahtar yok')}</span>
+          <span className="shrink-0 text-[11px] font-medium text-status-warn">{t('anahtar yok')}</span>
         )}
         <ChevronDown className="h-3 w-3 shrink-0 text-ink-muted" />
       </button>
@@ -107,7 +107,7 @@ function ModelSecici(p: Props): ReactElement {
                   >
                     <BrandLogo id={s.id} size={15} label={s.name} className="text-ink" />
                     <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                    {!hazir && <span className="shrink-0 text-[10px] text-status-warn">{t('anahtar yok')}</span>}
+                    {!hazir && <span className="shrink-0 text-[11px] text-status-warn">{t('anahtar yok')}</span>}
                     {secili && <Check className="h-3.5 w-3.5 shrink-0 text-accent-text" strokeWidth={2.2} />}
                   </button>
                 )

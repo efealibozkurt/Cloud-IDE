@@ -106,7 +106,7 @@ function KartAyarlari(): ReactElement | null {
                   </button>
                 )}
               </div>
-              <p className="mt-0.5 truncate font-mono text-[10.5px] text-ink-muted">{temel}</p>
+              <p className="mt-0.5 truncate font-mono text-[11px] text-ink-muted">{temel}</p>
             </div>
 
             <div className="max-h-[320px] space-y-3 overflow-y-auto px-4 py-3.5">

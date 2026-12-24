@@ -182,7 +182,7 @@ function EditorArea({ onOpenTemplates, onOpenCommandPalette }: EditorAreaProps):
                           aria-hidden="true"
                         />
                         <span className="shrink-0 text-[12.5px] font-medium text-ink">{klasorAdi(yol)}</span>
-                        <span className="ml-auto min-w-0 max-w-[52%] truncate font-mono text-[10.5px] text-ink-muted">
+                        <span className="ml-auto min-w-0 max-w-[52%] truncate font-mono text-[11px] text-ink-muted">
                           {yol}
                         </span>
                         <ChevronRight
@@ -267,7 +267,7 @@ function EditorArea({ onOpenTemplates, onOpenCommandPalette }: EditorAreaProps):
                 >
                   {sekme.name}
                 </span>
-                {sekme.readOnly && <span className="text-[10px] text-ink-muted">({t('salt okunur')})</span>}
+                {sekme.readOnly && <span className="text-[11px] text-ink-muted">({t('salt okunur')})</span>}
                 {kirli && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent-text" aria-label={t('Kaydedilmedi')} />}
                 <button
                   type="button"
@@ -300,7 +300,7 @@ function EditorArea({ onOpenTemplates, onOpenCommandPalette }: EditorAreaProps):
           <span className="truncate font-medium text-ink-secondary">{aktifProjeAdi}</span>
           <ChevronRight className="h-3 w-3 shrink-0 opacity-60" strokeWidth={1.8} />
           <span className="truncate font-mono text-ink">{aktifSekme.name}</span>
-          {aktifSekme.readOnly && <span className="ml-2 text-[10.5px] text-status-warn">· {t('salt okunur')}</span>}
+          {aktifSekme.readOnly && <span className="ml-2 text-[11px] text-status-warn">· {t('salt okunur')}</span>}
         </div>
       )}
 

@@ -175,7 +175,7 @@ function TurRehberi({ onBitti }: { onBitti: () => void }): ReactElement | null {
           transition: 'top 220ms cubic-bezier(0.22,1,0.36,1), left 220ms cubic-bezier(0.22,1,0.36,1)'
         }}
       >
-        <p className="font-mono text-[10.5px] tabular-nums tracking-wide text-accent-text">
+        <p className="font-mono text-[11px] tabular-nums tracking-wide text-accent-text">
           {sira + 1} / {gorunenAdimlar.length}
         </p>
         <h3 className="mt-1 text-[14px] font-semibold tracking-[-0.015em] text-ink">{t(adim.baslik)}</h3>

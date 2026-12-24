@@ -205,7 +205,7 @@ function SerialPlotter({ satirlar }: { satirlar: string[] }): ReactElement {
         {alarmAktif && (
           <span
             role="status"
-            className="inline-flex h-6 items-center gap-1 rounded-control border border-status-err bg-status-err-soft px-2 text-[10.5px] font-semibold text-status-err"
+            className="inline-flex h-6 items-center gap-1 rounded-control border border-status-err bg-status-err-soft px-2 text-[11px] font-semibold text-status-err"
           >
             <BellRing className="h-3 w-3 animate-pulse" strokeWidth={2} />
             <span>{t('Alarm')}</span>

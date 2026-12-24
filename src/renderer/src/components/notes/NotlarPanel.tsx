@@ -246,7 +246,7 @@ function NotlarPanel(): ReactElement {
             {t('Koddan doldur')}
           </Tus>
         </div>
-        <p className="text-[10.5px] leading-snug text-ink-muted">
+        <p className="text-[11px] leading-snug text-ink-muted">
           <span className="font-mono">{NOTLAR_DOSYA_ADI}</span> {t('olarak proje klasöründe durur; sürüm geçmişine ve .zip paketine girer.')}
         </p>
       </div>

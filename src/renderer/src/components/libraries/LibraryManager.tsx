@@ -80,7 +80,7 @@ function GuncellemeBandi({ onBitti, etkin }: { onBitti: () => void; etkin: boole
                 {g.name}
               </span>
               <span className="flex shrink-0 items-center gap-2">
-                <span className="font-mono text-[10.5px] tabular-nums text-ink-muted">
+                <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                   {g.installed} → {g.latest}
                 </span>
                 <Tus onClick={() => void guncelle([g])} disabled={calisan !== null}>
@@ -92,7 +92,7 @@ function GuncellemeBandi({ onBitti, etkin }: { onBitti: () => void; etkin: boole
         </ul>
       )}
       {acik && (
-        <p className="mt-2 text-[10.5px] leading-snug text-ink-muted">
+        <p className="mt-2 text-[11px] leading-snug text-ink-muted">
           {t('Güncelleme kütüphanenin yeni sürümünü kurar; kodunuzda kullandığınız işlevler değişmiş olabilir, güncellemeden sonra derleyip deneyin.')}
         </p>
       )}
@@ -480,7 +480,7 @@ function LibraryManager(): ReactElement {
       )}
 
       {aktifSekme === 'tumu' && sonuclar.length > 0 && (
-        <div className="flex shrink-0 items-center justify-between border-b border-hairline bg-chrome px-3 py-1 text-[10.5px] tabular-nums text-ink-muted">
+        <div className="flex shrink-0 items-center justify-between border-b border-hairline bg-chrome px-3 py-1 text-[11px] tabular-nums text-ink-muted">
           <span>
             <strong className="font-semibold text-ink">{sonuclar.length.toLocaleString('tr-TR')}</strong> {t('kütüphane bulundu')}
           </span>

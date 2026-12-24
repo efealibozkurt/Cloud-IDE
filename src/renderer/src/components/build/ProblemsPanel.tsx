@@ -94,7 +94,7 @@ function ProblemsPanel({ pinSorunlari }: { pinSorunlari: PinSorunu[] }): ReactEl
                 <span className={cn('w-10 shrink-0 text-[11px] font-semibold', TUR_RENGI[s.tur])}>{t(TUR_ETIKETI[s.tur])}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-ink [overflow-wrap:anywhere]">{s.mesaj}</span>
-                  <span className="mt-0.5 block truncate font-mono text-[10.5px] tabular-nums text-ink-muted">
+                  <span className="mt-0.5 block truncate font-mono text-[11px] tabular-nums text-ink-muted">
                     {dosyaAdi(s.dosya)}:{s.satir}:{s.sutun}
                   </span>
                 </span>
@@ -122,7 +122,7 @@ function ProblemsPanel({ pinSorunlari }: { pinSorunlari: PinSorunu[] }): ReactEl
                 <span className="min-w-0 flex-1">
                   <span className="block text-ink [overflow-wrap:anywhere]">{u.mesaj}</span>
                   {u.dosya && (
-                    <span className="mt-0.5 block truncate font-mono text-[10.5px] tabular-nums text-ink-muted">
+                    <span className="mt-0.5 block truncate font-mono text-[11px] tabular-nums text-ink-muted">
                       {dosyaAdi(u.dosya)}:{u.satir}:{u.sutun}
                     </span>
                   )}
@@ -215,7 +215,7 @@ function HataSatiri({ hata, ipuclari, onGit }: { hata: DerlemeHatasi; ipuclari?:
           <span className="min-w-0 flex-1">
             <span className="block text-ink [overflow-wrap:anywhere]">{hata.mesaj}</span>
             {hata.dosya && (
-              <span className="mt-0.5 block truncate font-mono text-[10.5px] tabular-nums text-ink-muted">
+              <span className="mt-0.5 block truncate font-mono text-[11px] tabular-nums text-ink-muted">
                 {dosyaAdi(hata.dosya)}:{hata.satir}:{hata.sutun}
               </span>
             )}
@@ -304,7 +304,7 @@ function EksikKutuphane({ baslik }: { baslik: string }): ReactElement {
           <li key={a.name} className="flex items-center gap-2 py-1.5 first:pt-0 last:pb-0">
             <span className="min-w-0 flex-1">
               <span className="font-semibold text-ink">{a.name}</span>
-              {i === 0 && <span className="ml-1.5 text-[10.5px] font-medium text-accent-text">{t('önerilen')}</span>}
+              {i === 0 && <span className="ml-1.5 text-[11px] font-medium text-accent-text">{t('önerilen')}</span>}
               {a.sentence && <span className="block truncate text-[11px] text-ink-muted">{a.sentence}</span>}
             </span>
             {a.installed ? (

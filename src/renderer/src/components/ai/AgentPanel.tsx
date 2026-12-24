@@ -388,7 +388,7 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
                 <img src={cloudIcon} alt="" className="relative h-9 w-9 object-contain" draggable={false} />
               </div>
 
-              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-hairline bg-surface px-2.5 py-0.5 font-mono text-[10.5px] text-ink-muted">
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-hairline bg-surface px-2.5 py-0.5 font-mono text-[11px] text-ink-muted">
                 <FolderOpen className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span className="truncate">{sketch.name}</span>
               </span>
@@ -622,11 +622,11 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
           </div>
         </div>
         {agent.calisiyor && (
-          <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[10.5px] text-ink-muted">
+          <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[11px] text-ink-muted">
             <span>{t('Esc ile durdurabilirsin')}</span>
           </div>
         )}
-        <p className="mt-1.5 px-1 text-center text-[10px] text-ink-muted">
+        <p className="mt-1.5 px-1 text-center text-[11px] text-ink-muted">
           {t('Yapay zekâ hata yapabilir. Kodu ve bağlantıları kontrol edin.')}
         </p>
       </div>

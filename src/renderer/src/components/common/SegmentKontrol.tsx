@@ -46,7 +46,7 @@ function SegmentKontrol<T extends string>({ secenekler, deger, onDegis, classNam
             )}
             <span>{s.ad}</span>
             {s.sayi !== undefined && (
-              <span className={cn('font-mono text-[10px] tabular-nums', secili ? 'text-accent-text' : 'text-ink-muted')}>
+              <span className={cn('font-mono text-[11px] tabular-nums', secili ? 'text-accent-text' : 'text-ink-muted')}>
                 {s.sayi}
               </span>
             )}

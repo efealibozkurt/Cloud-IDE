@@ -181,7 +181,7 @@ function BellekHaritasiModal({ onClose }: { onClose: () => void }): ReactElement
               <h3 className="text-[11.5px] font-semibold text-ink">
                 {t('Kaynak koddaki global diziler ve tamponlar')}
               </h3>
-              <span className="font-mono text-[10.5px] tabular-nums text-ink-muted">
+              <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                 {t('Statik kaynak tahmini')}
               </span>
             </div>
@@ -194,7 +194,7 @@ function BellekHaritasiModal({ onClose }: { onClose: () => void }): ReactElement
             ) : (
               <div className="overflow-hidden rounded-panel border border-hairline">
                 <table className="w-full table-fixed text-left">
-                  <thead className="border-b border-hairline bg-chrome text-[10.5px] font-medium text-ink-muted">
+                  <thead className="border-b border-hairline bg-chrome text-[11px] font-medium text-ink-muted">
                     <tr>
                       <th className="px-3 py-1.5">{t('Değişken')}</th>
                       <th className="w-24 px-2 py-1.5">{t('Konum')}</th>
@@ -211,14 +211,14 @@ function BellekHaritasiModal({ onClose }: { onClose: () => void }): ReactElement
                       >
                         <td className="truncate px-3 py-1.5 font-mono text-[11.5px] text-ink">
                           {d.ad}
-                          <span className="ml-1.5 text-[10.5px] text-ink-muted">
+                          <span className="ml-1.5 text-[11px] text-ink-muted">
                             {d.tip}[{d.elemanSayisi}]
                           </span>
                         </td>
                         <td className="px-2 py-1.5">
                           <span
                             className={cn(
-                              'inline-flex rounded-full px-1.5 py-px font-mono text-[10px]',
+                              'inline-flex rounded-full px-1.5 py-px font-mono text-[11px]',
                               d.progmemMi ? 'bg-accent-soft text-accent-text' : 'bg-hover text-ink-secondary'
                             )}
                           >
@@ -228,7 +228,7 @@ function BellekHaritasiModal({ onClose }: { onClose: () => void }): ReactElement
                         <td className="px-2 py-1.5 text-right font-mono text-[11px] tabular-nums text-ink-secondary">
                           ~{baytMetni(d.tahminiBayt)}
                         </td>
-                        <td className="truncate px-3 py-1.5 text-right font-mono text-[10.5px] tabular-nums text-ink-muted">
+                        <td className="truncate px-3 py-1.5 text-right font-mono text-[11px] tabular-nums text-ink-muted">
                           {dosyaAdi(d.dosya)}:{d.satir}
                         </td>
                       </tr>
@@ -254,7 +254,7 @@ function BellekHaritasiModal({ onClose }: { onClose: () => void }): ReactElement
                       className="flex w-full items-start justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-hover"
                     >
                       <span className="text-[11.5px] leading-snug text-ink-secondary [overflow-wrap:anywhere]">{ip.mesaj}</span>
-                      <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-ink-muted">
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-muted">
                         {dosyaAdi(ip.dosya)}:{ip.satir}
                       </span>
                     </button>
