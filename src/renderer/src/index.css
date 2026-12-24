@@ -333,10 +333,6 @@ select optgroup {
     font-variant-numeric: tabular-nums;
   }
 
-  .cloud-perm-select::picker(select) {
-    min-width: max(anchor-size(width), 168px);
-  }
-
   select option {
     display: flex;
     align-items: center;

@@ -9,9 +9,7 @@ import {
   FolderOpen,
   History,
   ImagePlus,
-  PenLine,
   Plus,
-  ShieldCheck,
   Square,
   Trash2,
   Wifi,
@@ -36,6 +34,7 @@ import { useToast } from '../../state/ToastContext'
 import { ayniDosyaMi } from '../../utils/paths'
 import ContextMeter from './ContextMeter'
 import ModelSecici from './ModelSecici'
+import IzinSecici from './IzinSecici'
 import ApprovalCard from './ApprovalCard'
 import { CanliGorunum, MesajBaloncugu } from './AgentMessages'
 import { RagSkillsModal } from './RagSkillsModal'
@@ -78,18 +77,6 @@ function onerileriSec(hataVar: boolean, fqbn: string): Array<{ metin: string; ik
       : { metin: 'Bir butonla LED’i açıp kapat', ikon: 'simsek' }
   )
   return oneriler.slice(0, 3)
-}
-
-const IZIN_SECENEKLERI: Array<{ id: AgentPermissionMode; ad: string; aciklama: string }> = [
-  { id: 'ask', ad: 'Onaylı', aciklama: 'Dosya yazmadan önce farkı gösterir ve onayınızı bekler' },
-  { id: 'auto-edit', ad: 'Yarı otomatik', aciklama: 'Dosya yazar; silme, yeniden adlandırma ve kütüphane kurulumunu sorar' },
-  { id: 'full-auto', ad: 'Tam otomatik', aciklama: 'Hiçbir işlem için sormaz. Değişiklikler yine geri alınabilir' }
-]
-
-function IzinIkonu({ mod }: { mod: AgentPermissionMode }): ReactElement {
-  if (mod === 'ask') return <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-  if (mod === 'auto-edit') return <PenLine className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-  return <Zap className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
 }
 
 function tarih(ts: number, t: TFonksiyonu, yerel: string): string {
@@ -594,31 +581,16 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
                 anahtarliSaglayicilar={state.configuredAiProviders}
                 muhakeme={reasoning}
                 disabled={agent.calisiyor}
-                onSaglayici={setSelectedAiProvider}
-                onModel={(m) => void setSelectedAiModel(saglayici, m)}
+                onSec={(yeniSaglayici, m) => {
+                  void setSelectedAiModel(yeniSaglayici, m)
+                  if (yeniSaglayici !== saglayici) setSelectedAiProvider(yeniSaglayici)
+                }}
                 onMuhakeme={(yeni) => {
                   setReasoning(yeni)
                   void window.api.settings.set('selectedReasoningEffort', yeni)
                 }}
               />
-              <label
-                title={t(IZIN_SECENEKLERI.find((x) => x.id === izin)?.aciklama ?? '')}
-                className="flex h-6 shrink-0 items-center gap-1 rounded-control pl-1.5 text-ink-muted transition-colors hover:bg-hover hover:text-ink"
-              >
-                <IzinIkonu mod={izin} />
-                <select
-                  value={izin}
-                  onChange={(e) => izinDegistir(e.target.value as AgentPermissionMode)}
-                  aria-label={t('Değişiklik izni')}
-                  className="cloud-bare-select cloud-perm-select h-6 cursor-pointer rounded-control bg-transparent pr-1 text-[11px] font-medium text-ink-secondary outline-none [field-sizing:content]"
-                >
-                  {IZIN_SECENEKLERI.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {t(x.ad)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <IzinSecici deger={izin} onDegistir={izinDegistir} />
               <ContextMeter
                 veri={baglam}
                 saglayici={saglayici}

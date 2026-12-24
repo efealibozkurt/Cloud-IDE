@@ -1191,4 +1191,7 @@ export const EN: Record<string, string> = {
   'Derleme hatasını düzelt': 'Fix the build error',
   'Ne yapmak istiyorsun?': 'What do you want to do?',
   'Bitince onaylayabilirsiniz': 'You can approve it when it finishes',
+  'Model ara…': 'Search models…',
+  'Model bulunamadı.': 'No models found.',
+  'Eşleşen model yok.': 'No matching model.',
 }
