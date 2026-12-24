@@ -187,6 +187,9 @@ export const YARDIM_KONULARI_EN: YardimKonusu[] = [
           <Madde baslik="Show time">Adds the time at the start of each line.</Madde>
           <Madde baslik="Auto-scroll">Always shows the newest line; turns itself off when you scroll up.</Madde>
           <Madde baslik="Hide startup messages">Dims and filters the technical lines the ESP32 prints at startup (rst:, load:, entry …).</Madde>
+          <Madde baslik="Filter">The box in the bottom row hides lines that do not contain your text; <Tus>Esc</Tus> clears it.</Madde>
+          <Madde baslik="Previous commands"><Tus>↑</Tus> and <Tus>↓</Tus> in the send box bring back what you sent before.</Madde>
+          <Madde baslik="Crash location">When the board crashes, <Ad>Find crash location</Ad> turns the addresses into file and line; click a line to open it. The project must have been built on this computer.</Madde>
           <Madde baslik="Ask AI and error highlighting">ESP32 crash, Watchdog (WDT) or Brownout lines are highlighted in red. The <Ad>Ask AI</Ad> button at the top sends the latest output straight to Cloud AI; the assistant can also read the open serial port itself while it works.</Madde>
         </Liste>
         <Ipucu>During an upload the relevant port is closed briefly and reopened when the upload finishes. It says "Temporarily closed for upload" meanwhile; don't worry.</Ipucu>
@@ -284,6 +287,26 @@ export const YARDIM_KONULARI_EN: YardimKonusu[] = [
     )
   },
   {
+    id: 'araclar',
+    baslik: 'Tools',
+    ozet: 'Board test, formatting, search, file upload and secret protection',
+    anahtarlar: 'tools board test format search definition f12 littlefs zip library bin password wifi secrets araçlar',
+    icerik: () => (
+      <>
+        <Par>Found under the <Ad>Tools</Ad> (wrench) button in the top bar and in the <Tus>Ctrl</Tus>+<Tus>K</Tus> command palette.</Par>
+        <Liste>
+          <Madde baslik="Test my board">Uploads a known-good program and shows the LED, I2C and Wi-Fi scan results. If it passes, the problem is most likely in your code. The program on the board is replaced.</Madde>
+          <Madde baslik="Format code"><Tus>Ctrl</Tus>+<Tus>T</Tus> fixes the indentation of the open file without touching the code.</Madde>
+          <Madde baslik="Search and go to definition"><Tus>Ctrl</Tus>+<Tus>Shift</Tus>+<Tus>F</Tus> searches every file of the open sketches. <Tus>F12</Tus> on a name jumps to where it is defined.</Madde>
+          <Madde baslik="LittleFS upload">Writes the sketch <Ad>data</Ad> folder (web pages, settings) to the board. Works on ESP32 and Deneyap boards.</Madde>
+          <Madde baslik="Export and ZIP libraries">Writes the compiled <Ad>.bin</Ad> files to a folder you choose; installs a <Ad>.zip</Ad> library you downloaded.</Madde>
+          <Madde baslik="Move secrets to gizli.h">Moves the Wi-Fi name, password and keys into a separate <Ad>gizli.h</Ad> file. Leave that file out when you share the project.</Madde>
+        </Liste>
+        <Ipucu tur="dikkat">Wi-Fi passwords and API keys are replaced with placeholders in requests to cloud AI and removed from exported projects (Settings → Hide secrets from the AI provider). Compiled .bin files still contain them.</Ipucu>
+      </>
+    )
+  },
+  {
     id: 'kisayollar',
     baslik: 'Keyboard shortcuts',
     ozet: 'Key combinations for common actions',
@@ -301,6 +324,9 @@ export const YARDIM_KONULARI_EN: YardimKonusu[] = [
               [['Ctrl', 'W'], 'Close the open tab'],
               [['Ctrl', 'Shift', 'M'], 'Toggle the serial monitor'],
               [['Ctrl', 'Shift', 'N'], 'New IDE window'],
+              [['Ctrl', 'T'], 'Format code'],
+              [['Ctrl', 'Shift', 'F'], 'Search in project'],
+              [['F12'], 'Go to definition'],
               [['Ctrl', 'Space'], 'Open autocomplete suggestions'],
               [['Ctrl', 'K'], 'Command Palette'],
               [['Ctrl', 'Shift', 'Space'], 'Show parameter hint'],

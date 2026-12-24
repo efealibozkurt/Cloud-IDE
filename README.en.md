@@ -101,8 +101,16 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 - Opens to the **right** of the editor, at the **bottom** or **full screen**
 - The baud rate **follows** the `Serial.begin()` value in your code
 - **Multiple ports**: watch several boards at the same time in tabs
+- Line **filtering**, and the up arrow brings back previous commands
 - **Live plot** (`value`, `1,2,3` or `label:value` formats), timestamps, bootloader output hiding
 - **Automatic reconnection:** when the board is unplugged and plugged back in, or loses its port while restarting (ESP32-S2/S3), the port reopens at the same speed as soon as it comes back
+
+### 🛠️ Tools
+- **Test my board:** uploads a known-good program and shows the LED, I2C and Wi-Fi scan results, so you can tell a code problem from a hardware problem
+- **Crash decoder:** when an ESP board crashes, addresses are shown as file and line; the agent reads the same information
+- Format code (**Ctrl+T**), search in project (**Ctrl+Shift+F**), go to definition (**F12**)
+- Upload the `data` folder to the board (**LittleFS**, ESP32/Deneyap), install a library from **ZIP**, export the compiled **.bin**
+- **OTA** wireless upload
 
 ### 🕘 Version history
 - Per-project snapshots, side-by-side comparison with the current code, and restore
@@ -224,6 +232,7 @@ Cloud-IDE/
 </details>
 
 ## 🔒 Privacy and Security
+- **Wi-Fi passwords and API keys** reach cloud AI as placeholders and are removed from exported `.zip` projects (history included); one command moves them into `gizli.h`
 - API keys are stored only on your computer, encrypted at the operating-system level, and are never sent back to the interface.
 - Cloud AI only accesses the projects in your workspace; writing and deleting files is submitted for your approval by default.
 - Update checks only look at the release information on GitHub; no usage data is sent, and updates are not downloaded without your approval.
@@ -238,7 +247,6 @@ Cloud-IDE/
 This version includes the editor, build/upload, the Cloud AI agent with live code writing, pin checking, the wiring guide, version history, templates, notes, an English/Turkish interface and one-click problem reporting. Linux support is experimental.
 
 **Next**
-- Command palette
 - Pin maps and rules for more boards
 
 **Long-term vision**

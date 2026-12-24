@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { Alert } from '../ui/Alert'
 
-export type YardimKonuId = 'baslangic' | 'projeler' | 'notlar' | 'kartlar' | 'derleme' | 'seri' | 'pin' | 'gecmis' | 'ai' | 'kisayollar' | 'guncelleme' | 'sorunlar'
+export type YardimKonuId = 'baslangic' | 'projeler' | 'notlar' | 'kartlar' | 'derleme' | 'seri' | 'pin' | 'gecmis' | 'ai' | 'araclar' | 'kisayollar' | 'guncelleme' | 'sorunlar'
 
 export interface YardimKonusu {
   id: YardimKonuId
@@ -254,6 +254,9 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
           <Madde baslik="Saati göster">Her satırın başına saat ekler.</Madde>
           <Madde baslik="Otomatik kaydır">En yeni satırı hep gösterir; yukarı kaydırınca kendiliğinden kapanır.</Madde>
           <Madde baslik="Açılış mesajlarını gizle">ESP32'nin açılışta bastığı teknik satırları (rst:, load:, entry …) soluklaştırıp süzer.</Madde>
+          <Madde baslik="Süz">Alt satırdaki kutuya yazdığınız metni içermeyen satırları gizler; <Tus>Esc</Tus> temizler.</Madde>
+          <Madde baslik="Önceki komutlar">Gönderme kutusunda <Tus>↑</Tus> ve <Tus>↓</Tus> daha önce gönderdiklerinizi getirir.</Madde>
+          <Madde baslik="Çökme yeri">Kart çökerse beliren <Ad>Çökme yerini bul</Ad> düğmesi adresleri dosya ve satıra çevirir; satıra tıklayınca koda gider. Projeyi bu bilgisayarda derlemiş olmanız gerekir.</Madde>
           <Madde baslik="AI'a Sor ve hata vurgusu">ESP32 çökme, Watchdog (WDT) veya güç düşümü (Brownout) satırları kırmızıyla vurgulanır. Üstteki <Ad>AI'a Sor</Ad> düğmesi son çıktıyı doğrudan Cloud AI'a gönderir; ayrıca asistan çalışırken açık seri portu kendisi de okuyabilir.</Madde>
         </Liste>
         <Ipucu>Yükleme sırasında ilgili port kısa süre kendiliğinden kapatılır ve yükleme bitince yeniden açılır. Bu sırada "Yükleme için geçici kapatıldı" yazar; endişelenmeyin.</Ipucu>
@@ -351,6 +354,26 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
     )
   },
   {
+    id: 'araclar',
+    baslik: 'Araçlar',
+    ozet: 'Kart testi, biçimlendirme, arama, dosya yükleme ve şifre koruma',
+    anahtarlar: 'araçlar kart test biçimlendir format ara tanım f12 littlefs zip kütüphane bin şifre wifi gizli secrets',
+    icerik: () => (
+      <>
+        <Par>Üst çubuktaki <Ad>Araçlar</Ad> (İngiliz anahtarı) düğmesinde ve <Tus>Ctrl</Tus>+<Tus>K</Tus> komut paletinde bulunur.</Par>
+        <Liste>
+          <Madde baslik="Kartımı test et">Karta bilinen sağlam bir program yükler; LED, I2C ve Wi-Fi taramasının sonucunu gösterir. Test geçiyorsa sorun büyük ihtimalle kendi kodunuzdadır. Karttaki program silinir.</Madde>
+          <Madde baslik="Kodu biçimlendir"><Tus>Ctrl</Tus>+<Tus>T</Tus> açık dosyanın girintilerini düzeltir; koda dokunmaz.</Madde>
+          <Madde baslik="Projede ara ve tanıma git"><Tus>Ctrl</Tus>+<Tus>Shift</Tus>+<Tus>F</Tus> açık sketchlerin tüm dosyalarında arar. Bir ad üzerinde <Tus>F12</Tus> tanımlandığı satıra götürür.</Madde>
+          <Madde baslik="LittleFS yükleme">Sketch klasöründeki <Ad>data</Ad> klasörünü (web sayfası, ayar dosyası) karta yazar. ESP32 ve Deneyap kartlarında çalışır.</Madde>
+          <Madde baslik="Dışa aktarma ve ZIP kütüphane">Derlenmiş <Ad>.bin</Ad> dosyalarını seçtiğiniz klasöre yazar; internetten indirdiğiniz <Ad>.zip</Ad> kütüphaneyi kurar.</Madde>
+          <Madde baslik="Şifreleri gizli.h dosyasına taşı">Wi-Fi adı, şifre ve anahtarları ayrı bir <Ad>gizli.h</Ad> dosyasına alır. Projeyi paylaşırken bu dosyayı göndermeyin.</Madde>
+        </Liste>
+        <Ipucu tur="dikkat">Bulut yapay zekâya giden isteklerde Wi-Fi şifresi ve API anahtarları yer tutucuyla değiştirilir ve dışa aktarılan projeden çıkarılır (Ayarlar → Şifreleri AI sağlayıcısından gizle). Derlenmiş .bin dosyalarının içinde ise şifreler durur.</Ipucu>
+      </>
+    )
+  },
+  {
     id: 'kisayollar',
     baslik: 'Klavye kısayolları',
     ozet: 'Sık kullanılan işlemler için tuş kombinasyonları',
@@ -368,6 +391,9 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
               [['Ctrl', 'W'], 'Açık sekmeyi kapat'],
               [['Ctrl', 'Shift', 'M'], 'Seri monitörü aç/kapat'],
               [['Ctrl', 'Shift', 'N'], 'Yeni IDE penceresi'],
+              [['Ctrl', 'T'], 'Kodu biçimlendir'],
+              [['Ctrl', 'Shift', 'F'], 'Projede ara'],
+              [['F12'], 'Tanıma git'],
               [['Ctrl', 'K'], 'Komut Paleti'],
               [['Ctrl', 'Space'], 'Otomatik tamamlama önerilerini aç'],
               [['Ctrl', 'Shift', 'Space'], 'Parametre ipucunu göster'],

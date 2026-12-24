@@ -101,8 +101,16 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 - Editörün **sağında**, **altında** ya da **tam ekran** açılır
 - Baud hızı koddaki `Serial.begin()` değerine göre **kendiliğinden ayarlanır**
 - **Çoklu port**: birden çok kartı sekmelerle aynı anda izleme
+- Satır **süzme** ve yukarı okla önceki komutları geri getirme
 - **Canlı grafik** (`değer`, `1,2,3` ya da `etiket:değer` biçimleri), zaman damgası, bootloader gizleme
 - **Otomatik yeniden bağlanma:** kart çıkarılıp takılınca ya da yeniden başlarken portu kaybedince (ESP32-S2/S3) port geri gelir gelmez aynı hızla açılır
+
+### 🛠️ Araçlar
+- **Kartımı test et:** karta bilinen sağlam bir program yükleyip LED, I2C ve Wi-Fi taramasının sonucunu gösterir; sorun kodda mı kartta mı anlaşılır
+- **Çökme çözücü:** ESP kartı çökünce adresleri "şu dosya, şu satır" olarak gösterir; agent de aynı bilgiyi okur
+- Kodu biçimlendirme (**Ctrl+T**), projede arama (**Ctrl+Shift+F**), tanıma gitme (**F12**)
+- `data` klasörünü karta yükleme (**LittleFS**, ESP32/Deneyap), **ZIP** dosyasından kütüphane kurma, derlenmiş **.bin** dosyasını dışa aktarma
+- **OTA** ile kablosuz yükleme
 
 ### 🕘 Sürüm geçmişi
 - Projeye özel kayıt, şu ankiyle yan yana karşılaştırma ve geri yükleme
@@ -225,6 +233,7 @@ Cloud-IDE/
 
 ## 🔒 Gizlilik ve Güvenlik
 - API anahtarları yalnızca bilgisayarınızda, işletim sistemi düzeyinde şifrelenerek saklanır; arayüze geri döndürülmez.
+- **Wi-Fi şifresi ve API anahtarları** bulut yapay zekâya yer tutucu olarak gider ve dışa aktarılan `.zip` projeden (geçmişi dahil) çıkarılır; isterseniz tek komutla `gizli.h` dosyasına taşınır
 - Cloud AI yalnızca çalışma alanınızdaki projelere erişir; dosya yazma ve silme işlemleri varsayılan olarak onayınıza sunulur.
 - Güncelleme denetimi yalnızca GitHub'daki sürüm bilgisine bakar; hiçbir kullanım verisi gönderilmez ve güncelleme onayınız olmadan indirilmez.
 - Yerel modellerle hiçbir şey internete çıkmaz.
@@ -238,7 +247,6 @@ Cloud-IDE/
 Editör, derleme/yükleme, Cloud AI agent'ı ve canlı kod yazımı, pin denetimi, bağlantı kılavuzu, sürüm geçmişi, şablonlar, notlar, Türkçe/İngilizce arayüz ve tek tıkla sorun bildirme bu sürümde. Linux desteği deneysel.
 
 **Sırada**
-- Komut paleti
 - Daha fazla kart için pin haritası ve kural desteği
 
 **Uzun vadeli vizyon**
