@@ -24,6 +24,17 @@ export const TEKRAR_SINIRI = 4
 /** Yalnızca bilgi toplayan (dosyaya dokunmayan, derlemeyen) araçlar */
 export const BILGI_ARACLARI = new Set(['search_docs', 'search_code', 'search_libraries', 'get_board_info', 'list_workspace'])
 
+/** Aynı turda yan etki olmadan paralel çalıştırılabilen salt okunur araçlar */
+export const PARALEL_OKUNUR_ARACLAR = new Set([
+  'read_file',
+  'list_workspace',
+  'search_code',
+  'search_docs',
+  'get_board_info',
+  'check_pins',
+  'search_libraries'
+])
+
 /**
  * Arka arkaya bu kadar bilgi aracı çağrısından sonra (arada yazma/derleme yoksa) yenileri reddedilir.
  * Ölçümde modeller tanımsız bir makroyu (D_RGB) doğrulamak için 30+ arama yapıp hiç derlemeden
@@ -93,46 +104,69 @@ export function tekrarMi(cagriSayac: Map<string, number>, call: ToolCall): { say
 }
 
 /**
- * Modelin istediği araç çağrılarını sırayla çalıştırır, olayları yayar ve adım geçmişine ekler.
+ * Modelin istediği araç çağrılarını çalıştırır: ardışık salt okunur araçları paralel (`Promise.all`),
+ * yazma/derleme/onay/seri araçlarını sırayla yürütür; sonuç ve adım sırası modelin çağrı sırasını korur.
  * İptal edilirse AbortError fırlatır.
  */
 export async function aracCagrilariniCalistir(cagrilar: ToolCall[], d: AdimBagimliliklari): Promise<AracSonucu[]> {
-  const sonuclar: AracSonucu[] = []
+  // Ardışık salt okunur çağrıları paralel gruplara ayır; diğer her çağrı kendi tekil grubunda sırayla çalışır.
+  const gruplar: ToolCall[][] = []
   for (const c of cagrilar) {
-    if (d.sinyal.aborted) throw new DOMException('abort', 'AbortError')
-    const etiket = aracEtiketi(c.name, c.args)
-    d.ctx.emit({ runId: d.runId, type: 'tool_start', callId: c.id, name: c.name, label: etiket })
-
-    const { sayi, asildi } = tekrarMi(d.cagriSayac, c)
-    const butceAsimi = d.izinliAraclar.has(c.name) ? bilgiButcesi(d.ctx.durum, c) : null
-
-    let ok: boolean
-    let etiketSon = etiket
-    let ayrinti: string | undefined
-    let cikti: string
-    if (!d.izinliAraclar.has(c.name)) {
-      ok = false
-      cikti = `Bilinmeyen/kullanılamayan araç: "${c.name}". Kullanılabilir araçlar: ${[...d.izinliAraclar].join(', ')}`
-    } else if (asildi) {
-      ok = false
-      cikti = `UYARI: Aynı araç çağrısını ${sayi}. kez yapıyorsun ve sonuç değişmiyor. Farklı bir yaklaşım dene ya da kullanıcıya durumu açıkla.`
-    } else if (butceAsimi) {
-      ok = false
-      cikti = butceAsimi
-      d.ctx.durum.atlananBilgi++
+    const onceki = gruplar[gruplar.length - 1]
+    if (onceki && PARALEL_OKUNUR_ARACLAR.has(c.name) && PARALEL_OKUNUR_ARACLAR.has(onceki[0].name)) {
+      onceki.push(c)
     } else {
-      const r = await aracCalistir(d.ctx, c.name, c.args)
-      ok = r.ok
-      etiketSon = r.label
-      ayrinti = r.detail
-      cikti = r.output
+      gruplar.push([c])
     }
-    d.ctx.emit({ runId: d.runId, type: 'tool_end', callId: c.id, name: c.name, ok, label: etiketSon, detail: ayrinti })
-    d.adimlar.push({ callId: c.id, name: c.name, label: etiketSon, ok, detail: ayrinti })
-    sonuclar.push({ call: c, cikti })
+  }
 
-    if (YAZMA_ARACLARI.has(c.name) && ok) {
-      d.ctx.emit({ runId: d.runId, type: 'changes', changes: [...d.ws.degisiklikler] as AgentChangeItem[] })
+  const sonuclar: AracSonucu[] = []
+  for (const grup of gruplar) {
+    if (d.sinyal.aborted) throw new DOMException('abort', 'AbortError')
+
+    // Tekrar ve bilgi bütçesi kontrollerini çağrı sırasına göre senkron yap (deterministik)
+    const hazirlik = grup.map((c) => {
+      const etiket = aracEtiketi(c.name, c.args)
+      d.ctx.emit({ runId: d.runId, type: 'tool_start', callId: c.id, name: c.name, label: etiket })
+      const { sayi, asildi } = tekrarMi(d.cagriSayac, c)
+      const butceAsimi = d.izinliAraclar.has(c.name) ? bilgiButcesi(d.ctx.durum, c) : null
+      return { c, etiket, sayi, asildi, butceAsimi }
+    })
+
+    const grupSonuclari = await Promise.all(
+      hazirlik.map(async ({ c, etiket, sayi, asildi, butceAsimi }) => {
+        let ok: boolean
+        let etiketSon = etiket
+        let ayrinti: string | undefined
+        let cikti: string
+        if (!d.izinliAraclar.has(c.name)) {
+          ok = false
+          cikti = `Bilinmeyen/kullanılamayan araç: "${c.name}". Kullanılabilir araçlar: ${[...d.izinliAraclar].join(', ')}`
+        } else if (asildi) {
+          ok = false
+          cikti = `UYARI: Aynı araç çağrısını ${sayi}. kez yapıyorsun ve sonuç değişmiyor. Farklı bir yaklaşım dene ya da kullanıcıya durumu açıkla.`
+        } else if (butceAsimi) {
+          ok = false
+          cikti = butceAsimi
+          d.ctx.durum.atlananBilgi++
+        } else {
+          const r = await aracCalistir(d.ctx, c.name, c.args)
+          ok = r.ok
+          etiketSon = r.label
+          ayrinti = r.detail
+          cikti = r.output
+        }
+        d.ctx.emit({ runId: d.runId, type: 'tool_end', callId: c.id, name: c.name, ok, label: etiketSon, detail: ayrinti })
+        return { call: c, ok, etiketSon, ayrinti, cikti }
+      })
+    )
+
+    for (const s of grupSonuclari) {
+      d.adimlar.push({ callId: s.call.id, name: s.call.name, label: s.etiketSon, ok: s.ok, detail: s.ayrinti })
+      sonuclar.push({ call: s.call, cikti: s.cikti })
+      if (YAZMA_ARACLARI.has(s.call.name) && s.ok) {
+        d.ctx.emit({ runId: d.runId, type: 'changes', changes: [...d.ws.degisiklikler] as AgentChangeItem[] })
+      }
     }
   }
   return sonuclar

@@ -5,6 +5,8 @@ import { AIProviderId } from '@shared/types'
 interface SecretsSemasi {
   /** Sağlayıcı başına, base64'e çevrilmiş `safeStorage.encryptString()` çıktısı */
   encryptedKeys: Partial<Record<AIProviderId, string>>
+  /** OTA hedef cihaz başına (host), base64'e çevrilmiş `safeStorage.encryptString()` çıktısı */
+  encryptedOtaPasswords: Record<string, string>
 }
 
 /**
@@ -24,7 +26,7 @@ interface SecretsSemasi {
 export class SecretsService {
   private store = new Store<SecretsSemasi>({
     name: 'secrets',
-    defaults: { encryptedKeys: {} }
+    defaults: { encryptedKeys: {}, encryptedOtaPasswords: {} }
   })
 
   setApiKey(provider: AIProviderId, apiKey: string): void {
@@ -75,6 +77,50 @@ export class SecretsService {
       return safeStorage.decryptString(buffer)
     } catch (err) {
       console.error(`API anahtarı çözülemedi (${provider}):`, err)
+      return null
+    }
+  }
+
+  private otaAnahtari(host: string): string {
+    return host.trim().toLowerCase()
+  }
+
+  setOtaPassword(host: string, password: string): void {
+    const anahtar = this.otaAnahtari(host)
+    if (!anahtar) throw new Error('OTA cihaz adresi boş olamaz')
+    const temiz = password.trim()
+    if (!temiz) {
+      this.clearOtaPassword(anahtar)
+      return
+    }
+    if (!safeStorage.isEncryptionAvailable()) {
+      throw new Error('Bu bilgisayarda güvenli (şifreli) depolama kullanılamıyor; OTA parolası kaydedilmedi.')
+    }
+    const sifreli = safeStorage.encryptString(temiz).toString('base64')
+    const tum = this.store.get('encryptedOtaPasswords') ?? {}
+    this.store.set('encryptedOtaPasswords', { ...tum, [anahtar]: sifreli })
+  }
+
+  hasOtaPassword(host: string): boolean {
+    const tum = this.store.get('encryptedOtaPasswords') ?? {}
+    return Boolean(tum[this.otaAnahtari(host)])
+  }
+
+  clearOtaPassword(host: string): void {
+    const tum = { ...(this.store.get('encryptedOtaPasswords') ?? {}) }
+    delete tum[this.otaAnahtari(host)]
+    this.store.set('encryptedOtaPasswords', tum)
+  }
+
+  /** Yalnızca main process (OtaService) için; renderer'a asla dönmez. */
+  getDecryptedOtaPassword(host: string): string | null {
+    const tum = this.store.get('encryptedOtaPasswords') ?? {}
+    const sifreli = tum[this.otaAnahtari(host)]
+    if (!sifreli || !safeStorage.isEncryptionAvailable()) return null
+    try {
+      return safeStorage.decryptString(Buffer.from(sifreli, 'base64'))
+    } catch (err) {
+      console.error(`OTA parolası çözülemedi (${host}):`, err)
       return null
     }
   }

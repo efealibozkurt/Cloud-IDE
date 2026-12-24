@@ -16,6 +16,8 @@ import { TanilamaService } from './services/TanilamaService'
 import { tanilamaIpcKaydet } from './ipc/tanilamaIpc'
 import { egitimIpcKaydet } from './ipc/egitimIpc'
 import { SerialService } from './services/SerialService'
+import { OtaService } from './services/OtaService'
+import { otaIpcKaydet } from './ipc/otaIpc'
 import { DeviceLock } from './services/DeviceLock'
 import { SettingsService } from './services/SettingsService'
 import { SecretsService } from './services/SecretsService'
@@ -31,6 +33,7 @@ import { AgentService } from './services/agent/AgentService'
 import { modelleriListele } from './services/agent/models'
 import { serialIpcKaydet } from './ipc/serialIpc'
 import { settingsIpcKaydet } from './ipc/settingsIpc'
+import { pencereArkaplanRengi, pencereTemasiniUygula } from './ipc/pencereTemasi'
 import { secretsIpcKaydet } from './ipc/secretsIpc'
 import { chatIpcKaydet } from './ipc/chatIpc'
 import { skillsIpcKaydet } from './ipc/skillsIpc'
@@ -84,7 +87,7 @@ function uygulamaSayfasiMi(url: string): boolean {
  * Yeni bir uygulama penceresi oluşturur. Güvenlik için contextIsolation açık,
  * nodeIntegration kapalı tutulur. İsteğe bağlı olarak belirli bir sketch yolu ile açılabilir.
  */
-function createWindow(initialSketchPath?: string): BrowserWindow {
+function createWindow(initialSketchPath?: string, editorTheme?: string): BrowserWindow {
   // Windows .ico kullanır; Linux pencere ikonu için PNG ister (macOS'ta ikon paketten gelir)
   const ikonDosyasi = process.platform === 'win32' ? 'icon.ico' : 'icon.png'
   const iconPath = app.isPackaged
@@ -100,10 +103,10 @@ function createWindow(initialSketchPath?: string): BrowserWindow {
     minHeight: 600,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: '#1e1e1e',
+    backgroundColor: pencereArkaplanRengi(editorTheme),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
+      sandbox: true,
       contextIsolation: true,
       nodeIntegration: false
     }
@@ -136,8 +139,10 @@ function createWindow(initialSketchPath?: string): BrowserWindow {
 
   // Boş pencere sorunlarını (özellikle Linux'ta GPU/sürücü kaynaklı) teşhis edebilmek için arayüz
   // hatalarını ana sürecin günlüğüne de yaz: kullanıcı terminal çıktısını gönderince sebep görünür.
-  win.webContents.on('console-message', (_e, seviye, mesaj, satir, kaynak) => {
-    if (seviye >= 3) console.error(`[arayüz] ${mesaj} (${kaynak}:${satir})`)
+  win.webContents.on('console-message', (details) => {
+    if (details.level === 'error') {
+      console.error(`[arayüz] ${details.message} (${details.sourceId}:${details.lineNumber})`)
+    }
   })
   win.webContents.on('did-fail-load', (_e, kod, aciklama, adres) => {
     console.error(`[arayüz] Sayfa yüklenemedi: ${aciklama} (${kod}) ${adres}`)
@@ -217,17 +222,20 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_wc, _izin, geri) => geri(false))
 
   const settingsService = new SettingsService()
+  pencereTemasiniUygula(settingsService.get('editorTheme'))
   const secretsService = new SecretsService()
   const customSkillService = new CustomSkillService(app.getPath('userData'))
   const arduinoCliService = new ArduinoCliService(app.getPath('userData'), settingsService)
   const kutuphaneSembolServisi = new KutuphaneSembolServisi(arduinoCliService)
   const ragService = new RagService(arduinoCliService)
+  ragService.setCustomSkillProvider(() => customSkillService.list())
   const boardSkillEngine = new BoardSkillEngine(arduinoCliService, ragService, customSkillService, app.getPath('userData'))
   const compactionService = new ChatCompactionService(secretsService, settingsService)
   const chatService = new ChatService(app.getPath('userData'))
   const sketchService = new SketchService()
   const historyService = new HistoryService()
   const serialService = new SerialService()
+  const otaService = new OtaService(arduinoCliService, secretsService)
   const deviceLock = new DeviceLock(serialService)
   const agentService = new AgentService({
     secrets: secretsService,
@@ -237,6 +245,7 @@ app.whenReady().then(async () => {
     deviceLock,
     sketchService,
     serial: serialService,
+    ota: otaService,
     sketchbookDir: varsayilanSketchbookDizini(app.getPath('documents')),
     userDataDir: app.getPath('userData'),
     history: historyService,
@@ -248,11 +257,11 @@ app.whenReady().then(async () => {
 
   // Yeni pencere açma ucu
   ipcMain.handle(IPC_CHANNELS.window.openNewWindow, (_e, sketchPath?: unknown) => {
-    createWindow(typeof sketchPath === 'string' ? mutlakYol(sketchPath, 'Sketch yolu') : undefined)
+    createWindow(typeof sketchPath === 'string' ? mutlakYol(sketchPath, 'Sketch yolu') : undefined, settingsService.get('editorTheme'))
     return true
   })
 
-  const mainWindow = createWindow()
+  const mainWindow = createWindow(undefined, settingsService.get('editorTheme'))
 
   arduinoCliIpcKaydet(mainWindow, arduinoCliService, deviceLock, {
     history: historyService,
@@ -262,6 +271,7 @@ app.whenReady().then(async () => {
   })
   sketchIpcKaydet(mainWindow, app.getPath('documents'), sketchService, settingsService)
   serialIpcKaydet(mainWindow, serialService, deviceLock)
+  otaIpcKaydet(mainWindow, otaService, secretsService)
   settingsIpcKaydet(settingsService, secretsService)
   tanilamaIpcKaydet(new TanilamaService(arduinoCliService))
   egitimIpcKaydet(chatService, varsayilanSketchbookDizini(app.getPath('documents')))
@@ -288,30 +298,13 @@ app.whenReady().then(async () => {
   // bulunamazsa uygulama çökmez, arayüz bunu bir durum olarak gösterir.
   await arduinoCliService.initialize()
 
-  // Arka planda yerel RAG (multilingual-e5-small) modelini, özel becerileri ve örnek kodları ısıt (UI'ı asla bekletmez)
-  setTimeout(() => {
-    ragService
-      .ensureModelLoaded()
-      .then(async () => {
-        // Özel becerileri RAG deposuna senkronize et
-        const customSkills = await customSkillService.list()
-        await ragService.syncCustomSkills(customSkills)
-
-        // Kurulu kütüphane örneklerini arka planda sessizce indeksle
-        ragService
-          .indexInstalledExamples(25)
-          .then(() => ragService.indexLibraryApis(40))
-          .catch((err) => console.warn('[main] örnek/kütüphane indeksleme uyarısı:', err instanceof Error ? err.message : err))
-      })
-      .catch((err) => {
-        console.warn('[main] RAG arka plan başlatma uyarısı:', err)
-      })
-  }, 3500)
+  // RAG modeli, özel beceriler ve kütüphane indeksleme açılışta değil;
+  // kullanıcı AI'ı veya Donanım & Bilgi Tabanı ekranını ilk kullandığında tembel (lazy) yüklenir.
 
   app.on('activate', () => {
     // macOS'ta dock ikonuna tıklanınca pencere yoksa yeniden oluştur
     if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow()
+      createWindow(undefined, settingsService.get('editorTheme'))
     }
   })
 

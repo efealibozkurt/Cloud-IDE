@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron'
-import { IPC_CHANNELS, type CustomSkill, type SkillsInfoResult } from '@shared/types'
+import { IPC_CHANNELS, type BoardModelVariant, type CustomSkill, type SkillsInfoResult } from '@shared/types'
 import type { RagService } from '../services/RagService'
 import type { BoardSkillEngine, BoardContext } from '../services/BoardSkillEngine'
 import type { CustomSkillService } from '../services/CustomSkillService'
@@ -12,6 +12,7 @@ export function skillsIpcKaydet(
   const C = IPC_CHANNELS.skills
 
   ipcMain.handle(C.getSkillsInfo, async (_e, boardContext?: BoardContext): Promise<SkillsInfoResult> => {
+    ragService.warmUp()
     const rag = ragService.getStats()
     const boardProfiles = boardSkillEngine.getAllBoardProfiles()
     const activeBoardFamily = boardSkillEngine.detectBoardFamily(boardContext)
@@ -65,11 +66,11 @@ export function skillsIpcKaydet(
     return await customSkillService.openSkillsFolder()
   })
 
-  ipcMain.handle(C.saveBoardModel, async (_e, family: string, model: any): Promise<boolean> => {
+  ipcMain.handle(C.saveBoardModel, async (_e, family: string, model: BoardModelVariant): Promise<boolean> => {
     return await boardSkillEngine.saveBoardModel(family, model)
   })
 
-  ipcMain.handle(C.addBoardModel, async (_e, family: string, model: any): Promise<boolean> => {
+  ipcMain.handle(C.addBoardModel, async (_e, family: string, model: BoardModelVariant): Promise<boolean> => {
     return await boardSkillEngine.addBoardModel(family, model)
   })
 

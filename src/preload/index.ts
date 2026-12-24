@@ -9,6 +9,8 @@ import type {
   DiagnosticsAPI,
   TrainingAPI,
   HistoryAPI,
+  OtaAPI,
+  OtaProgressEvent,
   UpdateStatus,
   UpdaterAPI,
   SecretsAPI,
@@ -209,6 +211,16 @@ const windowApi: WindowAPI = {
   openNewWindow: (sketchPath) => ipcRenderer.invoke(IPC_CHANNELS.window.openNewWindow, sketchPath)
 }
 
+const ota: OtaAPI = {
+  discover: (timeoutMs) => ipcRenderer.invoke(IPC_CHANNELS.ota.discover, timeoutMs),
+  browseBin: () => ipcRenderer.invoke(IPC_CHANNELS.ota.browseBin),
+  start: (params) => ipcRenderer.invoke(IPC_CHANNELS.ota.start, params),
+  cancel: (operationId) => ipcRenderer.invoke(IPC_CHANNELS.ota.cancel, operationId),
+  hasSavedPassword: (host) => ipcRenderer.invoke(IPC_CHANNELS.ota.hasSavedPassword, host),
+  clearSavedPassword: (host) => ipcRenderer.invoke(IPC_CHANNELS.ota.clearSavedPassword, host),
+  onProgress: (dinleyici) => olayaAbolOl<OtaProgressEvent>(IPC_CHANNELS.ota.onProgress, dinleyici)
+}
+
 /**
  * Renderer'a expose edilecek tipli API. Renderer bu nesne dışında hiçbir
  * Node.js veya Electron API'sine erişemez (contextIsolation: true,
@@ -233,7 +245,8 @@ const api: DretAPI = {
   chat,
   agent,
   skills,
-  window: windowApi
+  window: windowApi,
+  ota
 }
 
 contextBridge.exposeInMainWorld('api', api)

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react'
+import { AlertTriangle, Archive, ArrowRight, History, MoreHorizontal, PackagePlus } from 'lucide-react'
 import { fqbnSecenekleriyle, temelFqbn } from '@shared/boardFqbn'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
-import { Tus } from '../common/Tus'
+import { GIRDI_SINIFI, SECICI_SINIFI, Tus } from '../common/Tus'
 import { useI18n, type TFonksiyonu } from '../../i18n'
 import ConfirmModal from '../common/ConfirmModal'
 import HistoryDiffModal from './HistoryDiffModal'
+import { cn } from '../../utils/cn'
 import type { BuildMeta, HistoryCommit, HistoryDiffFile, HistoryListResult, HistoryStatus } from '@shared/types'
 
 const TUR_ETIKETI: Record<HistoryCommit['tur'], string> = {
@@ -20,7 +22,6 @@ function kb(bayt: number, yerel: string): string {
   return `${(bayt / 1024).toLocaleString(yerel, { maximumFractionDigits: 1 })} KB`
 }
 
-/** Bellek kullanımı özeti: "Flash %12 · RAM %8" ve bir önceki derlemeye göre flash farkı */
 function boyutOzeti(derleme: BuildMeta, yerel: string, onceki?: BuildMeta): string {
   const parcalar: string[] = []
   const f = derleme.boyut?.flash
@@ -38,7 +39,6 @@ function boyutOzeti(derleme: BuildMeta, yerel: string, onceki?: BuildMeta): stri
   return parcalar.join(' · ')
 }
 
-/** Geri yüklenecek sürümün derlendiği ortam, şu anki ortamla uyuşmuyorsa uyarı metinleri üretir. */
 function ortamUyarilari(derleme: BuildMeta, simdikiFqbn: string | null, kurulu: Record<string, string> | null, t: TFonksiyonu): string[] {
   const uyarilar: string[] = []
   if (simdikiFqbn && derleme.fqbn !== simdikiFqbn) uyarilar.push(t('Kart farklı: sürüm {a} için derlenmiş, şu an {b} seçili.', { a: derleme.fqbn, b: simdikiFqbn }))
@@ -68,7 +68,7 @@ function klasorAdi(yol: string): string {
 type Girdi = { tur: 'etiket' | 'dal'; id: string } | null
 type Onay = { tur: 'geri-yukle'; surum: HistoryCommit } | { tur: 'dal-sil'; ad: string } | null
 
-/** Proje sürüm geçmişi: sürüm kaydet, eski hallere bak, karşılaştır, geri yükle, ad ver ve deneme başlat. */
+/** Proje sürüm geçmişi: kutusuz hairline zaman çizelgesi, `tabular-nums` Flash/RAM özetleri. */
 function HistoryPanel(): ReactElement {
   const { dil, t } = useI18n()
   const yerel = dil === 'en' ? 'en-US' : 'tr-TR'
@@ -80,7 +80,6 @@ function HistoryPanel(): ReactElement {
   const [mesaj, setMesaj] = useState('')
   const [mesgul, setMesgul] = useState(false)
   const [girdi, setGirdi] = useState<Girdi>(null)
-  /** "Diğer işlemler" menüsü açık olan sürüm */
   const [menu, setMenu] = useState<string | null>(null)
   const [girdiDegeri, setGirdiDegeri] = useState('')
   const [onay, setOnay] = useState<Onay>(null)
@@ -103,7 +102,6 @@ function HistoryPanel(): ReactElement {
     }
   }, [proje])
 
-  // Dosya kaydedildikçe değişiklik sayısı güncellenir
   const kaydedilmisImza = state.sketch.tabs.map((sekme) => `${sekme.path}:${sekme.savedContent.length}`).join('|')
   useEffect(() => {
     void yenile()
@@ -191,10 +189,12 @@ function HistoryPanel(): ReactElement {
 
   if (!proje) {
     return (
-      <div className="px-3 py-4">
-        <p className="text-xs text-gray-500">{t('Sürüm geçmişi için önce bir proje açın.')}</p>
-        <div className="mt-3">
+      <div className="flex flex-col gap-3 px-4 py-6">
+        <History className="h-5 w-5 text-ink-muted" strokeWidth={1.6} />
+        <p className="text-[12px] text-ink-muted">{t('Sürüm geçmişi için önce bir proje açın.')}</p>
+        <div>
           <Tus onClick={() => void paketIceAktar()} disabled={mesgul}>
+            <PackagePlus className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
             {t('Paket içe aktar (.zip)')}
           </Tus>
         </div>
@@ -208,13 +208,13 @@ function HistoryPanel(): ReactElement {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="space-y-2 border-b border-panel-border px-3 py-3">
+      <div className="space-y-2 border-b border-hairline px-3 py-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-xs font-medium text-gray-200" title={proje}>
+          <span className="truncate text-[12.5px] font-semibold text-ink" title={proje}>
             {klasorAdi(proje)}
           </span>
-          <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-gray-500">
-            <span className={`h-1.5 w-1.5 rounded-full ${degisiklikSayisi ? 'bg-amber-400' : 'bg-[#3ddc84]'}`} aria-hidden="true" />
+          <span className="flex shrink-0 items-center gap-1.5 text-[11px] tabular-nums text-ink-muted">
+            <span className={cn('h-1.5 w-1.5 rounded-full', degisiklikSayisi ? 'bg-status-warn' : 'bg-status-ok')} aria-hidden="true" />
             {degisiklikSayisi ? t('{n} değişiklik', { n: degisiklikSayisi }) : liste?.surumler.length ? t('güncel') : t('kayıt yok')}
           </span>
         </div>
@@ -226,9 +226,9 @@ function HistoryPanel(): ReactElement {
           }}
           maxLength={200}
           placeholder={t('Sürüm notu (isteğe bağlı)')}
-          className="h-7 w-full rounded-[5px] border border-panel-border bg-panel px-2 text-xs text-gray-100 outline-none placeholder:text-gray-600 focus:border-accent"
+          className={cn(GIRDI_SINIFI, 'w-full')}
         />
-        <div className="flex gap-2">
+        <div className="flex gap-1.5">
           <Tus tur="birincil" onClick={() => void surumKaydet()} disabled={mesgul}>
             {t('Sürüm kaydet')}
           </Tus>
@@ -241,27 +241,29 @@ function HistoryPanel(): ReactElement {
         </div>
         {sonDerlenen && degisiklikSayisi > 0 && (
           <button
+            type="button"
             onClick={() => void karsilastir(t('Son derlenen sürüm ↔ çalışma kopyası'), sonDerlenen.id, 'calisma')}
             disabled={mesgul}
-            className="text-left text-[11px] text-accent hover:underline disabled:opacity-50"
+            className="inline-flex items-center gap-1 text-left text-[11px] text-accent-text hover:underline disabled:opacity-50"
           >
-            {t('Derleme hatası mı aldınız? Son derlenen sürümden bu yana ne değişti')} →
+            <span>{t('Derleme hatası mı aldınız? Son derlenen sürümden bu yana ne değişti')}</span>
+            <ArrowRight className="h-3 w-3 shrink-0" />
           </button>
         )}
-        {/* "Dal" kavramı yalnızca bir deneme varken görünür */}
         {liste && (liste.aktifDal !== 'ana' || liste.dallar.some((d) => d !== 'ana')) && (
           <div
-            className={`space-y-1.5 rounded-[5px] border px-2 py-1.5 text-[11px] ${
-              liste.aktifDal !== 'ana' ? 'border-amber-400/40 bg-amber-400/[0.07]' : 'border-panel-border'
-            }`}
+            className={cn(
+              'space-y-1.5 rounded-control border px-2.5 py-2 text-[11px]',
+              liste.aktifDal !== 'ana' ? 'border-status-warn bg-status-warn-soft' : 'border-hairline bg-inset'
+            )}
           >
-            <label className="flex items-center gap-1.5 text-gray-400">
+            <label className="flex items-center gap-1.5 text-ink-secondary">
               {liste.aktifDal !== 'ana' ? t('Deneme') : t('Denemeler')}
               <select
                 value={liste.aktifDal}
                 disabled={mesgul}
                 onChange={(e) => void dalDegistir(e.target.value)}
-                className="h-6 min-w-0 flex-1 rounded-[4px] border border-panel-border bg-panel px-1 text-xs text-gray-100 outline-none focus:border-accent"
+                className={cn(SECICI_SINIFI, 'h-6 min-w-0 flex-1')}
               >
                 {liste.dallar.map((d) => (
                   <option key={d} value={d}>
@@ -272,7 +274,7 @@ function HistoryPanel(): ReactElement {
             </label>
             {liste.aktifDal !== 'ana' && (
               <>
-                <p className="text-gray-500">{t('Ana kodunuz olduğu gibi duruyor.')}</p>
+                <p className="text-ink-muted">{t('Ana kodunuz olduğu gibi duruyor.')}</p>
                 <div className="flex gap-1.5">
                   <Tus onClick={() => void dalDegistir('ana')} disabled={mesgul}>
                     {t('Ana koda dön')}
@@ -289,46 +291,44 @@ function HistoryPanel(): ReactElement {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {!liste || liste.surumler.length === 0 ? (
-          <p className="px-3 py-4 text-xs leading-relaxed text-gray-500">
+          <p className="px-3 py-5 text-[12px] leading-relaxed text-ink-muted">
             {t('Bu proje için henüz sürüm yok. “Sürüm kaydet” ile bugünkü halini saklayın; sonradan değişiklikleri karşılaştırıp istediğiniz sürüme dönebilirsiniz.')}
           </p>
         ) : (
-          <ul className="py-1">
+          <ul className="divide-y divide-hairline">
             {liste.surumler.map((s, i) => {
               const onceki = liste.surumler[i + 1]
-              // En yeni sürümde (dal ucu) düğme, çalışma kopyası ondan farklıysa görünür: eski bir sürüme
-              // dönüldükten sonra yeniye geri dönebilmek için gerekir
               const geriYuklenebilir = i > 0 || (durum !== null && durum.degisenler.length > 0)
+              const boyut = s.derleme ? boyutOzeti(s.derleme, yerel, liste.surumler.slice(i + 1).find((x) => x.derleme)?.derleme) : ''
               return (
-                <li key={s.id} className="group border-b border-panel-border/50 px-3 py-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-xs text-gray-100" title={s.mesaj}>
-                        {s.mesaj}
-                      </p>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-gray-500">
-                        <span>{gorelZaman(s.zaman, t, yerel)}</span>
-                        {TUR_ETIKETI[s.tur] && <span>· {t(TUR_ETIKETI[s.tur])}</span>}
-                        {s.etiketler.map((e) => (
-                          <span key={e} className="rounded-[3px] border border-white/25 px-1 text-gray-200">
-                            {e}
-                          </span>
-                        ))}
-                      </p>
-                    </div>
+                <li key={s.id} className="group px-3 py-2.5 transition-colors hover:bg-hover">
+                  <div className="min-w-0">
+                    <p className="truncate text-[12px] font-medium text-ink" title={s.mesaj}>
+                      {s.mesaj}
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-ink-muted">
+                      <span className="tabular-nums">{gorelZaman(s.zaman, t, yerel)}</span>
+                      {TUR_ETIKETI[s.tur] && <span>· {t(TUR_ETIKETI[s.tur])}</span>}
+                      {s.etiketler.map((e) => (
+                        <span key={e} className="rounded-[4px] border border-strong bg-elevated px-1.5 font-mono text-[10px] text-ink">
+                          {e}
+                        </span>
+                      ))}
+                    </p>
                   </div>
                   {s.derleme && (
-                    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-gray-500" title={`${s.derleme.fqbn}${s.derleme.cekirdek ? ` · ${t('çekirdek')} ${s.derleme.cekirdek.ad} ${s.derleme.cekirdek.surum}` : ''}`}>
+                    <p
+                      className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-ink-muted"
+                      title={`${s.derleme.fqbn}${s.derleme.cekirdek ? ` · ${t('çekirdek')} ${s.derleme.cekirdek.ad} ${s.derleme.cekirdek.surum}` : ''}`}
+                    >
                       <span className="flex items-center gap-1">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden="true" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-status-ok" aria-hidden="true" />
                         {s.derleme.yuklendi ? t('derlendi ve yüklendi') : t('derlendi')}
                       </span>
-                      {boyutOzeti(s.derleme, yerel, liste.surumler.slice(i + 1).find((x) => x.derleme)?.derleme) && (
-                        <span className="font-mono text-[10.5px]">{boyutOzeti(s.derleme, yerel, liste.surumler.slice(i + 1).find((x) => x.derleme)?.derleme)}</span>
-                      )}
+                      {boyut && <span className="font-mono text-[10.5px] tabular-nums">{boyut}</span>}
                     </p>
                   )}
-                  <div className="mt-1.5 flex flex-wrap gap-1 opacity-70 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                  <div className="mt-2 flex flex-wrap gap-1 opacity-75 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                     <Tus onClick={() => void karsilastir(`${s.mesaj} ↔ ${t('çalışma kopyası')}`, s.id, 'calisma')} disabled={mesgul}>
                       {t('Şu ankiyle karşılaştır')}
                     </Tus>
@@ -355,12 +355,13 @@ function HistoryPanel(): ReactElement {
                       aria-label={t('Diğer işlemler')}
                       title={t('Diğer işlemler')}
                       aria-expanded={menu === s.id}
+                      className="w-7 px-0"
                     >
-                      ⋯
+                      <MoreHorizontal className="h-3.5 w-3.5" />
                     </Tus>
                   </div>
                   {menu === s.id && (
-                    <ul className="mt-1.5 overflow-hidden rounded-[5px] border border-panel-border bg-panel py-0.5">
+                    <ul className="mt-1.5 overflow-hidden rounded-control border border-strong bg-elevated p-1 shadow-popover">
                       {onceki && (
                         <MenuSatiri
                           ad={t('Bu sürümde ne değişti?')}
@@ -418,7 +419,7 @@ function HistoryPanel(): ReactElement {
                         }}
                         maxLength={40}
                         placeholder={girdi.tur === 'etiket' ? t('Ad (ör. sergi-hali)') : t('Denemenin adı (ör. wifi)')}
-                        className="h-[26px] min-w-0 flex-1 rounded-[5px] border border-panel-border bg-panel px-2 text-xs text-gray-100 outline-none placeholder:text-gray-600 focus:border-accent"
+                        className={cn(GIRDI_SINIFI, 'min-w-0 flex-1')}
                       />
                       <Tus type="submit" tur="birincil" disabled={mesgul || !girdiDegeri.trim()}>
                         {t('Ekle')}
@@ -432,11 +433,13 @@ function HistoryPanel(): ReactElement {
         )}
       </div>
 
-      <div className="flex shrink-0 gap-2 border-t border-panel-border px-3 py-2">
-        <Tus onClick={() => void paketDisaAktar()} disabled={mesgul} >
+      <div className="flex shrink-0 gap-1.5 border-t border-hairline px-3 py-2.5">
+        <Tus onClick={() => void paketDisaAktar()} disabled={mesgul}>
+          <Archive className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
           {t('Paketle (.zip)')}
         </Tus>
         <Tus onClick={() => void paketIceAktar()} disabled={mesgul}>
+          <PackagePlus className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
           {t('İçe aktar')}
         </Tus>
       </div>
@@ -454,22 +457,28 @@ function HistoryPanel(): ReactElement {
         >
           <p>{t('“{ad}” sürümündeki dosyalar çalışma kopyasına yazılacak. Kaydedilmemiş düzenlemeleriniz bu dosyalarda değişebilir.', { ad: onay.surum.mesaj })}</p>
           {onay.surum.derleme && (
-            <div className="mt-2 rounded-[5px] border border-panel-border bg-panel px-2.5 py-2">
-              <p className="text-gray-300">{t('Bu sürüm şu ortamla derlenmişti:')}</p>
-              <p className="mt-1 font-mono text-[11px] text-gray-400">
+            <div className="mt-2 rounded-control border border-hairline bg-inset px-2.5 py-2">
+              <p className="text-ink-secondary">{t('Bu sürüm şu ortamla derlenmişti:')}</p>
+              <p className="mt-1 font-mono text-[11px] text-ink-muted">
                 {onay.surum.derleme.fqbn}
                 {onay.surum.derleme.cekirdek?.surum ? ` · ${onay.surum.derleme.cekirdek.ad} ${onay.surum.derleme.cekirdek.surum}` : ''}
               </p>
               {Object.keys(onay.surum.derleme.kutuphaneler).length > 0 && (
-                <p className="mt-0.5 font-mono text-[11px] text-gray-500">
+                <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
                   {Object.entries(onay.surum.derleme.kutuphaneler)
                     .map(([ad, v]) => `${ad} ${v}`)
                     .join(', ')}
                 </p>
               )}
-              {ortamUyarilari(onay.surum.derleme, state.arduinoCli.selectedFqbn ? fqbnSecenekleriyle(state.arduinoCli.selectedFqbn, state.settings?.boardOptions?.[temelFqbn(state.arduinoCli.selectedFqbn)]) : null, kurulu, t).map((u) => (
-                <p key={u} className="mt-1 text-amber-300/90">
-                  ⚠ {u}
+              {ortamUyarilari(
+                onay.surum.derleme,
+                state.arduinoCli.selectedFqbn ? fqbnSecenekleriyle(state.arduinoCli.selectedFqbn, state.settings?.boardOptions?.[temelFqbn(state.arduinoCli.selectedFqbn)]) : null,
+                kurulu,
+                t
+              ).map((u) => (
+                <p key={u} className="mt-1 flex items-start gap-1.5 text-status-warn">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{u}</span>
                 </p>
               ))}
             </div>
@@ -506,9 +515,13 @@ function HistoryPanel(): ReactElement {
 function MenuSatiri({ ad, aciklama, onClick }: { ad: string; aciklama?: string; onClick: () => void }): ReactElement {
   return (
     <li>
-      <button type="button" onClick={onClick} className="block w-full px-2.5 py-1 text-left text-xs text-gray-200 hover:bg-white/[0.08]">
+      <button
+        type="button"
+        onClick={onClick}
+        className="block w-full rounded-[4px] px-2.5 py-1.5 text-left text-[12px] text-ink transition-colors hover:bg-hover"
+      >
         {ad}
-        {aciklama && <span className="block text-[10.5px] text-gray-500">{aciklama}</span>}
+        {aciklama && <span className="block text-[10.5px] text-ink-muted">{aciklama}</span>}
       </button>
     </li>
   )

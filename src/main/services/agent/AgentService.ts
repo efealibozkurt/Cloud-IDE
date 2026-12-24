@@ -16,12 +16,13 @@ import type { BoardContext, BoardSkillEngine } from '../BoardSkillEngine'
 import type { DeviceLock } from '../DeviceLock'
 import type { SecretsService } from '../SecretsService'
 import type { SerialService } from '../SerialService'
+import type { OtaService } from '../OtaService'
 import type { SettingsService } from '../SettingsService'
 import type { SketchService } from '../SketchService'
 import { AgentWorkspace, CheckpointStore } from './AgentWorkspace'
 import { ProviderError, type LlmMessage, type ResolvedProvider, type ToolCall, type ToolDef } from './llmTypes'
 import { saglayiciyiSina } from './models'
-import { METIN_PROTOKOLU, sistemPromptuOlustur } from './prompt'
+import { METIN_PROTOKOLU, sistemPromptuParcalari } from './prompt'
 import { isCustomProvider } from '@shared/ozelSaglayici'
 import { aracDestegiYokHatasiMi, iptalMi, resolveProvider, streamChat } from './providers'
 import { MetinAkisSuzgeci, metinAraclariniAyikla, metinModuAracListesi } from './textProtocol'
@@ -46,6 +47,8 @@ export interface AgentServiceBagimliliklari {
   sketchService: SketchService
   /** Açık seri portları okuma/yazma araçları için opsiyonel servis */
   serial?: SerialService
+  /** Kablosuz OTA yükleme aracı (ota_upload) için opsiyonel servis */
+  ota?: OtaService
   /** Belgelerim/Cloud_IDE_Sketches */
   sketchbookDir: string
   userDataDir: string
@@ -80,10 +83,31 @@ function kisalt(s: string, max: number): string {
   return s.length <= max ? s : `${s.slice(0, max)}\n…[kısaltıldı]`
 }
 
+const DEGISIKLIK_ARACLARI = new Set(['write_file', 'edit_file', 'create_sketch', 'save_wiring_guide'])
+
+function atilanMesajiOzetle(
+  m: LlmMessage,
+  dosyalar: Set<string>,
+  derlemeSonucu: { durum: 'basarili' | 'hatali' | null }
+): void {
+  if (m.role === 'assistant' && m.toolCalls?.length) {
+    for (const c of m.toolCalls) {
+      if (DEGISIKLIK_ARACLARI.has(c.name)) {
+        const ham = c.args.path ?? c.args.name
+        if (typeof ham === 'string' && ham.trim()) dosyalar.add(basename(ham.trim()))
+      }
+    }
+  } else if (m.role === 'tool' && m.name === 'compile') {
+    if (/^OK\b|derleme başarılı/i.test(m.content)) derlemeSonucu.durum = 'basarili'
+    else if (/hata|başarısız|error/i.test(m.content)) derlemeSonucu.durum = 'hatali'
+  }
+}
+
 /**
  * Mesaj geçmişini karakter bütçesine sığdırır:
  * 1) eski araç sonuçlarını ve eski büyük dosya yazma argümanlarını özetler,
- * 2) hâlâ büyükse en eski mesajları (araç çağrı/sonuç çiftlerini bozmadan) atar.
+ * 2) hâlâ büyükse en eski mesajları (araç çağrı/sonuç çiftlerini bozmadan) atar ve
+ *    değiştirilen dosyalar ile son derleme sonucunu yapısal bir başlıkta korur.
  */
 function butceyeSigdir(mesajlar: LlmMessage[], butce: number): void {
   const toplam = (): number => mesajlar.reduce((a, m) => a + karakterSayisi(m), 0)
@@ -117,10 +141,13 @@ function butceyeSigdir(mesajlar: LlmMessage[], butce: number): void {
     }
   }
   let atildi = false
+  const atilanDosyalar = new Set<string>()
+  const derlemeDurumu: { durum: 'basarili' | 'hatali' | null } = { durum: null }
   while (toplam() > butce && mesajlar.length > 2) {
     // Kullanıcının son gerçek isteğinden önceki mesajları at; yoksa en eskiden başla
     if (sonKullanici > 0) {
-      mesajlar.shift()
+      const silinen = mesajlar.shift()
+      if (silinen) atilanMesajiOzetle(silinen, atilanDosyalar, derlemeDurumu)
       sonKullanici--
     } else {
       // Son istekten sonraki adımlardan en eski assistant(+tool) grubunu at
@@ -129,13 +156,25 @@ function butceyeSigdir(mesajlar: LlmMessage[], butce: number): void {
       let son = i + 1
       while (son < mesajlar.length && (mesajlar[son].role === 'tool' || (mesajlar[son].role === 'user' && mesajlar[son].content.startsWith('[ARAÇ SONUCU')))) son++
       if (son >= mesajlar.length) break
-      mesajlar.splice(i, son - i)
+      const silinenler = mesajlar.splice(i, son - i)
+      for (const s of silinenler) atilanMesajiOzetle(s, atilanDosyalar, derlemeDurumu)
     }
     atildi = true
   }
-  while (mesajlar.length > 1 && mesajlar[0].role !== 'user') mesajlar.shift()
-  if (atildi && mesajlar[0]?.role === 'user' && !mesajlar[0].content.startsWith('[Bağlam')) {
-    mesajlar[0] = { role: 'user', content: `[Bağlam sınırı nedeniyle eski mesajlar/adımlar kırpıldı]\n${mesajlar[0].content}` }
+  while (mesajlar.length > 1 && mesajlar[0].role !== 'user') {
+    const silinen = mesajlar.shift()
+    if (silinen) atilanMesajiOzetle(silinen, atilanDosyalar, derlemeDurumu)
+  }
+  if (atildi && mesajlar[0]?.role === 'user') {
+    const temizIlk = mesajlar[0].content.replace(/^\[Bağlam sınırı nedeniyle eski[^\]]*\]\n?/, '')
+    const ozetParcalari: string[] = []
+    if (atilanDosyalar.size > 0) ozetParcalari.push(`Değiştirilen dosyalar: ${[...atilanDosyalar].slice(0, 8).join(', ')}`)
+    if (derlemeDurumu.durum === 'basarili') ozetParcalari.push('Son derleme: başarılı')
+    else if (derlemeDurumu.durum === 'hatali') ozetParcalari.push('Son derleme: hatalı')
+    const baslik = ozetParcalari.length
+      ? `[Bağlam sınırı nedeniyle eski adımlar özetlendi | ${ozetParcalari.join(' | ')}]`
+      : '[Bağlam sınırı nedeniyle eski mesajlar/adımlar kırpıldı]'
+    mesajlar[0] = { role: 'user', content: `${baslik}\n${temizIlk}` }
   }
 }
 
@@ -294,6 +333,8 @@ export class AgentService {
       const sicaklik = yerel ? 0.2 : 0.3
 
       // Sistem prompt'u (kart profili + RAG + çalışma alanı)
+      // İlk AI kullanımında yerel RAG modelini ve indekslemeyi arka planda tembel olarak başlat
+      this.d.boardSkills.warmUpRag?.()
       emit({ runId, type: 'status', message: 'Çalışma alanı ve bilgi tabanı hazırlanıyor…' })
       const board: BoardContext | undefined = params.board
       const kullaniciIstegi = sonKullaniciMetni(params)
@@ -306,7 +347,7 @@ export class AgentService {
           : Promise.resolve('')
       ])
       const calismaAlani = await this.calismaAlaniOzeti(ws, params, yerel)
-      let sistem = sistemPromptuOlustur({
+      const promptParcalari = sistemPromptuParcalari({
         yerel,
         metinModu,
         muhakeme: params.reasoningEffort,
@@ -317,8 +358,10 @@ export class AgentService {
         calismaAlani,
         secim: this.secimBilgisi(params)
       })
-      if (metinModu) sistem += `\n\n${metinModuAracListesi(araclar)}`
-      kullanim.sistemKarakter = sistem.length
+      let sistemSabit = promptParcalari.sabit
+      const sistemDinamik = promptParcalari.dinamik
+      if (metinModu) sistemSabit += `\n\n${metinModuAracListesi(araclar)}`
+      kullanim.sistemKarakter = sistemSabit.length + sistemDinamik.length
       iz = new EgitimIzKaydedici(
         modelAnahtari,
         [calismaAlani, this.secimBilgisi(params)].filter(Boolean).join('\n\n'),
@@ -331,7 +374,12 @@ export class AgentService {
       params.messages.forEach((m, i) => {
         const sonMu = i === params.messages.length - 1
         const metin = sonMu ? m.metin : kisalt(m.metin, gecmisLimit)
-        mesajlar.push(m.rol === 'kullanici' ? { role: 'user', content: metin } : { role: 'assistant', content: metin })
+        const gorseller = sonMu && m.rol === 'kullanici' && m.images?.length ? m.images : undefined
+        mesajlar.push(
+          m.rol === 'kullanici'
+            ? { role: 'user', content: metin, ...(gorseller ? { images: gorseller } : {}) }
+            : { role: 'assistant', content: metin }
+        )
       })
       while (mesajlar.length > 1 && mesajlar[0].role !== 'user') mesajlar.shift()
       if (mesajlar.length === 0 || mesajlar[mesajlar.length - 1].role !== 'user') {
@@ -353,6 +401,7 @@ export class AgentService {
         arduino: this.d.arduino,
         kilit: this.d.deviceLock,
         serial: this.d.serial,
+        ota: this.d.ota,
         derlemeyiKaydet: this.d.history
           ? (klasor, fqbn, sonuc) => derlemeyiGecmiseIsle(this.d.history!, this.d.settings, klasor, fqbn, sonuc)
           : undefined,
@@ -382,7 +431,8 @@ export class AgentService {
       let bosYanitUyarisi = false
       let metinModuDenemesiYapildi = false
       const cagriSayac = new Map<string, number>()
-      const butce = (): number => Math.max(6000, Math.floor((baglamPenceresi - maxTokens - 1500) * 3 - sistem.length))
+      const butce = (): number =>
+        Math.max(6000, Math.floor((baglamPenceresi - maxTokens - 1500) * 3 - (sistemSabit.length + sistemDinamik.length)))
 
       for (let adim = 0; adim < maxAdim; adim++) {
         if (sinyal.aborted) throw new DOMException('abort', 'AbortError')
@@ -411,7 +461,8 @@ export class AgentService {
           for await (const ev of streamChat(
             saglayici,
             {
-              system: sistem,
+              system: sistemSabit,
+              systemDynamic: sistemDinamik || undefined,
               messages: mesajlar,
               tools: metinModu ? undefined : araclar,
               maxTokens,
@@ -458,8 +509,8 @@ export class AgentService {
             metinModuDenemesiYapildi = true
             metinModu = true
             if (!yerel || (ayarlar.localToolMode ?? 'auto') === 'auto') this.metinModuModelleri.add(modelAnahtari)
-            sistem += `\n\n${METIN_PROTOKOLU}\n\n${metinModuAracListesi(araclar)}`
-            kullanim.sistemKarakter = sistem.length
+            sistemSabit += `\n\n${METIN_PROTOKOLU}\n\n${metinModuAracListesi(araclar)}`
+            kullanim.sistemKarakter = sistemSabit.length + sistemDinamik.length
             emit({
               runId,
               type: 'status',

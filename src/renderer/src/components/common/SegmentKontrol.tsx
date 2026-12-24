@@ -1,4 +1,6 @@
-import type { ReactElement } from 'react'
+import { useId, type ReactElement } from 'react'
+import { motion } from 'motion/react'
+import { cn } from '../../utils/cn'
 
 interface Secenek<T extends string> {
   id: T
@@ -10,31 +12,41 @@ interface SegmentKontrolProps<T extends string> {
   secenekler: Secenek<T>[]
   deger: T
   onDegis: (id: T) => void
+  className?: string
 }
 
-/** İki üç seçenekli, sayı rozetli küçük sekme kontrolü (kart ve kütüphane yöneticilerinde ortak). */
-function SegmentKontrol<T extends string>({ secenekler, deger, onDegis }: SegmentKontrolProps<T>): ReactElement {
+/** `motion` `layoutId` yay göstergeli modern segmented kontrol (Kart & Kütüphane yöneticileri). */
+function SegmentKontrol<T extends string>({ secenekler, deger, onDegis, className }: SegmentKontrolProps<T>): ReactElement {
+  const groupId = useId()
   return (
-    <div role="tablist" className="flex shrink-0 gap-0.5 rounded-[6px] border border-panel-border bg-panel p-0.5">
+    <div
+      role="tablist"
+      className={cn('relative flex shrink-0 gap-0.5 rounded-[7px] border border-hairline bg-inset p-0.5', className)}
+    >
       {secenekler.map((s) => {
         const secili = s.id === deger
         return (
           <button
             key={s.id}
+            type="button"
             role="tab"
             aria-selected={secili}
             onClick={() => onDegis(s.id)}
-            className={`flex h-6 flex-1 items-center justify-center gap-1.5 rounded-[4px] text-xs transition-colors ${
-              secili ? 'bg-panel-light text-gray-100 shadow-[inset_0_-2px_0_var(--tw-shadow-color)] shadow-accent' : 'text-gray-500 hover:text-gray-200'
-            }`}
+            className={cn(
+              'relative z-10 flex h-[26px] flex-1 items-center justify-center gap-1.5 rounded-[5px] px-2 text-[11.5px] font-medium transition-colors duration-150',
+              secili ? 'text-ink' : 'text-ink-muted hover:text-ink-secondary'
+            )}
           >
-            {s.ad}
+            {secili && (
+              <motion.span
+                layoutId={`segment-pill-${groupId}`}
+                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                className="absolute inset-0 -z-10 rounded-[5px] border border-hairline bg-surface shadow-sm"
+              />
+            )}
+            <span>{s.ad}</span>
             {s.sayi !== undefined && (
-              <span
-                className={`font-mono text-[10px] tabular-nums ${
-                  secili ? 'text-gray-300' : 'text-gray-600'
-                }`}
-              >
+              <span className={cn('font-mono text-[10px] tabular-nums', secili ? 'text-accent-text' : 'text-ink-muted')}>
                 {s.sayi}
               </span>
             )}

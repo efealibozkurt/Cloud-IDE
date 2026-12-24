@@ -1,15 +1,14 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { surumAdiBul } from '@shared/surumAdlari'
+import { DotPattern } from '../ui/DotPattern'
 import cloudIcon from '../../assets/icon.png'
 import { useT } from '../../i18n'
+import { cn } from '../../utils/cn'
 
-/** Kapanış geçişi (ms) — aşağıdaki `duration-500` sınıfıyla eşleşmeli */
-const KAPANIS_SURESI_MS = 500
-/** LED yandıktan sonra, kapanış başlamadan önceki kısa bekleme */
-const SON_BEKLEME_MS = 420
-const PIN_ARALIGI_MS = 170
+const KAPANIS_SURESI_MS = 480
+const SON_BEKLEME_MS = 400
+const PIN_ARALIGI_MS = 165
 
-/** Çipin on pini: bacağın yeri ve ondan çıkan kablo yolu. LED, `LED_PINI` numaralı pine bağlıdır. */
 const PINLER: Array<{ x: number; y: number; yol: string; uc?: [number, number] }> = [
   { x: 248, y: 108, yol: 'M248 108 H190 L160 78 H90', uc: [90, 78] },
   { x: 248, y: 129, yol: 'M248 129 H120', uc: [120, 129] },
@@ -23,22 +22,19 @@ const PINLER: Array<{ x: number; y: number; yol: string; uc?: [number, number] }
   { x: 392, y: 192, yol: 'M392 192 H444 L474 222 H530', uc: [530, 222] }
 ]
 const LED_PINI = 7
-/** Pinlerin yanma sırası; LED'in pini en sona kalır */
 const YANMA_SIRASI = [0, 1, 2, 3, 4, 9, 8, 6, 5, LED_PINI]
 
 const DURUMLAR = ['Derleyici hazırlanıyor', 'Kartlar ve portlar taranıyor', 'Ayarlar ve proje geçmişi yükleniyor', 'Arayüz başlatılıyor']
 
 interface SplashScreenProps {
-  /** true olunca kalan pinler tamamlanır ve ekran kapanmaya başlar */
   hazir: boolean
   onTamamlandi: () => void
   surum?: string
 }
 
 /**
- * Açılış ekranı. Uygulama penceresi açıldığı anda tam opak olarak görünür (arkadaki arayüz
- * hiçbir zaman görünmez). Ortadaki çipin pinleri sırayla yanıp kablolara akım verir; yükleme
- * bitince son kablo D13 LED'ini yakar ve ekran kısa bir geçişle kapanır.
+ * Açılış ekranı: D13 LED PCB çip animasyonu, radyal maskeli `DotPattern` ve
+ * `Bricolage Grotesque` marka başlığıyla.
  */
 function SplashScreen({ hazir, onTamamlandi, surum }: SplashScreenProps): ReactElement {
   const t = useT()
@@ -47,13 +43,11 @@ function SplashScreen({ hazir, onTamamlandi, surum }: SplashScreenProps): ReactE
   const [kapaniyor, setKapaniyor] = useState(false)
   const tamam = yanan >= YANMA_SIRASI.length
 
-  // İlk kareden sonra logo belirsin
   useEffect(() => {
     const kare = requestAnimationFrame(() => setBasladi(true))
     return () => cancelAnimationFrame(kare)
   }, [])
 
-  // Pinler sırayla yanar. Son pin (LED) yükleme bitmeden yanmaz; erken bittiyse kalanlar hızlanır
   useEffect(() => {
     if (tamam || (!hazir && yanan >= YANMA_SIRASI.length - 1)) return
     const zamanlayici = setTimeout(() => setYanan((y) => y + 1), hazir ? 70 : PIN_ARALIGI_MS)
@@ -73,66 +67,143 @@ function SplashScreen({ hazir, onTamamlandi, surum }: SplashScreenProps): ReactE
   }, [kapaniyor, onTamamlandi])
 
   const yananPinler = new Set(YANMA_SIRASI.slice(0, yanan))
+  const ilerleme = Math.round((yanan / YANMA_SIRASI.length) * 100)
   const durum = tamam ? 'Hazır' : DURUMLAR[Math.min(DURUMLAR.length - 1, Math.floor((yanan / YANMA_SIRASI.length) * DURUMLAR.length))]
 
   return (
     <div
       role="status"
       aria-label={t('Cloud IDE başlatılıyor')}
-      className={`fixed inset-0 z-[60] flex flex-col items-center justify-center overflow-hidden bg-panel transition-opacity duration-500 ease-out ${
+      className={cn(
+        'fixed inset-0 z-[60] flex flex-col items-center justify-center overflow-hidden bg-canvas transition-opacity duration-[480ms] ease-out motion-reduce:transition-none',
         kapaniyor ? 'opacity-0' : 'opacity-100'
-      }`}
+      )}
     >
-      <svg viewBox="40 55 560 190" className="w-[560px] max-w-[92vw] select-none" aria-hidden="true">
-        {PINLER.map((p, i) => (
-          <g key={p.yol} fill="none" strokeWidth="2">
-            <path d={p.yol} stroke="#333337" />
-            {p.uc && <circle cx={p.uc[0]} cy={p.uc[1]} r="3" fill={yananPinler.has(i) ? '#4fb3f0' : '#333337'} className="transition-colors delay-300" />}
-            {/* Akım: kablo boyunca dolan çizgi */}
-            <path
-              d={p.yol}
-              stroke="#4fb3f0"
-              pathLength={100}
-              strokeDasharray={100}
-              strokeDashoffset={yananPinler.has(i) ? 0 : 100}
-              className="transition-[stroke-dashoffset] duration-300 ease-linear motion-reduce:transition-none"
+      <DotPattern spacing={24} radius={1} className="opacity-[0.26]" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 56% 48% at 50% 48%, var(--bg-canvas) 0%, transparent 78%)'
+        }}
+      />
+
+      <div className="relative z-10 flex flex-col items-center">
+        <svg viewBox="40 55 560 190" className="w-[540px] max-w-[92vw] select-none" aria-hidden="true">
+          {PINLER.map((p, i) => (
+            <g key={p.yol} fill="none" strokeWidth="2">
+              <path d={p.yol} style={{ stroke: 'var(--border-strong)' }} />
+              {p.uc && (
+                <circle
+                  cx={p.uc[0]}
+                  cy={p.uc[1]}
+                  r="3"
+                  style={{ fill: yananPinler.has(i) ? '#38bdf8' : 'var(--border-strong)' }}
+                  className="transition-[fill] delay-300"
+                />
+              )}
+              <path
+                d={p.yol}
+                stroke={i === LED_PINI ? '#38bdf8' : '#0e7fc4'}
+                pathLength={100}
+                strokeDasharray={100}
+                strokeDashoffset={yananPinler.has(i) ? 0 : 100}
+                className="transition-[stroke-dashoffset] duration-300 ease-linear motion-reduce:transition-none"
+              />
+            </g>
+          ))}
+          {PINLER.map((p, i) => (
+            <rect
+              key={`pin-${p.y}-${p.x}`}
+              x={p.x}
+              y={p.y - 4}
+              width="12"
+              height="8"
+              rx="2"
+              style={{ fill: yananPinler.has(i) ? '#38bdf8' : 'var(--border-strong)' }}
             />
-          </g>
-        ))}
-        {PINLER.map((p, i) => (
-          <rect key={`pin-${p.y}-${p.x}`} x={p.x} y={p.y - 4} width="12" height="8" rx="2" fill={yananPinler.has(i) ? '#4fb3f0' : '#55555c'} />
-        ))}
+          ))}
 
-        <rect x="260" y="90" width="120" height="120" rx="10" fill="#2a2a2d" stroke="#4a4a52" />
-        <circle cx="272" cy="102" r="3" fill="#55555c" />
-        <image
-          href={cloudIcon}
-          x="285"
-          y="115"
-          width="70"
-          height="70"
-          className={`transition-opacity duration-700 motion-reduce:transition-none ${basladi ? 'opacity-100' : 'opacity-0'}`}
-        />
+          <rect
+            x="260"
+            y="90"
+            width="120"
+            height="120"
+            rx="14"
+            style={{ fill: 'var(--bg-elevated)', stroke: 'var(--border-strong)' }}
+            strokeWidth="1.4"
+          />
+          <rect
+            x="266"
+            y="96"
+            width="108"
+            height="108"
+            rx="10"
+            fill="none"
+            style={{ stroke: 'var(--border-hairline)' }}
+            strokeWidth="1"
+          />
+          <circle cx="277" cy="107" r="2.6" style={{ fill: 'var(--accent-text)' }} opacity="0.85" />
+          <image
+            href={cloudIcon}
+            x="288"
+            y="112"
+            width="64"
+            height="64"
+            className={cn('transition-opacity duration-700 motion-reduce:transition-none', basladi ? 'opacity-100' : 'opacity-0')}
+          />
+          <text
+            x="320"
+            y="193"
+            style={{ fill: 'var(--text-muted)' }}
+            fontSize="8.5"
+            letterSpacing="0.14em"
+            textAnchor="middle"
+            opacity="0.78"
+            className="font-mono"
+          >
+            CLOUD-MCU
+          </text>
 
-        {/* D13 LED'i: her Arduino kullanıcısının ilk projesi */}
-        <circle cx="540" cy="150" r="16" fill="#3ddc84" className={`transition-opacity duration-300 delay-300 ${tamam ? 'opacity-20' : 'opacity-0'}`} />
-        <circle cx="540" cy="150" r="9" fill={tamam ? '#3ddc84' : '#333337'} className="transition-colors delay-300" />
-        <text x="540" y="178" fill="#6f6f76" fontSize="11" textAnchor="middle" className="font-mono">
-          D13
-        </text>
-      </svg>
+          <circle
+            cx="540"
+            cy="150"
+            r="16"
+            fill="#3ddc84"
+            className={cn('transition-opacity delay-300 duration-300', tamam ? 'opacity-20' : 'opacity-0')}
+          />
+          <circle
+            cx="540"
+            cy="150"
+            r="9"
+            style={{ fill: tamam ? '#3ddc84' : 'var(--border-strong)' }}
+            className="transition-[fill] delay-300"
+          />
+          <text x="540" y="178" style={{ fill: 'var(--text-muted)' }} fontSize="11" textAnchor="middle" className="font-mono">
+            D13
+          </text>
+        </svg>
 
-      <p className="mt-6 select-none text-2xl">
-        <span className="font-bold tracking-tight text-white">Cloud</span>
-        <span className="ml-1.5 font-light tracking-wider text-[#7cc4f0]">IDE</span>
-      </p>
-      <p className="mt-3 h-4 font-mono text-[12px] text-gray-400" aria-live="polite">
-        {t(durum)}
-      </p>
+        <p className="mt-5 select-none font-display text-[28px] font-semibold leading-none tracking-[-0.03em] text-ink">
+          Cloud <span className="font-normal text-accent-text">IDE</span>
+        </p>
 
-      <p className="absolute bottom-7 text-[11.5px] text-gray-600">
+        <div className="mt-4 h-[2px] w-44 overflow-hidden rounded-full bg-hairline" aria-hidden="true">
+          <div
+            className="h-full rounded-full bg-accent-text transition-[width] duration-200 ease-out motion-reduce:transition-none"
+            style={{ width: `${ilerleme}%` }}
+          />
+        </div>
+
+        <p className="mt-2.5 h-4 font-mono text-[11.5px] text-ink-muted" aria-live="polite">
+          {t(durum)}
+        </p>
+      </div>
+
+      <p className="absolute bottom-7 z-10 font-mono text-[11px] text-ink-muted">
         {t('Efe Ali Bozkurt tarafından geliştirildi')}
-        {surum ? `, v${surum} ${surumAdiBul(surum).ad} (beta)` : ''}
+        {surum ? ` · v${surum} ${surumAdiBul(surum).ad}` : ''}
       </p>
     </div>
   )

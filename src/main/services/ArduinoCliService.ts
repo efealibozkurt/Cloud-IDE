@@ -761,9 +761,10 @@ export class ArduinoCliService {
     sketchPath: string,
     fqbn: string,
     operationId: string,
-    onLog?: (satir: string) => void
+    onLog?: (satir: string) => void,
+    outputDir?: string
   ): Promise<CompileResult> {
-    const ilkSonuc = await this.compileBirKez(sketchPath, fqbn, operationId, onLog)
+    const ilkSonuc = await this.compileBirKez(sketchPath, fqbn, operationId, onLog, outputDir)
     // Bilinen "hedefe-özel bits/ başlığı bulunamadı" toolchain sorununa
     // (bkz. toolchainHeaderFix.ts) rastlanırsa: otomatik onar ve derlemeyi
     // bir kez daha dene. Kullanıcı hiçbir şey yapmadan sorun kendiliğinden
@@ -773,7 +774,7 @@ export class ArduinoCliService {
       const onarilan = await tumToolchainBaslikYollariniOnar(this.ortam.dataDir).catch(() => 0)
       if (onarilan > 0) {
         onLog?.(`Bilinen bir toolchain başlık sorunu tespit edildi, ${onarilan} dosya onarıldı; derleme tekrar deneniyor...`)
-        return this.compileBirKez(sketchPath, fqbn, operationId, onLog)
+        return this.compileBirKez(sketchPath, fqbn, operationId, onLog, outputDir)
       }
     }
     return ilkSonuc
@@ -783,10 +784,13 @@ export class ArduinoCliService {
     sketchPath: string,
     fqbn: string,
     operationId: string,
-    onLog?: (satir: string) => void
+    onLog?: (satir: string) => void,
+    outputDir?: string
   ): Promise<CompileResult> {
+    const args = ['compile', '--fqbn', fqbn, sketchPath, '--warnings', 'all', '--verbose']
+    if (outputDir) args.push('--output-dir', outputDir)
     const { stdout, stderr, kod } = await this.calistirVeIzle(
-      ['compile', '--fqbn', fqbn, sketchPath, '--warnings', 'all', '--verbose'],
+      args,
       operationId,
       onLog && ((satir) => {
         const temiz = canliGunlukIcinSuz(satir)

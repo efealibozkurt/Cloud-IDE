@@ -22,9 +22,7 @@ import type {
   DerlemeHatasi,
   DetectedPort,
   EditorTemasi,
-  LineEnding,
   PlatformSummary,
-  SerialStatus,
   SketchFile,
   SketchInfo,
   UploadResult,
@@ -32,9 +30,7 @@ import type {
 } from '@shared/types'
 import { AI_PROVIDERS, DEFAULT_BAUD_RATE } from '@shared/types'
 import { fqbnSecenekleriyle, temelFqbn } from '@shared/boardFqbn'
-import { koddanBaudBul } from '@shared/seriBaud'
 import { portlariSirala } from '@shared/portTanima'
-import { cevir } from '../i18n'
 import { useToast } from './ToastContext'
 import { ayniDosyaMi } from '../utils/paths'
 
@@ -64,14 +60,6 @@ export interface AcikSekme {
   readOnly: boolean
   /** Hangi sketch/proje klasörüne ait olduğu (çoklu proje çalışma alanı için) */
   sketchFolderPath?: string
-}
-
-export interface SeriSatir {
-  id: number
-  text: string
-  timestamp: number
-  /** Satırın geldiği seri port */
-  port: string
 }
 
 interface AppState {
@@ -108,10 +96,6 @@ interface AppState {
     boyut: BuildSize | null
     /** Son derlemenin yapay zekâsız kod denetimi (kart/kütüphane ipuçları, kartta çalışmayacak kod) */
     denetim: KodDenetimSonucu | null
-  }
-  serial: {
-    status: SerialStatus
-    lines: SeriSatir[]
   }
   /**
    * "Dret AI" panelinin açık/kapalı durumu + editördeki kod seçiminden
@@ -175,10 +159,6 @@ const baslangicDurumu: AppState = {
   },
   sketch: { info: null, tabs: [], activeTabPath: null, workspaceSketches: [], activeSketchPath: null },
   build: { currentOperation: null, log: '', errors: [], revealTarget: null, boyut: null, denetim: null },
-  serial: {
-    status: { open: false, port: null, baud: null, portlar: [], temporarilyClosedForUpload: false },
-    lines: []
-  },
   dretAi: { open: false, seed: null },
   editorHighlight: null,
   aiDiffReview: null,
@@ -220,9 +200,6 @@ type Action =
   | { type: 'build/uploadResult'; result: UploadResult }
   | { type: 'build/revealRequested'; path: string; line: number }
   | { type: 'build/revealHandled' }
-  | { type: 'serial/status'; status: SerialStatus }
-  | { type: 'serial/linesAdded'; lines: SeriSatir[] }
-  | { type: 'serial/cleared'; port?: string }
   | { type: 'dretAi/toggled' }
   | {
       type: 'dretAi/openedWithPrompt'
@@ -255,7 +232,6 @@ type Action =
   | { type: 'aiDiff/rejected' }
   | { type: 'baglanti/yenilendi' }
 
-const SERI_TAMPON_LIMIT = 5000
 const OTOMATIK_ANLIK_ARALIK_MS = 2 * 60 * 1000
 const SON_OTOMATIK_ANLIK = new Map<string, number>()
 
@@ -507,21 +483,6 @@ function reducer(state: AppState, action: Action): AppState {
     case 'build/revealHandled':
       return { ...state, build: { ...state.build, revealTarget: null } }
 
-    case 'serial/status':
-      return { ...state, serial: { ...state.serial, status: action.status } }
-    case 'serial/linesAdded': {
-      const guncelSatirlar = [...state.serial.lines, ...action.lines]
-      if (guncelSatirlar.length > SERI_TAMPON_LIMIT) {
-        guncelSatirlar.splice(0, guncelSatirlar.length - SERI_TAMPON_LIMIT)
-      }
-      return { ...state, serial: { ...state.serial, lines: guncelSatirlar } }
-    }
-    case 'serial/cleared':
-      return {
-        ...state,
-        serial: { ...state.serial, lines: action.port ? state.serial.lines.filter((s) => s.port !== action.port) : [] }
-      }
-
     case 'dretAi/toggled':
       return { ...state, dretAi: { ...state.dretAi, open: !state.dretAi.open } }
     case 'dretAi/openedWithPrompt':
@@ -709,13 +670,6 @@ interface AppStateBaglami {
   /** Problems panelinden bir hataya tıklanınca dosyayı açıp o satıra gitmeyi ister */
   requestReveal: (path: string, line: number) => Promise<void>
   clearReveal: () => void
-  // serial
-  /** Üst çubukta seçili portu açar; diğer açık portlara dokunmaz */
-  /** Port verilmezse üst çubukta seçili port bağlanır */
-  connectSerial: (port?: string) => Promise<void>
-  disconnectSerial: (port?: string) => Promise<void>
-  writeSerial: (data: string, lineEnding: LineEnding, port?: string) => Promise<void>
-  clearSerial: (port?: string) => void
 }
 
 const AppStateContext = createContext<AppStateBaglami | null>(null)
@@ -747,7 +701,6 @@ function dosyaAdiAl(dosyaYolu: string): string {
 export function AppStateProvider({ children }: { children: ReactNode }): ReactElement {
   const [state, dispatch] = useReducer(reducer, baslangicDurumu)
   const { toastGoster } = useToast()
-  const seriSatirSayaci = useRef(0)
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -832,29 +785,10 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       }
     })
     // Seri veri sık gelir; her satırda tüm arayüzü yeniden çizmemek için satırlar ~80 ms'de bir toplu eklenir
-    let seriTampon: SeriSatir[] = []
-    let seriZamanlayici: ReturnType<typeof setTimeout> | null = null
-    const seriBosalt = (): void => {
-      seriZamanlayici = null
-      if (seriTampon.length === 0) return
-      const toplu = seriTampon
-      seriTampon = []
-      dispatch({ type: 'serial/linesAdded', lines: toplu })
-    }
-    const seriVeriKaldir = window.api.serial.onData((parca) => {
-      seriSatirSayaci.current += 1
-      seriTampon.push({ id: seriSatirSayaci.current, text: parca.data, timestamp: parca.timestamp, port: parca.port })
-      if (!seriZamanlayici) seriZamanlayici = setTimeout(seriBosalt, 80)
-    })
-    const seriDurumKaldir = window.api.serial.onStatusChanged((durum) => dispatch({ type: 'serial/status', status: durum }))
-
     return () => {
       iptalEdildi = true
       busyKaldir()
       olayKaldir()
-      seriVeriKaldir()
-      seriDurumKaldir()
-      if (seriZamanlayici) clearTimeout(seriZamanlayici)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -952,39 +886,6 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     dispatch({ type: 'arduinoCli/selectBaud', baud })
     void window.api.settings.set('selectedBaud', baud)
   }, [])
-
-  // ── baud hızını koddan eşitle ──
-  // Yeni başlayanlar en çok burada takılıyor: kodda Serial.begin(9600) yazarken monitör 115200'de
-  // kalırsa anlamsız karakterler görünür. Koddaki değer (ya da proje) değiştiğinde seçim ona göre
-  // ayarlanır; kullanıcı elle başka bir hız seçerse kod değişene kadar dokunulmaz.
-  const kodBaud = useMemo(() => {
-    const klasor = state.sketch.activeSketchPath
-    if (!klasor) return null
-    const duz = (yol: string): string => yol.replace(/\\/g, '/').toLowerCase()
-    const onek = `${duz(klasor)}/`
-    return koddanBaudBul(
-      state.sketch.tabs.filter((s) => duz(s.path).startsWith(onek) && /\.(ino|cpp|c|h|hpp)$/i.test(s.path)).map((s) => s.content)
-    )
-  }, [state.sketch.tabs, state.sketch.activeSketchPath])
-
-  useEffect(() => {
-    if (!state.ready || !kodBaud) return
-    // Yazarken ara değerler uygulanmasın diye kısa bir bekleme
-    const zamanlayici = setTimeout(() => {
-      const { selectedBaud, selectedPort } = stateRef.current.arduinoCli
-      if (selectedBaud === kodBaud) return
-      selectBaud(kodBaud)
-      toastGoster(cevir('Baud hızı koddaki Serial.begin değerine ayarlandı: {baud}', { baud: kodBaud }), 'bilgi')
-      // Tek bağlantı açıksa yeni hızla yeniden bağlan; birden çok port varsa kartlar farklı olabilir
-      const { portlar, temporarilyClosedForUpload } = stateRef.current.serial.status
-      if (!temporarilyClosedForUpload && portlar.length === 1 && portlar[0].port === selectedPort && portlar[0].baud !== kodBaud) {
-        void window.api.serial.open(selectedPort, kodBaud).catch((hata) => {
-          toastGoster(hata instanceof Error ? hata.message : 'Port açılamadı', 'hata')
-        })
-      }
-    }, 800)
-    return () => clearTimeout(zamanlayici)
-  }, [kodBaud, state.sketch.activeSketchPath, state.ready, selectBaud, toastGoster])
 
   const addBoardManagerUrl = useCallback(async (url: string) => {
     const urls = await window.api.arduinoCli.addBoardManagerUrl(url)
@@ -1929,39 +1830,6 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
   )
   const clearReveal = useCallback(() => dispatch({ type: 'build/revealHandled' }), [])
 
-  // ── seri port aksiyonları ──
-  const connectSerial = useCallback(async (port?: string) => {
-    const { selectedPort, selectedBaud } = stateRef.current.arduinoCli
-    const hedef = port ?? selectedPort
-    if (!hedef) return toastGoster('Önce üst çubuktan bir port seçin', 'hata')
-    try {
-      await window.api.serial.open(hedef, selectedBaud)
-    } catch (hata) {
-      toastGoster(hata instanceof Error ? hata.message : 'Port açılamadı', 'hata')
-    }
-  }, [toastGoster])
-
-  const disconnectSerial = useCallback(async (port?: string) => {
-    try {
-      await window.api.serial.close(port)
-    } catch (hata) {
-      toastGoster(hata instanceof Error ? hata.message : 'Port kapatılamadı', 'hata')
-    }
-  }, [toastGoster])
-
-  const writeSerial = useCallback(
-    async (data: string, lineEnding: LineEnding, port?: string) => {
-      try {
-        await window.api.serial.write(data, lineEnding, port)
-      } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : 'Veri gönderilemedi', 'hata')
-      }
-    },
-    [toastGoster]
-  )
-
-  const clearSerial = useCallback((port?: string) => dispatch({ type: 'serial/cleared', port }), [])
-
   const value = useMemo<AppStateBaglami>(
     () => ({
       state,
@@ -2026,11 +1894,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       uploadActive,
       cancelBuild,
       requestReveal,
-      clearReveal,
-      connectSerial,
-      disconnectSerial,
-      writeSerial,
-      clearSerial
+      clearReveal
     }),
     [
       state,
@@ -2095,11 +1959,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       uploadActive,
       cancelBuild,
       requestReveal,
-      clearReveal,
-      connectSerial,
-      disconnectSerial,
-      writeSerial,
-      clearSerial
+      clearReveal
     ]
   )
 

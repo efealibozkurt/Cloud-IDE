@@ -1,4 +1,5 @@
 import type { ReactElement, RefObject } from 'react'
+import { Check } from 'lucide-react'
 import cloudIcon from '../../assets/icon.png'
 import { useT } from '../../i18n'
 
@@ -17,8 +18,8 @@ interface AiYazimOverlayProps {
 }
 
 /**
- * Editör üzerinde GPU hızlandırmalı optik tarama ışını, parlayan imleç ucu,
- * üst ilerleme şeridi ve canlı yazım cam HUD kapsülünü gösterir.
+ * Editör üzerinde GPU hızlandırmalı optik tarama ışını, imleç ucu,
+ * üst ilerleme şeridi ve canlı yazım HUD kapsülünü gösterir.
  */
 function AiYazimOverlay({
   durum,
@@ -44,7 +45,7 @@ function AiYazimOverlay({
           <div className="ai-stream-edge-sheen" aria-hidden="true" />
           <div
             ref={viewportRef}
-            className="pointer-events-none absolute top-0 bottom-0 z-20 overflow-hidden"
+            className="pointer-events-none absolute bottom-0 top-0 z-20 overflow-hidden"
             aria-hidden="true"
           >
             <div ref={beamRef} className="ai-scan-beam" />
@@ -58,7 +59,7 @@ function AiYazimOverlay({
           data-durum={durum}
           role="status"
           aria-live="polite"
-          className="ai-stream-hud absolute right-6 top-3 z-30 flex items-center gap-2 rounded px-2.5 py-1 select-none"
+          className="ai-stream-hud absolute right-6 top-3 z-30 flex select-none items-center gap-2 rounded-panel px-2.5 py-1.5"
         >
           {durum === 'yaziyor' ? (
             <>
@@ -68,7 +69,7 @@ function AiYazimOverlay({
               </span>
               <div className="flex flex-col leading-tight">
                 <span className="text-[11.5px] font-medium">{t('Cloud AI yazıyor')}</span>
-                <span ref={sayacRef} className="ai-stream-hud-muted text-[10px] tabular-nums">
+                <span ref={sayacRef} className="ai-stream-hud-muted font-mono text-[10px] tabular-nums">
                   0 / {toplamDegisen} {t('satır')}
                 </span>
               </div>
@@ -76,27 +77,16 @@ function AiYazimOverlay({
                 type="button"
                 onClick={onAtla}
                 title={t('Yazım animasyonunu atla (Esc)')}
-                className="ai-stream-hud-btn ml-1 flex items-center gap-1.5 rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors"
+                className="ai-stream-hud-btn ml-1 flex items-center gap-1.5 rounded-control px-1.5 py-0.5 text-[11px] font-medium transition-colors"
               >
                 <span>{t('Atla')}</span>
-                <kbd className="ai-stream-hud-muted rounded bg-black/15 px-1 text-[9px] font-mono">Esc</kbd>
+                <kbd className="ai-stream-hud-muted rounded-[4px] border border-hairline px-1 font-mono text-[9.5px]">Esc</kbd>
               </button>
             </>
           ) : (
             <>
-              <span className="flex h-4 w-4 shrink-0 items-center justify-center text-emerald-400">
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center text-status-ok">
+                <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
               </span>
               <span className="text-[11.5px] font-medium">
                 {toplamDegisen > 0 ? t('{n} satır güncellendi', { n: toplamDegisen }) : t('Kod güncellendi')}

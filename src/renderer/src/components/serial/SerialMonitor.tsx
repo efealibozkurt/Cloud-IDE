@@ -1,50 +1,84 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement, type UIEvent } from 'react'
+import {
+  Download,
+  Maximize2,
+  Minimize2,
+  PanelBottom,
+  PanelRight,
+  Plus,
+  Send,
+  SlidersHorizontal,
+  Trash2,
+  X
+} from 'lucide-react'
 import { BOOTLOADER_DESENI, hataSatiriMi } from '@shared/seriTeshis'
 import type { LineEnding } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
+import { useSerialLines, useSerialStatus } from '../../state/SerialContext'
 import SerialPlotter from './SerialPlotter'
 import { YardimDugmesi } from '../common/YardimDugmesi'
 import { useOturumDurumu } from '../../hooks/useOturumDurumu'
 import { useI18n } from '../../i18n'
 import { AiDugmesi } from '../common/AiDugmesi'
+import { GIRDI_SINIFI, SECICI_SINIFI, Tus } from '../common/Tus'
 import { portAciklamasi } from '@shared/portTanima'
+import { cn } from '../../utils/cn'
 
-/** Her satır sabit yükseklikte tutulur (sanal liste hesaplarının basit kalması için satırlar kaydırılmaz) */
-const SATIR_YUKSEKLIGI = 18
-/** Görünür alanın dışında ekstra render edilen satır sayısı (hızlı kaydırmada beyaz an yaşanmasın diye) */
+const SATIR_YUKSEKLIGI = 19
 const ASIRI_RENDER = 15
-/** Birden çok port açıkken satır öneklerini ayırt etmek için dönüşümlü renkler */
-const PORT_RENKLERI = ['text-sky-400', 'text-amber-400', 'text-emerald-400', 'text-pink-400', 'text-orange-400', 'text-teal-400']
+const PORT_RENKLERI = ['text-accent-text', 'text-status-warn', 'text-status-ok', 'text-pink-400', 'text-orange-400', 'text-teal-400']
+const MAKRO_DEPO_ANAHTARI = 'cloud_ide_seri_makrolar'
+const VARSAYILAN_MAKROLAR = ['AT', 'STATUS', 'HELP', 'RESET']
+const textEncoder = new TextEncoder()
+
+function hexBicimi(metin: string): string {
+  const bytes = textEncoder.encode(metin)
+  return Array.from(bytes, (b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ')
+}
+
+function makrolariOku(): string[] {
+  try {
+    const ham = localStorage.getItem(MAKRO_DEPO_ANAHTARI)
+    if (!ham) return VARSAYILAN_MAKROLAR
+    const parsed = JSON.parse(ham) as unknown
+    if (Array.isArray(parsed)) {
+      return parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 12)
+    }
+  } catch {
+    // varsayılan makrolar kullanılır
+  }
+  return VARSAYILAN_MAKROLAR
+}
+
+function csvKacis(deger: string): string {
+  return `"${deger.replace(/"/g, '""')}"`
+}
 
 export type SeriGorunumKonumu = 'sag' | 'alt' | 'tam'
-/** Konum düğmelerinin hedefi; 'cik' tam ekrandan önceki yere döner */
 export type SeriHedef = SeriGorunumKonumu | 'cik'
 
 interface Props {
   konum: SeriGorunumKonumu
   onKonum: (hedef: SeriHedef) => void
-  /** Verilirse kapatma düğmesi gösterilir (alt panelde panelin kendi düğmesi vardır) */
   onKapat?: () => void
 }
 
-/**
- * Seri monitör; sağ panelde, alt panelde ya da tam ekranda gösterilir. Bağlantı, üst çubukta seçilen
- * port/baud üzerinden kurulur. 5000 satırlık tampon AppStateContext'te
- * tutulur (taşarsa baştan atılır). Satır listesi, binlerce satırda bile
- * akıcı kalması için sanallaştırılmış (virtualized) şekilde render edilir:
- * DOM'a yalnızca o an görünen satırlar + küçük bir taşma payı eklenir.
- */
 function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
   const { t, dil } = useI18n()
-  const { state, connectSerial, disconnectSerial, writeSerial, clearSerial, askDretAi } = useAppState()
+  const { state, askDretAi } = useAppState()
+  const { status: durum, connectSerial, disconnectSerial, writeSerial, clearSerial } = useSerialStatus()
+  const serialLines = useSerialLines()
   const [zamanDamgasi, setZamanDamgasi] = useOturumDurumu('seri.zamanDamgasi', false)
   const [otoKaydirma, setOtoKaydirma] = useOturumDurumu('seri.otoKaydirma', true)
   const [satirSonu, setSatirSonu] = useOturumDurumu<LineEnding>('seri.satirSonu', 'nl')
   const [bootloaderGizle, setBootloaderGizle] = useOturumDurumu('seri.bootloaderGizle', false)
+  const [hexModu, setHexModu] = useOturumDurumu('seri.hexModu', false)
+  const [makrolar, setMakrolar] = useState<string[]>(makrolariOku)
+  const [yeniMakroAcik, setYeniMakroAcik] = useState(false)
+  const [yeniMakroMetin, setYeniMakroMetin] = useState('')
   const [mesaj, setMesaj] = useOturumDurumu('seri.mesaj', '')
   const [sekme, setSekme] = useOturumDurumu<string>('seri.sekme', 'hepsi')
   const [gorunum, setGorunum] = useOturumDurumu<'metin' | 'grafik' | 'ikisi'>('seri.gorunum', 'metin')
-  // Yan yana görünüm yalnızca tam ekranda sığar
   const etkinGorunum = gorunum === 'ikisi' && konum !== 'tam' ? 'metin' : gorunum
   const gondermeRef = useRef<HTMLInputElement>(null)
   const [portSecimiAcik, setPortSecimiAcik] = useState(false)
@@ -54,25 +88,20 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
   const [containerYuksekligi, setContainerYuksekligi] = useState(240)
   const kaydirmaRef = useRef<HTMLDivElement>(null)
 
-  const durum = state.serial.status
-  /** Bağlantısı kopan ve geri gelince kendiliğinden açılacak port */
   const beklenenPort = durum.reconnecting?.[0] ?? null
   const portlar = durum.portlar
-  // Seçili sekmedeki port kapandıysa "tümü" görünümüne dön
   const aktifSekme = sekme !== 'hepsi' && !portlar.some((p) => p.port === sekme) ? 'hepsi' : sekme
-  // Veri gönderme ve kesme işlemlerinin hedefi: seçili port; "tümü"nde birincil (en son açılan) port
   const hedefPort = aktifSekme === 'hepsi' ? durum.port : aktifSekme
   const hedefBaud = portlar.find((p) => p.port === hedefPort)?.baud ?? durum.baud
   const kisaAd = (port: string): string => port.replace(/^\/dev\//, '')
-  // "Port ekle" için henüz bağlanmamış portlar
   const eklenebilirPortlar = state.arduinoCli.ports.filter((p) => !portlar.some((a) => a.port === p.address))
 
   const gorunurSatirlar = useMemo(
     () =>
-      state.serial.lines.filter(
+      serialLines.filter(
         (s) => (aktifSekme === 'hepsi' || s.port === aktifSekme) && !(bootloaderGizle && BOOTLOADER_DESENI.test(s.text))
       ),
-    [state.serial.lines, bootloaderGizle, aktifSekme]
+    [serialLines, bootloaderGizle, aktifSekme]
   )
 
   const gorunurSatirlarMetin = useMemo(() => gorunurSatirlar.map((s) => s.text), [gorunurSatirlar])
@@ -94,14 +123,12 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
     }
   }, [gorunurSatirlar, otoKaydirma, etkinGorunum])
 
-  // Tam ekrana geçince klavye odağı arkadaki editörde kalmasın
   useEffect(() => {
     if (konum !== 'tam') return
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     gondermeRef.current?.focus()
   }, [konum])
 
-  // Görünüm seçenekleri menüsü dışarı tıklayınca kapanır
   useEffect(() => {
     if (!secenekAcik) return
     const disTik = (e: MouseEvent): void => {
@@ -111,7 +138,6 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
     return () => document.removeEventListener('mousedown', disTik)
   }, [secenekAcik])
 
-  // Kullanıcı yukarı kaydırınca otomatik kaydırma kendiliğinden kapanır
   const kaydirmaDegisti = (e: UIEvent<HTMLDivElement>): void => {
     const el = e.currentTarget
     setScrollTop(el.scrollTop)
@@ -125,12 +151,47 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
     setMesaj('')
   }
 
+  const makroKaydet = (liste: string[]): void => {
+    setMakrolar(liste)
+    try {
+      localStorage.setItem(MAKRO_DEPO_ANAHTARI, JSON.stringify(liste))
+    } catch {
+      // yalnızca oturum boyunca tutulur
+    }
+  }
+
+  const makroEkle = (): void => {
+    const temiz = yeniMakroMetin.trim()
+    if (!temiz || makrolar.includes(temiz) || makrolar.length >= 12) return
+    makroKaydet([...makrolar, temiz])
+    setYeniMakroMetin('')
+    setYeniMakroAcik(false)
+  }
+
+  const disaAktar = (tur: 'csv' | 'txt'): void => {
+    if (gorunurSatirlar.length === 0) return
+    const icerik =
+      tur === 'csv'
+        ? [
+            'timestamp,port,data',
+            ...gorunurSatirlar.map((s) => `${csvKacis(new Date(s.timestamp).toISOString())},${csvKacis(s.port)},${csvKacis(s.text)}`)
+          ].join('\n')
+        : gorunurSatirlar
+            .map((s) => `[${new Date(s.timestamp).toISOString()}] [${kisaAd(s.port)}] ${s.text}`)
+            .join('\n')
+    const blob = new Blob([icerik], { type: tur === 'csv' ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `seri-log-${new Date().toISOString().replace(/[:.]/g, '-')}.${tur}`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
   const sorAiya = (): void => {
     if (gorunurSatirlar.length === 0) return
     const son = gorunurSatirlar.slice(-60)
-    const metin = son
-      .map((s) => `${portlar.length > 1 ? `[${kisaAd(s.port)}] ` : ''}${s.text}`)
-      .join('\n')
+    const metin = son.map((s) => `${portlar.length > 1 ? `[${kisaAd(s.port)}] ` : ''}${s.text}`).join('\n')
     const baglam = [
       hedefPort ? `Port: ${hedefPort}${hedefBaud ? ` @ ${hedefBaud} baud` : ''}` : null,
       state.arduinoCli.selectedFqbn ? `Kart: ${state.arduinoCli.selectedFqbn}` : null
@@ -152,9 +213,9 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
   const gorunenDilim = gorunurSatirlar.slice(baslangicIndex, bitisIndex)
 
   const metinAlani = (
-    <div ref={kaydirmaRef} onScroll={kaydirmaDegisti} className="min-w-0 flex-1 overflow-auto p-1.5 font-mono">
+    <div ref={kaydirmaRef} onScroll={kaydirmaDegisti} className="min-w-0 flex-1 overflow-auto bg-inset px-3 py-2 font-mono text-[11.5px]">
       {gorunurSatirlar.length === 0 && (
-        <p className="text-gray-600">
+        <p className="font-sans text-[12px] text-ink-muted">
           {durum.open ? t('Veri bekleniyor...') : t("Bağlanmak için üst çubuktan bir port seçip 'Bağlan'a tıklayın.")}
         </p>
       )}
@@ -174,19 +235,22 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
                   height: SATIR_YUKSEKLIGI,
                   lineHeight: `${SATIR_YUKSEKLIGI}px`
                 }}
-                className={`whitespace-nowrap ${hataMi ? 'text-red-400' : bootloaderMu ? 'text-gray-600' : 'text-gray-300'}`}
+                className={cn(
+                  'whitespace-nowrap',
+                  hataMi ? 'text-status-err' : bootloaderMu ? 'text-ink-muted' : 'text-ink'
+                )}
               >
                 {zamanDamgasi && (
-                  <span className="mr-2 text-gray-600">
+                  <span className="mr-2 tabular-nums text-ink-muted">
                     {new Date(satir.timestamp).toLocaleTimeString(dil === 'en' ? 'en-US' : 'tr-TR')}
                   </span>
                 )}
                 {aktifSekme === 'hepsi' && portlar.length > 1 && (
-                  <span className={`mr-2 ${PORT_RENKLERI[Math.max(0, portlar.findIndex((p) => p.port === satir.port)) % PORT_RENKLERI.length]}`}>
+                  <span className={cn('mr-2', PORT_RENKLERI[Math.max(0, portlar.findIndex((p) => p.port === satir.port)) % PORT_RENKLERI.length])}>
                     [{kisaAd(satir.port)}]
                   </span>
                 )}
-                {satir.text}
+                {hexModu ? hexBicimi(satir.text) : satir.text}
               </div>
             )
           })}
@@ -198,30 +262,45 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
   const konumDugmeleri = (
     <div className="flex items-center gap-0.5">
       {konum === 'tam' ? (
-        <KonumDugmesi ad={t('Tam ekrandan çık (Esc)')} onClick={() => onKonum('cik')} yol="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+        <KonumDugmesi ad={t('Tam ekrandan çık (Esc)')} onClick={() => onKonum('cik')}>
+          <Minimize2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+        </KonumDugmesi>
       ) : (
         <>
           {konum === 'alt' ? (
-            <KonumDugmesi ad={t('Sağ panele taşı')} onClick={() => onKonum('sag')} yol="M3 4h18v16H3zM14 4v16" />
+            <KonumDugmesi ad={t('Sağ panele taşı')} onClick={() => onKonum('sag')}>
+              <PanelRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </KonumDugmesi>
           ) : (
-            <KonumDugmesi ad={t('Alt panele taşı')} onClick={() => onKonum('alt')} yol="M3 4h18v16H3zM3 14h18" />
+            <KonumDugmesi ad={t('Alt panele taşı')} onClick={() => onKonum('alt')}>
+              <PanelBottom className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </KonumDugmesi>
           )}
-          <KonumDugmesi ad={t('Tam ekran')} onClick={() => onKonum('tam')} yol="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          <KonumDugmesi ad={t('Tam ekran')} onClick={() => onKonum('tam')}>
+            <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </KonumDugmesi>
         </>
       )}
       {konum !== 'alt' && <YardimDugmesi konu="seri" />}
-      {onKapat && <KonumDugmesi ad={t('Seri monitörü kapat')} onClick={onKapat} yol="M18 6 6 18M6 6l12 12" />}
+      {onKapat && (
+        <KonumDugmesi ad={t('Seri monitörü kapat')} onClick={onKapat}>
+          <X className="h-3.5 w-3.5" strokeWidth={1.85} />
+        </KonumDugmesi>
+      )}
     </div>
   )
 
   return (
-    <div className="flex h-full flex-col text-xs">
-      <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1.5 border-b border-panel-border px-2 py-1.5">
+    <div className="flex h-full flex-col bg-surface text-[12px]">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-hairline bg-chrome px-2.5 py-1.5">
         <span className="flex min-w-0 items-center gap-1.5">
           <span
-            className={`h-2 w-2 shrink-0 rounded-full ${durum.open ? 'bg-emerald-500' : beklenenPort ? 'animate-pulse bg-amber-500' : 'bg-gray-600'}`}
+            className={cn(
+              'h-2 w-2 shrink-0 rounded-full',
+              durum.open ? 'bg-status-ok' : beklenenPort ? 'animate-pulse bg-status-warn' : 'bg-ink-muted opacity-50'
+            )}
           />
-          <span className="truncate text-gray-300">
+          <span className="truncate text-[11.5px] font-medium text-ink-secondary">
             {durum.open
               ? portlar.length > 1
                 ? t('{n} port bağlı', { n: portlar.length })
@@ -237,14 +316,15 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
           <SimgeDugmesi
             ad={t('Port ekle')}
             ipucu={t('Başka bir portu da bağla (diğer bağlantılar açık kalır)')}
-            yol="M12 5v14M5 12h14"
             onClick={() => setPortSecimiAcik((a) => !a)}
             disabled={durum.temporarilyClosedForUpload}
             etkin={portSecimiAcik}
-          />
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </SimgeDugmesi>
         )}
         <div className="flex-1" />
-        <button
+        <Tus
           onClick={() =>
             durum.open
               ? void disconnectSerial(hedefPort ?? undefined)
@@ -254,7 +334,7 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
           }
           disabled={durum.temporarilyClosedForUpload}
           title={!durum.open && beklenenPort ? t('Kart yeniden takılınca port aynı hızla kendiliğinden açılır') : undefined}
-          className="h-6 shrink-0 rounded border border-panel-border px-2 text-gray-200 hover:enabled:bg-panel-border disabled:opacity-50"
+          className="h-6 px-2 text-[11px]"
         >
           {!durum.open
             ? beklenenPort
@@ -263,19 +343,22 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
             : portlar.length > 1
               ? `${kisaAd(hedefPort ?? '')} ${t('kes')}`
               : t('Bağlantıyı kes')}
-        </button>
+        </Tus>
         {konum === 'sag' && konumDugmeleri}
-        {/* Dar sağ panelde ikinci satır; geniş görünümlerde hepsi tek satıra sığar */}
-        {konum === 'sag' ? <div className="h-0 basis-full" /> : <span className="mx-0.5 h-4 w-px bg-panel-border" />}
-        <div role="tablist" aria-label={t('Görünüm')} className="flex gap-0.5 rounded-[5px] border border-panel-border bg-panel p-0.5">
+        {konum === 'sag' ? <div className="h-0 basis-full" /> : <span className="mx-0.5 h-4 w-px bg-hairline" />}
+        <div role="tablist" aria-label={t('Görünüm')} className="flex gap-0.5 rounded-control border border-hairline bg-inset p-0.5">
           {(konum === 'tam' ? (['metin', 'grafik', 'ikisi'] as const) : (['metin', 'grafik'] as const)).map((g) => (
             <button
               key={g}
+              type="button"
               role="tab"
               aria-selected={etkinGorunum === g}
               onClick={() => setGorunum(g)}
               title={g === 'grafik' ? t('Gelen sayıları canlı grafik olarak çiz') : g === 'ikisi' ? t('Metin ve grafiği yan yana göster') : t('Satırları metin olarak göster')}
-              className={`rounded-[3px] px-2 py-0.5 text-[11px] ${etkinGorunum === g ? 'bg-white/[0.12] text-gray-100' : 'text-gray-500 hover:text-gray-200'}`}
+              className={cn(
+                'rounded-[4px] px-2 py-0.5 text-[11px] font-medium transition-colors',
+                etkinGorunum === g ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink-secondary'
+              )}
             >
               {g === 'metin' ? t('Metin') : g === 'grafik' ? t('Grafik') : t('İkisi')}
             </button>
@@ -287,18 +370,42 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
         </AiDugmesi>
         <SimgeDugmesi
           ad={t('Temizle')}
-          yol="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"
           onClick={() => clearSerial(aktifSekme === 'hepsi' ? undefined : aktifSekme)}
-        />
+        >
+          <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+        </SimgeDugmesi>
+        <SimgeDugmesi
+          ad={t('CSV indir')}
+          ipucu={t('Görünür satırları CSV olarak dışa aktar')}
+          disabled={gorunurSatirlar.length === 0}
+          onClick={() => disaAktar('csv')}
+        >
+          <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+        </SimgeDugmesi>
+        <button
+          type="button"
+          onClick={() => setHexModu(!hexModu)}
+          aria-pressed={hexModu}
+          title={t('ASCII / HEX görünümü arasında geçiş yap')}
+          className={cn(
+            'flex h-6 shrink-0 items-center rounded-control border px-1.5 font-mono text-[10.5px] font-semibold transition-colors',
+            hexModu
+              ? 'border-accent-border bg-accent-soft text-accent-text'
+              : 'border-hairline text-ink-muted hover:bg-hover hover:text-ink'
+          )}
+        >
+          HEX
+        </button>
         <div ref={secenekRef} className="relative">
           <SimgeDugmesi
             ad={t('Görünüm seçenekleri')}
-            yol="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"
             onClick={() => setSecenekAcik((a) => !a)}
             etkin={secenekAcik}
-          />
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </SimgeDugmesi>
           {secenekAcik && (
-            <div className="absolute right-0 top-full z-30 mt-1 w-52 rounded border border-panel-border bg-panel-light py-1 shadow-lg">
+            <div className="absolute right-0 top-full z-30 mt-1.5 w-56 rounded-panel border border-strong bg-elevated p-1 shadow-popover">
               {(
                 [
                   [t('Otomatik kaydır'), otoKaydirma, setOtoKaydirma],
@@ -306,8 +413,8 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
                   [t('Açılış mesajlarını gizle'), bootloaderGizle, setBootloaderGizle]
                 ] as const
               ).map(([ad, deger, ayarla]) => (
-                <label key={ad} className="flex cursor-pointer items-center gap-2 px-2.5 py-1 text-gray-300 hover:bg-white/[0.06]">
-                  <input type="checkbox" checked={deger} onChange={(e) => ayarla(e.target.checked)} />
+                <label key={ad} className="flex cursor-pointer items-center gap-2 rounded-[4px] px-2.5 py-1.5 text-[12px] text-ink-secondary hover:bg-hover hover:text-ink">
+                  <input type="checkbox" checked={deger} onChange={(e) => ayarla(e.target.checked)} className="accent-accent" />
                   {ad}
                 </label>
               ))}
@@ -323,50 +430,52 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
       </div>
 
       {portSecimiAcik && durum.open && (
-        <div role="group" aria-label={t('Eklenecek port')} className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-panel-border px-2 py-1.5">
+        <div role="group" aria-label={t('Eklenecek port')} className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-hairline bg-surface px-2.5 py-1.5">
           {eklenebilirPortlar.length === 0 ? (
-            <span className="text-gray-500">{t('Bağlanacak başka port yok. Kartı takınca burada görünür.')}</span>
+            <span className="text-ink-muted">{t('Bağlanacak başka port yok. Kartı takınca burada görünür.')}</span>
           ) : (
             <>
-              <span className="text-gray-500">{t('Eklenecek port ({baud} baud):', { baud: state.arduinoCli.selectedBaud })}</span>
+              <span className="text-ink-muted">{t('Eklenecek port ({baud} baud):', { baud: state.arduinoCli.selectedBaud })}</span>
               {eklenebilirPortlar.map((p) => (
-                <button
+                <Tus
                   key={p.address}
                   onClick={() => {
                     setPortSecimiAcik(false)
                     setSekme('hepsi')
                     void connectSerial(p.address)
                   }}
-                  className="rounded border border-panel-border bg-panel px-2 py-0.5 text-gray-200 hover:bg-panel-border"
+                  className="h-6 text-[11px]"
                 >
-                  {kisaAd(p.address)}
-                  <span className="ml-1 text-gray-500">{t(portAciklamasi(p))}</span>
-                </button>
+                  <span className="font-mono">{kisaAd(p.address)}</span>
+                  <span className="text-ink-muted">{t(portAciklamasi(p))}</span>
+                </Tus>
               ))}
             </>
           )}
-          <button onClick={() => setPortSecimiAcik(false)} className="ml-auto text-gray-500 hover:text-gray-200">
+          <button type="button" onClick={() => setPortSecimiAcik(false)} className="ml-auto text-[11px] text-ink-muted hover:text-ink">
             {t('Vazgeç')}
           </button>
         </div>
       )}
 
       {portlar.length > 1 && (
-        <div role="tablist" aria-label={t('Seri portlar')} className="flex shrink-0 items-center gap-1 border-b border-panel-border px-2 py-1">
+        <div role="tablist" aria-label={t('Seri portlar')} className="flex shrink-0 items-center gap-1 border-b border-hairline bg-surface px-2.5 py-1">
           {['hepsi', ...portlar.map((p) => p.port)].map((id) => {
             const secili = id === aktifSekme
             const sira = portlar.findIndex((p) => p.port === id)
             return (
               <button
                 key={id}
+                type="button"
                 role="tab"
                 aria-selected={secili}
                 onClick={() => setSekme(id)}
-                className={`flex h-6 items-center gap-1.5 rounded-[4px] px-2 transition-colors ${
-                  secili ? 'bg-white/[0.08] text-gray-100' : 'text-gray-500 hover:text-gray-200'
-                }`}
+                className={cn(
+                  'flex h-6 items-center gap-1.5 rounded-control px-2 font-mono text-[11px] transition-colors',
+                  secili ? 'bg-accent-soft text-accent-text' : 'text-ink-muted hover:bg-hover hover:text-ink'
+                )}
               >
-                {id !== 'hepsi' && <span className={`h-1.5 w-1.5 rounded-full bg-current ${PORT_RENKLERI[sira % PORT_RENKLERI.length]}`} aria-hidden="true" />}
+                {id !== 'hepsi' && <span className={cn('h-1.5 w-1.5 rounded-full bg-current', PORT_RENKLERI[sira % PORT_RENKLERI.length])} aria-hidden="true" />}
                 {id === 'hepsi' ? t('Tümü') : `${kisaAd(id)} @ ${portlar[sira].baud}`}
               </button>
             )
@@ -377,13 +486,80 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
       <div className="flex min-h-0 flex-1">
         {etkinGorunum !== 'grafik' && metinAlani}
         {etkinGorunum !== 'metin' && (
-          <div className={`min-h-0 min-w-0 flex-1 ${etkinGorunum === 'ikisi' ? 'border-l border-panel-border' : ''}`}>
+          <div className={cn('min-h-0 min-w-0 flex-1', etkinGorunum === 'ikisi' && 'border-l border-hairline')}>
             <SerialPlotter satirlar={gorunurSatirlarMetin} />
           </div>
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5 border-t border-panel-border p-1.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-1 border-t border-hairline bg-surface px-2 py-1">
+        {makrolar.map((m) => (
+          <span key={m} className="group inline-flex items-center rounded-control border border-hairline bg-elevated">
+            <button
+              type="button"
+              disabled={!durum.open}
+              onClick={() => void writeSerial(m, satirSonu, hedefPort ?? undefined)}
+              title={t('Tek tıkla gönder: {cmd}', { cmd: m })}
+              className="h-5 px-2 font-mono text-[10.5px] text-ink-secondary transition-colors hover:enabled:text-ink disabled:opacity-45"
+            >
+              {m}
+            </button>
+            <button
+              type="button"
+              onClick={() => makroKaydet(makrolar.filter((x) => x !== m))}
+              aria-label={t('{cmd} makrosunu sil', { cmd: m })}
+              className="flex h-5 w-4 items-center justify-center rounded-r-[4px] text-ink-muted opacity-50 transition-opacity hover:bg-hover hover:text-status-err group-hover:opacity-100"
+            >
+              <X className="h-2.5 w-2.5" />
+            </button>
+          </span>
+        ))}
+        {yeniMakroAcik ? (
+          <span className="inline-flex items-center gap-1">
+            <input
+              autoFocus
+              value={yeniMakroMetin}
+              onChange={(e) => setYeniMakroMetin(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') makroEkle()
+                if (e.key === 'Escape') setYeniMakroAcik(false)
+              }}
+              placeholder={t('Komut (ör. AT+RST)')}
+              className={cn(GIRDI_SINIFI, 'h-5 w-28 px-1.5 font-mono text-[10.5px]')}
+            />
+            <button
+              type="button"
+              onClick={makroEkle}
+              className="h-5 rounded-control bg-accent px-1.5 text-[10.5px] font-medium text-white"
+            >
+              {t('Ekle')}
+            </button>
+          </span>
+        ) : (
+          makrolar.length < 12 && (
+            <button
+              type="button"
+              onClick={() => setYeniMakroAcik(true)}
+              title={t('Yeni hızlı komut ekle')}
+              aria-label={t('Yeni makro ekle')}
+              className="flex h-5 w-5 items-center justify-center rounded-control border border-dashed border-hairline text-ink-muted transition-colors hover:border-strong hover:text-ink"
+            >
+              <Plus className="h-3 w-3" />
+            </button>
+          )
+        )}
+        <div className="flex-1" />
+        <button
+          type="button"
+          disabled={gorunurSatirlar.length === 0}
+          onClick={() => disaAktar('txt')}
+          className="text-[10.5px] text-ink-muted transition-colors hover:enabled:text-ink disabled:opacity-40"
+        >
+          {t('TXT indir')}
+        </button>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1.5 border-t border-hairline bg-chrome p-2">
         <input
           ref={gondermeRef}
           value={mesaj}
@@ -391,36 +567,37 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
           onKeyDown={(e) => e.key === 'Enter' && gonder()}
           disabled={!durum.open}
           placeholder={durum.open ? t('Gönderilecek veri...') : t('Bağlanmadan veri gönderilemez')}
-          className="min-w-0 flex-1 rounded border border-panel-border bg-panel px-2 py-1 text-gray-200 outline-none disabled:opacity-50"
+          className={cn(GIRDI_SINIFI, 'min-w-0 flex-1 font-mono')}
         />
         <select
           value={satirSonu}
           onChange={(e) => setSatirSonu(e.target.value as LineEnding)}
-          className="rounded border border-panel-border bg-panel px-1 py-1 text-gray-300"
+          className={cn(SECICI_SINIFI, 'font-mono text-[11px]')}
         >
           <option value="none">{t('Satır sonu yok')}</option>
           <option value="nl">NL</option>
           <option value="cr">CR</option>
           <option value="nlcr">NL+CR</option>
         </select>
-        <button
-          onClick={gonder}
-          disabled={!durum.open}
-          className="rounded border border-panel-border bg-panel px-2 py-1 text-gray-300 hover:enabled:bg-panel-border disabled:opacity-50"
-        >
-          {t('Gönder')}
-        </button>
+        <Tus tur="birincil" onClick={gonder} disabled={!durum.open}>
+          <Send className="h-3 w-3" strokeWidth={2} />
+          <span>{t('Gönder')}</span>
+        </Tus>
       </div>
     </div>
   )
 }
 
-function KonumDugmesi({ ad, yol, onClick }: { ad: string; yol: string; onClick: () => void }): ReactElement {
+function KonumDugmesi({ ad, onClick, children }: { ad: string; onClick: () => void; children: ReactElement }): ReactElement {
   return (
-    <button onClick={onClick} title={ad} aria-label={ad} className="flex h-6 w-6 items-center justify-center rounded text-gray-500 hover:bg-panel-border hover:text-gray-200">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d={yol} />
-      </svg>
+    <button
+      type="button"
+      onClick={onClick}
+      title={ad}
+      aria-label={ad}
+      className="flex h-6 w-6 items-center justify-center rounded-control text-ink-muted transition-[color,background-color] duration-150 hover:bg-hover hover:text-ink"
+    >
+      {children}
     </button>
   )
 }
@@ -428,30 +605,32 @@ function KonumDugmesi({ ad, yol, onClick }: { ad: string; yol: string; onClick: 
 function SimgeDugmesi({
   ad,
   ipucu,
-  yol,
   onClick,
   disabled,
-  etkin
+  etkin,
+  children
 }: {
   ad: string
   ipucu?: string
-  yol: string
   onClick: () => void
   disabled?: boolean
   etkin?: boolean
+  children: ReactElement
 }): ReactElement {
   return (
     <button
+      type="button"
       onClick={onClick}
       disabled={disabled}
       title={ipucu ?? ad}
       aria-label={ad}
       aria-expanded={etkin}
-      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded border border-panel-border text-gray-300 hover:enabled:bg-panel-border disabled:opacity-50 ${etkin ? 'bg-white/[0.12]' : ''}`}
+      className={cn(
+        'flex h-6 w-6 shrink-0 items-center justify-center rounded-control border border-hairline text-ink-secondary transition-[color,background-color,border-color] duration-150 hover:enabled:bg-hover hover:enabled:text-ink disabled:opacity-45',
+        etkin && 'border-accent-border bg-accent-soft text-accent-text'
+      )}
     >
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d={yol} />
-      </svg>
+      {children}
     </button>
   )
 }

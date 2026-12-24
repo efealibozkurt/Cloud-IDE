@@ -1,9 +1,12 @@
 import { useEffect, useState, type ReactElement, type KeyboardEvent, type MouseEvent } from 'react'
+import { ChevronRight, FileCode2, FolderOpen, FolderPlus, LayoutTemplate, Plus, X } from 'lucide-react'
 import { useAppState } from '../../state/AppStateContext'
 import SablonSihirbazi from './SablonSihirbazi'
 import type { SketchInfo } from '@shared/types'
 import { ayniDosyaMi } from '../../utils/paths'
 import { useT } from '../../i18n'
+import { Tus } from '../common/Tus'
+import { cn } from '../../utils/cn'
 
 interface BaglamMenusu {
   x: number
@@ -16,11 +19,9 @@ interface BaglamMenusu {
 }
 
 /**
- * Sol panelin "Gezgin" sekmesi: çalışma alanındaki sketch projelerini
- * VS Code Gezgini gibi düz bir ağaç olarak listeler. Proje satırı chevron +
- * klasör adı, dosyalar bir seviye girintili satırlardır. Aktif derleme hedefi
- * sol kenardaki ince çizgiyle gösterilir; aksiyonlar hover'da ya da sağ tık
- * menüsünde çıkar.
+ * Sol panelin "Dosyalar" sekmesi: çalışma alanındaki sketch projelerini kutusuz,
+ * ince satır aralıklarıyla listeler. Aktif derleme hedefi sol kenardaki Cloud
+ * mavisi çizgiyle belirtilir.
  */
 function FileTree(): ReactElement {
   const t = useT()
@@ -51,11 +52,9 @@ function FileTree(): ReactElement {
 
   const { info, tabs, activeTabPath, workspaceSketches, activeSketchPath } = state.sketch
 
-  // Çalışma alanındaki projeler: workspaceSketches varsa onlar, yoksa mevcut info
   const projeler: SketchInfo[] = workspaceSketches.length > 0 ? workspaceSketches : info ? [info] : []
   const aktifYol = activeSketchPath || info?.folderPath || null
 
-  // Menü dışına tıklayınca / Esc ile kapat
   useEffect(() => {
     if (!menu) return
     const kapat = (): void => setMenu(null)
@@ -73,30 +72,28 @@ function FileTree(): ReactElement {
   if (projeler.length === 0) {
     return (
       <div className="flex flex-col gap-3 px-4 py-6">
-        <p className="text-[13px] text-gray-300">{t('Açık proje yok')}</p>
-        <p className="text-xs leading-relaxed text-gray-500">
-          {t('Yeni bir sketch oluşturun veya diskteki bir Arduino klasörünü açın.')}
-        </p>
-        <div className="flex flex-col gap-1.5">
-          <button
-            onClick={() => void newSketch()}
-            className="rounded bg-accent px-3 py-1.5 text-left text-xs font-medium text-white hover:bg-accent-hover"
-          >
+        <div className="flex h-9 w-9 items-center justify-center rounded-panel border border-hairline bg-elevated text-ink-muted">
+          <FolderOpen className="h-4 w-4" strokeWidth={1.7} />
+        </div>
+        <div>
+          <p className="text-[13px] font-medium text-ink">{t('Açık proje yok')}</p>
+          <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">
+            {t('Yeni bir sketch oluşturun veya diskteki bir Arduino klasörünü açın.')}
+          </p>
+        </div>
+        <div className="flex flex-col gap-1.5 pt-1">
+          <Tus tur="birincil" onClick={() => void newSketch()} className="h-8 justify-start px-3">
+            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
             {t('Yeni sketch')}
-          </button>
-          <button
-            onClick={() => setSablonAcik(true)}
-            data-tur="sablon"
-            className="rounded border border-panel-border px-3 py-1.5 text-left text-xs text-gray-300 hover:bg-white/5"
-          >
+          </Tus>
+          <Tus onClick={() => setSablonAcik(true)} data-tur="sablon" className="h-8 justify-start px-3">
+            <LayoutTemplate className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
             {t('Şablondan proje…')}
-          </button>
-          <button
-            onClick={() => void openSketchDialog()}
-            className="rounded border border-panel-border px-3 py-1.5 text-left text-xs text-gray-300 hover:bg-white/5"
-          >
+          </Tus>
+          <Tus tur="hayalet" onClick={() => void openSketchDialog()} className="h-8 justify-start border border-hairline px-3">
+            <FolderOpen className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
             {t('Klasör aç…')}
-          </button>
+          </Tus>
         </div>
         {sablonAcik && <SablonSihirbazi onKapat={() => setSablonAcik(false)} />}
       </div>
@@ -157,23 +154,20 @@ function FileTree(): ReactElement {
   }
 
   return (
-    <div className="flex h-full select-none flex-col text-[13px]">
+    <div className="flex h-full select-none flex-col text-[12.5px]">
       <div className="flex items-center justify-between px-3 py-1.5">
-        <span className="text-xs font-medium text-gray-400">{t('Projeler')}</span>
-        <div className="flex items-center">
-          <IkonButon
-            baslik={t('Çalışma alanına proje ekle')}
-            onClick={() => void addSketchToWorkspaceDialog()}
-          >
-            <FolderPlusIcon />
+        <span className="text-[11px] font-medium text-ink-muted">{t('Projeler')}</span>
+        <div className="flex items-center gap-0.5">
+          <IkonButon baslik={t('Çalışma alanına proje ekle')} onClick={() => void addSketchToWorkspaceDialog()}>
+            <FolderPlus className="h-3.5 w-3.5" strokeWidth={1.75} />
           </IkonButon>
           <span data-tur="sablon" className="flex">
             <IkonButon baslik={t('Şablondan proje (hazır, çalışan örnekler)')} onClick={() => setSablonAcik(true)}>
-              <TemplateIcon />
+              <LayoutTemplate className="h-3.5 w-3.5" strokeWidth={1.75} />
             </IkonButon>
           </span>
           <IkonButon baslik={t('Yeni sketch')} onClick={() => void newSketch()}>
-            <PlusIcon />
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.9} />
           </IkonButon>
         </div>
       </div>
@@ -184,38 +178,43 @@ function FileTree(): ReactElement {
           const daraltilmis = Boolean(daraltilmislar[proje.folderPath])
 
           return (
-            <div key={proje.folderPath}>
+            <div key={proje.folderPath} className="mb-0.5">
               <div
                 onClick={() => setActiveSketch(proje.folderPath)}
                 onContextMenu={(e) => menuAc(e, { tur: 'proje', folderPath: proje.folderPath })}
                 title={`${proje.folderPath}\n${t('Derleme hedefi olarak seçmek için tıklayın')}`}
-                className={`group relative flex h-6 cursor-pointer items-center gap-1 pl-1 pr-2 hover:bg-white/[0.05] ${
-                  aktif ? 'bg-white/[0.04]' : ''
-                }`}
+                className={cn(
+                  'group relative flex h-7 cursor-pointer items-center gap-1 pl-1.5 pr-2 transition-colors duration-150 hover:bg-hover',
+                  aktif && 'bg-hover'
+                )}
               >
-                {aktif && <span className="absolute inset-y-0 left-0 w-0.5 bg-accent" />}
+                {aktif && <span className="absolute inset-y-1 left-0 w-[2px] rounded-full bg-accent" />}
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation()
                     toggleDaralt(proje.folderPath)
                   }}
                   aria-label={daraltilmis ? t('Genişlet') : t('Daralt')}
-                  className="flex h-4 w-4 shrink-0 items-center justify-center text-gray-500 hover:text-gray-200"
+                  className="flex h-4 w-4 shrink-0 items-center justify-center text-ink-muted hover:text-ink"
                 >
-                  <ChevronIcon className={daraltilmis ? '-rotate-90' : ''} />
+                  <ChevronRight
+                    className={cn('h-3.5 w-3.5 transition-transform duration-150', !daraltilmis && 'rotate-90')}
+                    strokeWidth={1.9}
+                  />
                 </button>
-                <span className={`truncate ${aktif ? 'font-semibold text-gray-100' : 'text-gray-300'}`}>
+                <span className={cn('truncate text-[12.5px]', aktif ? 'font-semibold text-ink' : 'font-medium text-ink-secondary')}>
                   {proje.name}
                 </span>
-                <div className="ml-auto flex shrink-0 items-center opacity-0 group-hover:opacity-100">
+                <div className="ml-auto flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
                   <IkonButon baslik={t('Dosya ekle (.h, .cpp, .c)')} onClick={() => dosyaEklemeyiBaslat(proje.folderPath)}>
-                    <PlusIcon />
+                    <Plus className="h-3.5 w-3.5" strokeWidth={1.85} />
                   </IkonButon>
                   <IkonButon
                     baslik={projeler.length > 1 ? t('Çalışma alanından kaldır') : t('Sketch’i kapat')}
                     onClick={() => projeyiKapat(proje.folderPath)}
                   >
-                    <CloseIcon />
+                    <X className="h-3.5 w-3.5" strokeWidth={1.85} />
                   </IkonButon>
                 </div>
               </div>
@@ -239,9 +238,10 @@ function FileTree(): ReactElement {
                             anaDosya: dosya.isMainFile
                           })
                         }
-                        className={`group flex h-6 items-center pl-7 pr-2 ${
-                          sekmeAktif ? 'bg-white/[0.1] text-gray-50' : 'text-gray-400 hover:bg-white/[0.05] hover:text-gray-200'
-                        }`}
+                        className={cn(
+                          'group flex h-[26px] items-center pl-7 pr-2.5 transition-colors duration-100',
+                          sekmeAktif ? 'bg-accent-soft text-ink' : 'text-ink-secondary hover:bg-hover hover:text-ink'
+                        )}
                       >
                         {adlandiriliyor ? (
                           <input
@@ -256,23 +256,27 @@ function FileTree(): ReactElement {
                                 () => setYenidenAdlandirilanYol(null)
                               )
                             }
-                            className="w-full rounded-sm bg-panel px-1 text-[13px] text-gray-100 outline-none ring-1 ring-accent"
+                            className="h-5 w-full rounded-[4px] border border-accent-text bg-inset px-1.5 text-[12.5px] text-ink outline-none"
                           />
                         ) : (
                           <>
                             <button
+                              type="button"
                               onClick={() => void openFileInTab(dosya.path, dosya.name, dosya.isMainFile, proje.folderPath)}
                               onKeyDown={(e) => {
                                 if (e.key === 'F2' && !dosya.isMainFile) yenidenAdlandirmayiBaslat(dosya.path, dosya.name)
                                 if (e.key === 'Delete' && !dosya.isMainFile) handleSil(dosya.path, dosya.name, proje.folderPath)
                               }}
                               title={dosya.path}
-                              className="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                              className="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none"
                             >
-                              <FileIcon />
-                              <span className="truncate">{dosya.name}</span>
+                              <FileCode2
+                                className={cn('h-3.5 w-3.5 shrink-0', dosya.isMainFile ? 'text-accent-text' : 'text-ink-muted')}
+                                strokeWidth={1.7}
+                              />
+                              <span className="truncate font-mono text-[12px]">{dosya.name}</span>
                             </button>
-                            {kirli && <span className="ml-1 h-1.5 w-1.5 shrink-0 rounded-full bg-gray-300" title={t('Kaydedilmedi')} />}
+                            {kirli && <span className="ml-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-text" title={t('Kaydedilmedi')} />}
                           </>
                         )}
                       </div>
@@ -280,7 +284,7 @@ function FileTree(): ReactElement {
                   })}
 
                   {ekleniyorKlasor === proje.folderPath && (
-                    <div className="pl-7 pr-2 py-0.5">
+                    <div className="py-1 pl-7 pr-2">
                       <input
                         autoFocus
                         value={yeniDosyaAdi}
@@ -297,7 +301,7 @@ function FileTree(): ReactElement {
                             }
                           )
                         }
-                        className="w-full rounded-sm bg-panel px-1 py-0.5 text-[13px] text-gray-100 outline-none ring-1 ring-accent placeholder:text-gray-600"
+                        className="h-6 w-full rounded-[4px] border border-accent-text bg-inset px-1.5 text-[12px] text-ink outline-none placeholder:text-ink-muted"
                       />
                     </div>
                   )}
@@ -314,7 +318,7 @@ function FileTree(): ReactElement {
         <div
           role="menu"
           style={{ left: Math.max(4, Math.min(menu.x, window.innerWidth - 210)), top: Math.max(4, Math.min(menu.y, window.innerHeight - 230)) }}
-          className="fixed z-50 min-w-[190px] rounded border border-panel-border bg-panel-light py-1 text-xs text-gray-200 shadow-lg"
+          className="fixed z-50 min-w-[196px] rounded-panel border border-strong bg-elevated p-1 text-[12px] text-ink shadow-popover"
           onClick={(e) => e.stopPropagation()}
         >
           {menu.tur === 'proje' ? (
@@ -332,13 +336,14 @@ function FileTree(): ReactElement {
                       const bilgi = await window.api.sketch.saveAsDialog(klasor)
                       if (bilgi) await addSketchToWorkspace(bilgi)
                     } catch {
-                      // iletişim kutusu iptal edildi ya da kopyalanamadı; çalışma alanı olduğu gibi kalır
+                      // iletişim kutusu iptal edildi ya da kopyalanamadı
                     }
                   })()
                 }}
               >
                 {t('Farklı kaydet (kopya oluştur)…')}
               </MenuOgesi>
+              <div className="my-1 h-px bg-hairline" />
               <MenuOgesi onClick={() => { projeyiKapat(menu.folderPath); setMenu(null) }}>
                 {projeler.length > 1 ? t('Çalışma alanından kaldır') : t('Kapat')}
               </MenuOgesi>
@@ -376,10 +381,11 @@ function MenuOgesi({
 }): ReactElement {
   return (
     <button
+      type="button"
       role="menuitem"
       disabled={devreDisi}
       onClick={onClick}
-      className="block w-full px-3 py-1 text-left hover:bg-white/10 disabled:cursor-default disabled:text-gray-600 disabled:hover:bg-transparent"
+      className="block w-full rounded-[4px] px-2.5 py-1.5 text-left text-ink-secondary transition-colors duration-100 hover:enabled:bg-hover hover:enabled:text-ink disabled:cursor-default disabled:opacity-40"
     >
       {children}
     </button>
@@ -397,83 +403,17 @@ function IkonButon({
 }): ReactElement {
   return (
     <button
+      type="button"
       title={baslik}
       aria-label={baslik}
       onClick={(e) => {
         e.stopPropagation()
         onClick()
       }}
-      className="flex h-5 w-5 items-center justify-center rounded text-gray-400 hover:bg-white/10 hover:text-gray-100"
+      className="flex h-6 w-6 items-center justify-center rounded-control text-ink-muted transition-[color,background-color] duration-150 hover:bg-hover hover:text-ink"
     >
       {children}
     </button>
-  )
-}
-
-const svgOrtak = {
-  width: 14,
-  height: 14,
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 2,
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const
-}
-
-function ChevronIcon({ className = '' }: { className?: string }): ReactElement {
-  return (
-    <svg {...svgOrtak} width={12} height={12} className={`transition-transform ${className}`}>
-      <polyline points="6 9 12 15 18 9" />
-    </svg>
-  )
-}
-
-function FileIcon(): ReactElement {
-  return (
-    <svg {...svgOrtak} width={13} height={13} className="shrink-0 text-gray-500">
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-      <polyline points="14 3 14 8 19 8" />
-    </svg>
-  )
-}
-
-function TemplateIcon(): ReactElement {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="3" width="7" height="7" rx="1" />
-      <rect x="14" y="3" width="7" height="7" rx="1" />
-      <rect x="3" y="14" width="7" height="7" rx="1" />
-      <path d="M17.5 14v7M14 17.5h7" />
-    </svg>
-  )
-}
-
-function PlusIcon(): ReactElement {
-  return (
-    <svg {...svgOrtak}>
-      <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </svg>
-  )
-}
-
-function FolderPlusIcon(): ReactElement {
-  return (
-    <svg {...svgOrtak}>
-      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-      <line x1="12" y1="11" x2="12" y2="17" />
-      <line x1="9" y1="14" x2="15" y2="14" />
-    </svg>
-  )
-}
-
-function CloseIcon(): ReactElement {
-  return (
-    <svg {...svgOrtak}>
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
   )
 }
 

@@ -1,19 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { ChevronDown, ChevronUp, Cpu, RefreshCw, Search, X } from 'lucide-react'
 import type { PlatformSearchResult } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
 import { useT } from '../../i18n'
 import { kartRengi, platformGorseli } from '../../utils/boardImages'
 import BoardThumb from '../common/BoardThumb'
+import { BrandLogo } from '../common/BrandLogo'
 import SegmentKontrol from '../common/SegmentKontrol'
-import { EylemSatiri, KurulumGunlugu, Led, SECICI_SINIFI, Tus } from '../common/Tus'
+import { EylemSatiri, GIRDI_SINIFI, KurulumGunlugu, Led, SECICI_SINIFI, Tus } from '../common/Tus'
+import { cn } from '../../utils/cn'
 
 type SekmeTuru = 'tumu' | 'kurulu'
 
+function platformBrandId(id: string): string | null {
+  const k = id.toLowerCase()
+  if (k.startsWith('arduino:')) return 'arduino'
+  if (k.startsWith('esp32:') || k.startsWith('esp8266:')) return 'espressif'
+  if (k.includes('rp2040') || k.includes('raspberry')) return 'raspberrypi'
+  return null
+}
+
 /**
- * Sol panelin "Kart Yöneticisi" sekmesi:
- * - Tümü: Tüm çekirdek (core) kataloğunda arama, kurulum ve ek board manager URL yönetimi
- * - Kurulu: Yalnızca bilgisayarda kurulu kart çekirdeklerini ve modellerini listeleme, güncelleme ve kaldırma
+ * Sol panelin "Kart yöneticisi" sekmesi: kutusuz hairline liste,
+ * doğrulanmış marka rozetleri (Arduino, Espressif, Raspberry Pi).
  */
 function BoardManager(): ReactElement {
   const t = useT()
@@ -59,8 +69,6 @@ function BoardManager(): ReactElement {
     })
   }, [])
 
-  // Otorite kaynak listCores() (Aşama 2'de main'den yüklenir); arama
-  // sonuçlarını bu listeyle çaprazlayıp gerçek kurulu sürümü gösteriyoruz
   const kuruluMap = useMemo(
     () => new Map(state.arduinoCli.platforms.map((p) => [p.id, p])),
     [state.arduinoCli.platforms]
@@ -79,13 +87,11 @@ function BoardManager(): ReactElement {
     [katalog, kuruluMap]
   )
 
-  // Katalog eşleme haritası (kurulu kartlarda sürüm seçebilmek için)
   const katalogMap = useMemo(
     () => new Map(katalog.map((k) => [k.id, k])),
     [katalog]
   )
 
-  // Kurulu kartlar için anlık arama/süzme (platform adı, sağlayıcı veya desteklenen kart isimleri)
   const filtrelenmisKuruluPlatformlar = useMemo(() => {
     const q = kuruluArama.trim().toLowerCase()
     if (!q) return state.arduinoCli.platforms
@@ -166,16 +172,21 @@ function BoardManager(): ReactElement {
   }
 
   if (!cliHazir) {
-    return <p className="p-3 text-xs text-gray-500">{t('arduino-cli hazır olmadan Kart Yöneticisi kullanılamaz.')}</p>
+    return (
+      <div className="flex flex-col gap-2 px-4 py-6 text-[12px] text-ink-muted">
+        <Cpu className="h-5 w-5" strokeWidth={1.6} />
+        <p>{t('arduino-cli hazır olmadan Kart Yöneticisi kullanılamaz.')}</p>
+      </div>
+    )
   }
 
   return (
-    <div className="flex h-full flex-col text-xs">
-      <div className="shrink-0 border-b border-white/[0.06] p-2">
+    <div className="flex h-full flex-col text-[12px]">
+      <div className="shrink-0 border-b border-hairline p-2">
         <SegmentKontrol
           secenekler={[
-            { id: 'tumu', ad: 'Katalog' },
-            { id: 'kurulu', ad: 'Kurulu', sayi: state.arduinoCli.platforms.length }
+            { id: 'tumu', ad: t('Katalog') },
+            { id: 'kurulu', ad: t('Kurulu'), sayi: state.arduinoCli.platforms.length }
           ]}
           deger={aktifSekme}
           onDegis={(id) => {
@@ -185,243 +196,289 @@ function BoardManager(): ReactElement {
         />
       </div>
 
-      {/* ── Kontrol Çubuğu ── */}
       {aktifSekme === 'tumu' ? (
-        <div className="flex shrink-0 flex-col gap-1.5 border-b border-panel-border p-2">
+        <div className="flex shrink-0 flex-col gap-2 border-b border-hairline p-2.5">
           <div className="flex gap-1.5">
-            <input
-              value={sorgu}
-              onChange={(e) => setSorgu(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && void aramaYap(sorgu)}
-              placeholder={t('Kart veya çekirdek ara (Uno, ESP32...)')}
-              className="h-7 flex-1 rounded-[5px] border border-panel-border bg-panel px-2.5 text-gray-200 outline-none placeholder:text-gray-600 focus:border-accent"
-            />
-            <button
-              onClick={() => void aramaYap(sorgu)}
-              className="h-7 rounded-[5px] border border-panel-border px-3 text-gray-200 hover:bg-white/[0.06]"
-            >
-              Ara
-            </button>
+            <div className="relative flex flex-1 items-center">
+              <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
+              <input
+                value={sorgu}
+                onChange={(e) => setSorgu(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && void aramaYap(sorgu)}
+                placeholder={t('Kart veya çekirdek ara (Uno, ESP32...)')}
+                className={cn(GIRDI_SINIFI, 'w-full pl-8 pr-7')}
+              />
+              {sorgu && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSorgu('')
+                    void aramaYap('')
+                  }}
+                  aria-label={t('Aramayı Temizle')}
+                  className="absolute right-1.5 flex h-5 w-5 items-center justify-center rounded-[4px] text-ink-muted hover:text-ink"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            <Tus onClick={() => void aramaYap(sorgu)}>{t('Ara')}</Tus>
           </div>
-          <div className="flex items-center justify-between">
-            <button
-              onClick={() => void indeksiGuncelle()}
-              disabled={indeksGuncelleniyor}
-              className="h-7 rounded-[5px] border border-panel-border px-3 text-gray-100 whitespace-nowrap hover:enabled:bg-white/10 disabled:opacity-50"
-            >
+          <div className="flex items-center justify-between gap-2">
+            <Tus onClick={() => void indeksiGuncelle()} disabled={indeksGuncelleniyor}>
+              <RefreshCw className={cn('h-3.5 w-3.5 text-ink-muted', indeksGuncelleniyor && 'animate-spin text-accent-text')} strokeWidth={1.75} />
               {indeksGuncelleniyor ? t('İndeks güncelleniyor...') : t('İndeksi Güncelle')}
-            </button>
-            <button onClick={() => setUrlPaneliAcik((a) => !a)} className="text-gray-400 hover:text-gray-200">
-              {t("Ek URL'ler")} {urlPaneliAcik ? '▲' : '▼'}
+            </Tus>
+            <button
+              type="button"
+              onClick={() => setUrlPaneliAcik((a) => !a)}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted transition-colors hover:text-ink"
+            >
+              <span>{t("Ek URL'ler")}</span>
+              {urlPaneliAcik ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             </button>
           </div>
 
           {urlPaneliAcik && (
-            <div className="flex flex-col gap-1 rounded border border-panel-border bg-panel p-1.5">
+            <div className="flex flex-col gap-1.5 rounded-control border border-hairline bg-inset p-2">
               {(state.settings?.boardManagerUrls ?? []).map((url) => (
-                <div key={url} className="flex items-center justify-between gap-1">
-                  <span className="truncate text-gray-400" title={url}>
+                <div key={url} className="flex items-center justify-between gap-1.5">
+                  <span className="truncate font-mono text-[10.5px] text-ink-secondary" title={url}>
                     {url}
                   </span>
-                  <button onClick={() => void urlSil(url)} className="shrink-0 px-1 text-gray-500 hover:text-red-400">
-                    ×
+                  <button
+                    type="button"
+                    onClick={() => void urlSil(url)}
+                    aria-label={t('Sil')}
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] text-ink-muted hover:bg-status-err-soft hover:text-status-err"
+                  >
+                    <X className="h-3 w-3" />
                   </button>
                 </div>
               ))}
-              <div className="flex gap-1 pt-1">
+              <div className="flex gap-1.5 pt-1">
                 <input
                   value={yeniUrl}
                   onChange={(e) => setYeniUrl(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && void urlEkle()}
                   placeholder="https://.../package_index.json"
-                  className="flex-1 rounded border border-panel-border bg-panel-light px-1.5 py-1 text-gray-200 outline-none"
+                  className={cn(GIRDI_SINIFI, 'min-w-0 flex-1 bg-surface font-mono text-[11px]')}
                 />
-                <button
-                  onClick={() => void urlEkle()}
-                  className="rounded border border-panel-border bg-panel-light px-2 text-gray-300 hover:bg-panel-border"
-                >
-                  Ekle
-                </button>
+                <Tus onClick={() => void urlEkle()}>{t('Ekle')}</Tus>
               </div>
             </div>
           )}
         </div>
       ) : (
-        <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-panel-border p-2">
-          <input
-            value={kuruluArama}
-            onChange={(e) => setKuruluArama(e.target.value)}
-            placeholder={t('Kurulu kart/model süz (Uno, ESP32, Deneyap)...')}
-            className="h-7 flex-1 rounded-[5px] border border-panel-border bg-panel px-2.5 text-gray-200 outline-none placeholder:text-gray-600 focus:border-accent"
-          />
-          <button
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-hairline p-2.5">
+          <div className="relative flex flex-1 items-center">
+            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
+            <input
+              value={kuruluArama}
+              onChange={(e) => setKuruluArama(e.target.value)}
+              placeholder={t('Kurulu kart/model süz (Uno, ESP32, Deneyap)...')}
+              className={cn(GIRDI_SINIFI, 'w-full pl-8 pr-7')}
+            />
+            {kuruluArama && (
+              <button
+                type="button"
+                onClick={() => setKuruluArama('')}
+                aria-label={t('Süzgeci Temizle')}
+                className="absolute right-1.5 flex h-5 w-5 items-center justify-center rounded-[4px] text-ink-muted hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <Tus
             onClick={() => void refreshPlatforms()}
             title={t('Kurulu kartları yenile')}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border border-panel-border text-gray-400 hover:bg-white/[0.06] hover:text-gray-100"
+            aria-label={t('Kurulu kartları yenile')}
+            className="w-7 px-0"
           >
-            <RefreshIcon className="h-4 w-4" />
-          </button>
+            <RefreshCw className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
+          </Tus>
         </div>
       )}
 
-      {/* ── Liste Alanı ── */}
       <div className="flex-1 overflow-y-auto">
         {aktifSekme === 'tumu' ? (
-          /* ──── TÜM KART KATALOĞU ──── */
           <>
-            {yukleniyor && <p className="p-3 text-gray-500">{t('Kart kataloğu taranıyor...')}</p>}
-            {!yukleniyor && gorunenListe.length === 0 && <p className="p-3 text-gray-500">{t('Sonuç bulunamadı.')}</p>}
-            {gorunenListe.map((p) => (
-              <div key={p.id} className="border-b border-panel-border/70 px-3 py-3 transition-colors hover:bg-white/[0.03]">
-                <div className="flex items-baseline justify-between gap-2">
-                  <div className="min-w-0 truncate text-[13px] font-medium text-gray-100" title={p.name}>
-                    {p.name}
+            {yukleniyor && (
+              <div className="divide-y divide-hairline">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="space-y-2 px-3 py-3">
+                    <div className="h-3.5 w-2/3 animate-pulse rounded bg-hover" />
+                    <div className="h-2.5 w-1/2 animate-pulse rounded bg-hover" />
+                    <div className="h-7 w-full animate-pulse rounded-control bg-hover" />
                   </div>
-                  {p.installed && <Led metin={`v${p.installedVersion}`} baslik={t('Bu kart platformu bilgisayarınızda kurulu')} />}
-                </div>
-                <div className="mt-0.5 truncate font-mono text-[10.5px] text-gray-500" title={p.id}>
-                  {p.id}
-                  {p.maintainer ? ` · ${p.maintainer}` : ''}
-                </div>
-                <EylemSatiri>
-                  <select
-                    value={secilenSurumler[p.id] ?? p.latestVersion}
-                    onChange={(e) => setSecilenSurumler((onceki) => ({ ...onceki, [p.id]: e.target.value }))}
-                    className={SECICI_SINIFI}
-                  >
-                    {p.availableVersions.map((v) => (
-                      <option key={v} value={v}>
-                        v{v} {v === p.latestVersion ? t('(en son)') : ''}
-                      </option>
-                    ))}
-                  </select>
-                  <Tus tur="birincil" onClick={() => void kur(p.id)} disabled={kuruluyorId !== null}>
-                    {p.installed ? t('Güncelle') : t('Kur')}
-                  </Tus>
-                  {p.installed && (
-                    <Tus tur="tehlike" onClick={() => void kaldir(p.id)} disabled={kuruluyorId !== null}>
-                      {t('Kaldır')}
-                    </Tus>
-                  )}
-                </EylemSatiri>
-                {kuruluyorId === p.id && <KurulumGunlugu baslik="Kuruluyor…" gunluk={kurulumLogu} />}
+                ))}
               </div>
-            ))}
+            )}
+            {!yukleniyor && gorunenListe.length === 0 && (
+              <p className="px-3 py-6 text-center text-ink-muted">{t('Sonuç bulunamadı.')}</p>
+            )}
+            <div className="divide-y divide-hairline">
+              {gorunenListe.map((p) => {
+                const brandId = platformBrandId(p.id)
+                return (
+                  <div key={p.id} className="px-3 py-3 transition-colors duration-100 hover:bg-hover">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        {brandId && <BrandLogo id={brandId} size={14} className="text-ink-secondary" />}
+                        <span className="truncate text-[12.5px] font-semibold text-ink" title={p.name}>
+                          {p.name}
+                        </span>
+                      </div>
+                      {p.installed && <Led metin={`v${p.installedVersion}`} baslik={t('Bu kart platformu bilgisayarınızda kurulu')} />}
+                    </div>
+                    <div className="mt-0.5 truncate font-mono text-[10.5px] text-ink-muted" title={p.id}>
+                      {p.id}
+                      {p.maintainer ? ` · ${p.maintainer}` : ''}
+                    </div>
+                    <EylemSatiri>
+                      <select
+                        value={secilenSurumler[p.id] ?? p.latestVersion}
+                        onChange={(e) => setSecilenSurumler((onceki) => ({ ...onceki, [p.id]: e.target.value }))}
+                        className={SECICI_SINIFI}
+                      >
+                        {p.availableVersions.map((v) => (
+                          <option key={v} value={v}>
+                            v{v} {v === p.latestVersion ? t('(en son)') : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <Tus tur="birincil" onClick={() => void kur(p.id)} disabled={kuruluyorId !== null}>
+                        {p.installed ? t('Güncelle') : t('Kur')}
+                      </Tus>
+                      {p.installed && (
+                        <Tus tur="tehlike" onClick={() => void kaldir(p.id)} disabled={kuruluyorId !== null}>
+                          {t('Kaldır')}
+                        </Tus>
+                      )}
+                    </EylemSatiri>
+                    {kuruluyorId === p.id && <KurulumGunlugu baslik={t('Kuruluyor…')} gunluk={kurulumLogu} />}
+                  </div>
+                )
+              })}
+            </div>
           </>
         ) : (
-          /* ──── KURULU KARTLAR LİSTESİ ──── */
           <>
             {state.arduinoCli.platforms.length === 0 && (
-              <div className="p-4 text-center">
-                <p className="text-xs text-gray-400">{t('Henüz kurulu bir kart platformu bulunamadı.')}</p>
-                <button
-                  onClick={() => setAktifSekme('tumu')}
-                  className="mt-2 rounded bg-white/[0.08] px-3 py-1 text-xs text-gray-200 hover:bg-white/[0.14]"
-                >
-                  Katalogda Kart Ara
-                </button>
+              <div className="px-4 py-8 text-center">
+                <p className="text-[12px] text-ink-muted">{t('Henüz kurulu bir kart platformu bulunamadı.')}</p>
+                <Tus onClick={() => setAktifSekme('tumu')} className="mt-3">
+                  {t('Katalogda Kart Ara')}
+                </Tus>
               </div>
             )}
             {state.arduinoCli.platforms.length > 0 && filtrelenmisKuruluPlatformlar.length === 0 && (
-              <p className="p-3 text-gray-500">{t('"{q}" ile eşleşen kurulu kart bulunamadı.', { q: kuruluArama })}</p>
+              <p className="px-3 py-6 text-center text-ink-muted">{t('"{q}" ile eşleşen kurulu kart bulunamadı.', { q: kuruluArama })}</p>
             )}
-            {filtrelenmisKuruluPlatformlar.map((platform) => {
-              const katalogEslesmesi = katalogMap.get(platform.id)
-              const secilenSurum = secilenSurumler[platform.id] ?? platform.installedVersion ?? ''
-              const kartlar = platform.boards ?? []
-              const genisletilmis = Boolean(genisletilenKartlar[platform.id])
-              const goruntulenecekKartlar = genisletilmis ? kartlar : kartlar.slice(0, 4)
+            <div className="divide-y divide-hairline">
+              {filtrelenmisKuruluPlatformlar.map((platform) => {
+                const katalogEslesmesi = katalogMap.get(platform.id)
+                const secilenSurum = secilenSurumler[platform.id] ?? platform.installedVersion ?? ''
+                const kartlar = platform.boards ?? []
+                const genisletilmis = Boolean(genisletilenKartlar[platform.id])
+                const goruntulenecekKartlar = genisletilmis ? kartlar : kartlar.slice(0, 4)
+                const brandId = platformBrandId(platform.id)
 
-              return (
-                <div key={platform.id} className="border-b border-panel-border/70 px-3 py-3 transition-colors hover:bg-white/[0.03]">
-                  <div className="flex items-start gap-3">
-                    <BoardThumb
-                      src={platformGorseli(platform.id, kartlar)}
-                      renk={kartRengi({ name: platform.name, fqbn: platform.id })}
-                      genislik={56}
-                      alt={platform.name}
-                      className="mt-0.5"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 truncate text-[13px] font-medium text-gray-100" title={platform.name}>
-                          {platform.name}
-                        </span>
-                        <Led metin={`v${platform.installedVersion}`} />
-                      </div>
-                      <div className="mt-0.5 truncate font-mono text-[10.5px] text-gray-500" title={platform.id}>
-                        {platform.id}
-                      </div>
-                      {platform.maintainer && (
-                        <div className="mt-0.5 truncate text-[11px] text-gray-500" title={platform.maintainer}>
-                          {platform.maintainer}
+                return (
+                  <div key={platform.id} className="px-3 py-3 transition-colors duration-100 hover:bg-hover">
+                    <div className="flex items-start gap-2.5">
+                      <BoardThumb
+                        src={platformGorseli(platform.id, kartlar)}
+                        renk={kartRengi({ name: platform.name, fqbn: platform.id })}
+                        genislik={52}
+                        alt={platform.name}
+                        className="mt-0.5"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            {brandId && <BrandLogo id={brandId} size={13} className="text-ink-secondary" />}
+                            <span className="truncate text-[12.5px] font-semibold text-ink" title={platform.name}>
+                              {platform.name}
+                            </span>
+                          </div>
+                          <Led metin={`v${platform.installedVersion}`} />
                         </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {kartlar.length > 0 && (
-                    <div className="mt-2.5">
-                      <div className="flex items-center justify-between text-[11px] text-gray-500">
-                        <span>{kartlar.length} kart</span>
-                        {kartlar.length > 4 && (
-                          <button onClick={() => toggleKartlar(platform.id)} className="text-gray-400 hover:text-gray-100 hover:underline">
-                            {genisletilmis ? t('Daha az göster') : t('+{n} kart daha', { n: kartlar.length - 4 })}
-                          </button>
+                        <div className="mt-0.5 truncate font-mono text-[10.5px] text-ink-muted" title={platform.id}>
+                          {platform.id}
+                        </div>
+                        {platform.maintainer && (
+                          <div className="mt-0.5 truncate text-[11px] text-ink-muted" title={platform.maintainer}>
+                            {platform.maintainer}
+                          </div>
                         )}
                       </div>
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {goruntulenecekKartlar.map((b) => (
-                          <span key={b.fqbn || b.name} title={b.fqbn} className="rounded-[4px] bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] text-gray-300">
-                            {b.name}
-                          </span>
-                        ))}
-                      </div>
                     </div>
-                  )}
 
-                  <EylemSatiri>
-                    {katalogEslesmesi && katalogEslesmesi.availableVersions.length > 0 ? (
-                      <>
-                        <select
-                          value={secilenSurum}
-                          onChange={(e) => setSecilenSurumler((onceki) => ({ ...onceki, [platform.id]: e.target.value }))}
-                          className={SECICI_SINIFI}
-                        >
-                          {katalogEslesmesi.availableVersions.map((v) => (
-                            <option key={v} value={v}>
-                              v{v} {v === katalogEslesmesi.latestVersion ? t('(en son)') : ''}
-                            </option>
+                    {kartlar.length > 0 && (
+                      <div className="mt-2.5">
+                        <div className="flex items-center justify-between text-[11px] tabular-nums text-ink-muted">
+                          <span>{kartlar.length} kart</span>
+                          {kartlar.length > 4 && (
+                            <button
+                              type="button"
+                              onClick={() => toggleKartlar(platform.id)}
+                              className="text-accent-text hover:underline"
+                            >
+                              {genisletilmis ? t('Daha az göster') : t('+{n} kart daha', { n: kartlar.length - 4 })}
+                            </button>
+                          )}
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {goruntulenecekKartlar.map((b) => (
+                            <span
+                              key={b.fqbn || b.name}
+                              title={b.fqbn}
+                              className="rounded-[4px] border border-hairline bg-inset px-1.5 py-0.5 text-[10.5px] text-ink-secondary"
+                            >
+                              {b.name}
+                            </span>
                           ))}
-                        </select>
-                        <Tus tur="ikincil" title={t('Seçili sürüme geç')} onClick={() => void kur(platform.id)} disabled={kuruluyorId !== null}>
-                          {t('Değiştir')}
-                        </Tus>
-                      </>
-                    ) : (
-                      <span className="min-w-0 flex-1 truncate text-[11px] text-gray-500">{t('Yerel platform')}</span>
+                        </div>
+                      </div>
                     )}
-                    <Tus tur="tehlike" onClick={() => void kaldir(platform.id)} disabled={kuruluyorId !== null}>
-                      {t('Kaldır')}
-                    </Tus>
-                  </EylemSatiri>
 
-                  {kuruluyorId === platform.id && <KurulumGunlugu baslik={t('İşlem yapılıyor…')} gunluk={kurulumLogu} />}
-                </div>
-              )
-            })}
+                    <EylemSatiri>
+                      {katalogEslesmesi && katalogEslesmesi.availableVersions.length > 0 ? (
+                        <>
+                          <select
+                            value={secilenSurum}
+                            onChange={(e) => setSecilenSurumler((onceki) => ({ ...onceki, [platform.id]: e.target.value }))}
+                            className={SECICI_SINIFI}
+                          >
+                            {katalogEslesmesi.availableVersions.map((v) => (
+                              <option key={v} value={v}>
+                                v{v} {v === katalogEslesmesi.latestVersion ? t('(en son)') : ''}
+                              </option>
+                            ))}
+                          </select>
+                          <Tus tur="ikincil" title={t('Seçili sürüme geç')} onClick={() => void kur(platform.id)} disabled={kuruluyorId !== null}>
+                            {t('Değiştir')}
+                          </Tus>
+                        </>
+                      ) : (
+                        <span className="min-w-0 flex-1 truncate text-[11px] text-ink-muted">{t('Yerel platform')}</span>
+                      )}
+                      <Tus tur="tehlike" onClick={() => void kaldir(platform.id)} disabled={kuruluyorId !== null}>
+                        {t('Kaldır')}
+                      </Tus>
+                    </EylemSatiri>
+
+                    {kuruluyorId === platform.id && <KurulumGunlugu baslik={t('İşlem yapılıyor…')} gunluk={kurulumLogu} />}
+                  </div>
+                )
+              })}
+            </div>
           </>
         )}
       </div>
     </div>
-  )
-}
-
-function RefreshIcon({ className }: { className?: string }): ReactElement {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-    </svg>
   )
 }
 

@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { FilePenLine, FilePlus2, NotebookText } from 'lucide-react'
 import { pinOzetiCikar } from '@shared/pinCheck'
 import { fqbnSecenekleriyle, temelFqbn } from '@shared/boardFqbn'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
 import { Tus } from '../common/Tus'
+import SegmentKontrol from '../common/SegmentKontrol'
 import { useT } from '../../i18n'
+import { cn } from '../../utils/cn'
 import {
   NOTLAR_DOSYA_ADI,
   NOTLAR_SABLONU,
@@ -23,8 +26,8 @@ function notYolu(klasor: string): string {
 }
 
 /**
- * Proje notları: bağlantılar, kullanılan parçalar, yapılacaklar. Projenin klasöründe NOTLAR.md olarak durur;
- * sürüm geçmişine ve .zip paketine kodla birlikte girer. Yazdıkça kendiliğinden kaydedilir.
+ * Proje notları: bağlantılar, kullanılan parçalar, yapılacaklar.
+ * Projenin klasöründe NOTLAR.md olarak saklanır ve yazdıkça otomatik kaydedilir.
  */
 function NotlarPanel(): ReactElement {
   const t = useT()
@@ -56,7 +59,6 @@ function NotlarPanel(): ReactElement {
     }
   }, [])
 
-  // Proje değişince önce eskisinin bekleyen notunu yaz, sonra yenisini oku
   useEffect(() => {
     let iptal = false
     const gec = async (): Promise<void> => {
@@ -69,7 +71,7 @@ function NotlarPanel(): ReactElement {
       try {
         icerik = await window.api.sketch.readFile(notYolu(proje))
       } catch {
-        icerik = '' // dosya henüz yok
+        icerik = ''
       }
       if (iptal) return
       metinRef.current = icerik
@@ -85,7 +87,6 @@ function NotlarPanel(): ReactElement {
     }
   }, [proje, kaydet])
 
-  // Panel kapanırken bekleyen notu kaybetme
   useEffect(() => {
     return () => {
       if (zamanlayici.current) clearTimeout(zamanlayici.current)
@@ -127,50 +128,56 @@ function NotlarPanel(): ReactElement {
     toastGoster(t('Koddan çıkarılan bilgiler notlara eklendi'), 'basari')
   }
 
-  if (!proje) return <p className="px-3 py-4 text-xs text-gray-500">{t('Notlar için önce bir proje açın.')}</p>
+  if (!proje) {
+    return (
+      <div className="flex flex-col gap-2 px-4 py-6 text-[12px] text-ink-muted">
+        <NotebookText className="h-5 w-5" strokeWidth={1.6} />
+        <p>{t('Notlar için önce bir proje açın.')}</p>
+      </div>
+    )
+  }
 
   const ilerleme = kutuIlerlemesi(metin)
   const satirlar = notSatirlariniAyir(metin)
 
   return (
-    <div className="flex h-full flex-col text-xs">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-panel-border px-3 py-2">
+    <div className="flex h-full flex-col text-[12px]">
+      <div className="shrink-0 space-y-2 border-b border-hairline px-3 py-2.5">
         <div className="min-w-0">
-          <div className="truncate font-medium text-gray-200" title={proje}>
+          <div className="truncate font-semibold text-ink" title={proje}>
             {proje.split(/[\\/]/).filter(Boolean).pop()}
           </div>
-          <div className="text-[11px] text-gray-500">
+          <div className="mt-0.5 text-[11px] tabular-nums text-ink-muted">
             {durum === 'kaydediliyor' ? t('Kaydediliyor…') : durum === 'hata' ? t('Kaydedilemedi') : metin.trim() ? t('Kaydedildi') : t('Henüz not yok')}
             {ilerleme.toplam > 0 && ` · ${t('{a}/{b} yapıldı', { a: ilerleme.yapilan, b: ilerleme.toplam })}`}
           </div>
         </div>
-        <div role="tablist" aria-label={t('Görünüm')} className="flex shrink-0 gap-0.5 rounded-[5px] border border-panel-border bg-panel p-0.5">
-          {[
-            [false, 'Önizle'],
-            [true, 'Düzenle']
-          ].map(([deger, ad]) => (
-            <button
-              key={String(ad)}
-              role="tab"
-              aria-selected={duzenle === deger}
-              onClick={() => setDuzenle(deger as boolean)}
-              className={`rounded-[3px] px-2 py-0.5 text-[11px] ${duzenle === deger ? 'bg-panel-light text-gray-100' : 'text-gray-500 hover:text-gray-200'}`}
-            >
-              {t(ad as string)}
-            </button>
-          ))}
-        </div>
+        <SegmentKontrol
+          secenekler={[
+            { id: 'onizle', ad: t('Önizle') },
+            { id: 'duzenle', ad: t('Düzenle') }
+          ]}
+          deger={duzenle ? 'duzenle' : 'onizle'}
+          onDegis={(id) => setDuzenle(id === 'duzenle')}
+        />
       </div>
 
       {ilerleme.toplam > 0 && (
-        <div className="h-0.5 shrink-0 bg-white/10" aria-hidden="true">
-          <div className="h-full bg-accent transition-[width] duration-200" style={{ width: `${(ilerleme.yapilan / ilerleme.toplam) * 100}%` }} />
+        <div className="h-[2px] shrink-0 bg-hairline" aria-hidden="true">
+          <div
+            className="h-full bg-accent transition-[width] duration-200"
+            style={{ width: `${(ilerleme.yapilan / ilerleme.toplam) * 100}%` }}
+          />
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {!yuklendi ? (
-          <p className="px-3 py-3 text-gray-500">{t('Yükleniyor…')}</p>
+          <div className="space-y-2 p-3">
+            <div className="h-3 w-2/3 animate-pulse rounded bg-hover" />
+            <div className="h-3 w-full animate-pulse rounded bg-hover" />
+            <div className="h-3 w-4/5 animate-pulse rounded bg-hover" />
+          </div>
         ) : duzenle ? (
           <textarea
             value={metin}
@@ -178,56 +185,71 @@ function NotlarPanel(): ReactElement {
             spellCheck={false}
             placeholder={t('Bağlantı notları, kullandığınız parçalar, yapılacaklar…\n\n- [ ] ile onay kutusu yazabilirsiniz.')}
             aria-label={t('Proje notları')}
-            className="h-full w-full resize-none bg-transparent px-3 py-3 font-mono text-[12px] leading-relaxed text-gray-200 outline-none placeholder:text-gray-600"
+            className="h-full w-full resize-none bg-transparent px-3 py-3 font-mono text-[12px] leading-relaxed text-ink outline-none placeholder:text-ink-muted"
           />
         ) : metin.trim() === '' ? (
           <div className="px-3 py-4">
-            <p className="leading-relaxed text-gray-500">{t('Bu proje için not yok. Hangi parçayı nereye bağladığınızı ya da neyin kaldığını yazın; sonradan çok işe yarar.')}</p>
+            <p className="leading-relaxed text-ink-muted">
+              {t('Bu proje için not yok. Hangi parçayı nereye bağladığınızı ya da neyin kaldığını yazın; sonradan çok işe yarar.')}
+            </p>
           </div>
         ) : (
           <div className="px-3 py-3 [overflow-wrap:anywhere]">
             {satirlar.map((s, i) => {
               if (s.tur === 'bos') return <div key={i} className="h-2" />
-              if (s.tur === 'baslik1') return <h3 key={i} className="mb-1 mt-1 text-[14px] font-semibold text-gray-100">{s.metin}</h3>
-              if (s.tur === 'baslik2') return <h4 key={i} className="mb-1 mt-3 text-[12.5px] font-semibold text-gray-200">{s.metin}</h4>
+              if (s.tur === 'baslik1') return <h3 key={i} className="mb-1 mt-1 text-[13.5px] font-semibold text-ink">{s.metin}</h3>
+              if (s.tur === 'baslik2') return <h4 key={i} className="mb-1 mt-3 text-[12px] font-semibold text-ink">{s.metin}</h4>
               if (s.tur === 'kutu') {
                 return (
-                  <label key={i} className="flex cursor-pointer items-start gap-2 py-0.5 text-gray-300 hover:text-gray-100">
-                    <input type="checkbox" checked={s.isaretli} onChange={() => degistir(kutuyuDegistir(metinRef.current, s.satir))} className="mt-0.5 accent-accent" />
-                    <span className={`min-w-0 flex-1 ${s.isaretli ? 'text-gray-500 line-through' : ''}`}>{s.metin || <span className="text-gray-600">{t('(boş)')}</span>}</span>
+                  <label key={i} className="flex cursor-pointer items-start gap-2 rounded-[4px] px-1 py-0.5 text-ink-secondary transition-colors hover:bg-hover hover:text-ink">
+                    <input
+                      type="checkbox"
+                      checked={s.isaretli}
+                      onChange={() => degistir(kutuyuDegistir(metinRef.current, s.satir))}
+                      className="mt-0.5 accent-accent"
+                    />
+                    <span className={cn('min-w-0 flex-1', s.isaretli && 'text-ink-muted line-through')}>
+                      {s.metin || <span className="text-ink-muted">{t('(boş)')}</span>}
+                    </span>
                   </label>
                 )
               }
               if (s.tur === 'madde') {
                 return (
-                  <div key={i} className="flex gap-2 py-0.5 text-gray-300">
-                    <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-gray-600" />
-                    <span className="min-w-0 flex-1">{s.metin || <span className="text-gray-600">{t('(boş)')}</span>}</span>
+                  <div key={i} className="flex gap-2 py-0.5 text-ink-secondary">
+                    <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-ink-muted" />
+                    <span className="min-w-0 flex-1">{s.metin || <span className="text-ink-muted">{t('(boş)')}</span>}</span>
                   </div>
                 )
               }
-              return <p key={i} className="py-0.5 leading-relaxed text-gray-300">{s.metin}</p>
+              return <p key={i} className="py-0.5 leading-relaxed text-ink-secondary">{s.metin}</p>
             })}
           </div>
         )}
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-panel-border px-3 py-2">
-        {yuklendi && metin.trim() === '' && (
-          <Tus
-            onClick={() => {
-              degistir(NOTLAR_SABLONU)
-              setDuzenle(true)
-            }}
-          >
-            {t('Şablonla başla')}
+      <div className="shrink-0 space-y-2 border-t border-hairline px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {yuklendi && metin.trim() === '' && (
+            <Tus
+              onClick={() => {
+                degistir(NOTLAR_SABLONU)
+                setDuzenle(true)
+              }}
+            >
+              <FilePlus2 className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
+              {t('Şablonla başla')}
+            </Tus>
+          )}
+          <Tus onClick={() => void koddanDoldur()} disabled={!yuklendi} title={t('Kodda kullanılan kütüphaneleri ve pinleri notlara ekler')}>
+            <FilePenLine className="h-3.5 w-3.5 text-accent-text" strokeWidth={1.75} />
+            {t('Koddan doldur')}
           </Tus>
-        )}
-        <Tus onClick={() => void koddanDoldur()} disabled={!yuklendi} title={t('Kodda kullanılan kütüphaneleri ve pinleri notlara ekler')}>
-          {t('Koddan doldur')}
-        </Tus>
+        </div>
+        <p className="text-[10.5px] leading-snug text-ink-muted">
+          <span className="font-mono">{NOTLAR_DOSYA_ADI}</span> {t('olarak proje klasöründe durur; sürüm geçmişine ve .zip paketine girer.')}
+        </p>
       </div>
-      <p className="shrink-0 px-3 pb-2 text-[10.5px] leading-snug text-gray-600">{NOTLAR_DOSYA_ADI} {t('olarak proje klasöründe durur; sürüm geçmişine ve .zip paketine girer.')}</p>
     </div>
   )
 }

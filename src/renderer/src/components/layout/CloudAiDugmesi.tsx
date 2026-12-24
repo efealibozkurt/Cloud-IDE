@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 import { useAgent } from '../../state/AgentContext'
 import cloudIcon from '../../assets/icon.png'
 import { useT } from '../../i18n'
+import { cn } from '../../utils/cn'
 
 interface CloudAiDugmesiProps {
   aktif: boolean
@@ -9,9 +10,11 @@ interface CloudAiDugmesiProps {
 }
 
 /**
- * Üst çubuktaki Cloud AI düğmesi. Etrafında dönen ışık halkası taşır; asistanın durumunu da yansıtır:
- * boşta sönük, panel açıkken parlak, çalışırken hızlı dönen halka ve zıplayan noktalar,
- * onay beklerken kehribar bir nokta.
+ * Üst çubuktaki Cloud AI tetikleyicisi.
+ * `uiverse.io/SelfMadeSystem/weak-mole-88` tekniğinden uyarlandı:
+ * sol sıcak amber (#ff8b3d) ve sağ Cloud mavisi (#0e7fc4 / #7cc4f0) çift kenar ışığı
+ * orijinal `icon.png` logosunun doğal renk geçişiyle eşleşir; mor/menekşe kullanılmaz.
+ * Boşta sakin sol-sıcak / sağ-mavi durur; hover veya çalışırken katmanlar yavaşça döner.
  */
 function CloudAiDugmesi({ aktif, onClick }: CloudAiDugmesiProps): ReactElement {
   const t = useT()
@@ -20,44 +23,54 @@ function CloudAiDugmesi({ aktif, onClick }: CloudAiDugmesiProps): ReactElement {
   const onayBekliyor = Boolean(agent.calisma?.onay)
 
   return (
-    <div className="cloudai-halka ml-1 shrink-0 whitespace-nowrap" data-tur="cloudai" data-aktif={aktif} data-calisiyor={calisiyor && !onayBekliyor}>
-      <button
-        onClick={onClick}
-        aria-pressed={aktif}
-        title={onayBekliyor ? t('Cloud AI onayınızı bekliyor') : calisiyor ? t('Cloud AI çalışıyor — paneli aç/kapat') : t('Cloud AI asistanını aç/kapat')}
-        className="cloudai-ic group relative flex h-[30px] items-center gap-2 pl-2 pr-3 text-[12.5px] font-semibold tracking-wide text-gray-100 outline-none transition-colors hover:text-white focus-visible:ring-1 focus-visible:ring-[#7cc4f0]"
+    <button
+      type="button"
+      data-tur="cloudai"
+      onClick={onClick}
+      aria-pressed={aktif}
+      data-state={onayBekliyor ? 'warn' : calisiyor ? 'working' : aktif ? 'active' : 'idle'}
+      title={
+        onayBekliyor
+          ? t('Cloud AI onayınızı bekliyor')
+          : calisiyor
+            ? t('Cloud AI çalışıyor — paneli aç/kapat')
+            : t('Cloud AI asistanını aç/kapat')
+      }
+      className="cloud-ai-btn group relative ml-0.5 inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] p-[1.5px] outline-none transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] sm:w-auto"
+    >
+      {/* Dış ortam yansıması (sol sıcak amber / sağ Cloud mavisi) */}
+      <span aria-hidden="true" className="cloud-ai-aura pointer-events-none absolute -inset-[2px] rounded-[11px]" />
+
+      {/* Keskin 1.5px çift renkli çerçeve */}
+      <span aria-hidden="true" className="cloud-ai-rim pointer-events-none absolute inset-0 overflow-hidden rounded-[9px]" />
+
+      {/* Mat dokulu iç düğme yüzeyi */}
+      <span
+        className={cn(
+          'cloud-ai-face relative z-10 inline-flex h-full w-full items-center justify-center whitespace-nowrap rounded-[7.5px] px-0 text-[12px] font-medium text-ink transition-colors duration-150 sm:gap-2 sm:px-2.5'
+        )}
       >
         <img
           src={cloudIcon}
           alt=""
-          className={`h-[18px] w-[18px] shrink-0 object-contain ${
-            calisiyor ? 'animate-pulse' : ''
-          }`}
+          aria-hidden="true"
+          className="h-4 w-4 shrink-0 object-contain"
+          draggable={false}
         />
-        <span>Cloud AI</span>
+
+        <span className="hidden tracking-[-0.01em] sm:inline">Cloud AI</span>
+
         {onayBekliyor ? (
-          <span className="flex items-center gap-1 text-[10.5px] font-medium text-amber-300" aria-label={t('Onay bekliyor')}>
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
-            {t('onay')}
-          </span>
-        ) : calisiyor ? (
-          <span className="flex items-center gap-[3px]" aria-label={t('Çalışıyor')}>
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className="h-[3px] w-[3px] rounded-full bg-[#7cc4f0]"
-                style={{ animation: 'cloudai-nokta 1s ease-in-out infinite', animationDelay: `${i * 0.15}s` }}
-              />
-            ))}
-          </span>
-        ) : (
-          <span
-            className={`h-1.5 w-1.5 rounded-full transition-colors ${aktif ? 'bg-[#3ddc84]' : 'bg-gray-600 group-hover:bg-[#7cc4f0]'}`}
-            aria-hidden="true"
-          />
-        )}
-      </button>
-    </div>
+          <>
+            <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-status-warn sm:hidden" aria-hidden="true" />
+            <span className="hidden items-center gap-1 text-[10.5px] font-medium text-status-warn sm:inline-flex" aria-label={t('Onay bekliyor')}>
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-status-warn" />
+              {t('onay')}
+            </span>
+          </>
+        ) : null}
+      </span>
+    </button>
   )
 }
 

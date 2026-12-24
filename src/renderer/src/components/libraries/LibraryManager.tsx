@@ -1,4 +1,5 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { ChevronDown, ChevronUp, Library, Loader2, RefreshCw, Search, X } from 'lucide-react'
 import type { LibraryInfo, LibrarySearchResult } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
@@ -6,20 +7,16 @@ import { useT } from '../../i18n'
 import { useKutuphaneGuncellemeleri } from '../../hooks/useKutuphaneGuncellemeleri'
 import { kutuphaneSembolleriniYenile } from '../editor/arduinoIntelliSense'
 import SegmentKontrol from '../common/SegmentKontrol'
-import { EylemSatiri, KurulumGunlugu, Led, SECICI_SINIFI, Tus } from '../common/Tus'
+import { EylemSatiri, GIRDI_SINIFI, KurulumGunlugu, Led, SECICI_SINIFI, Tus } from '../common/Tus'
+import { cn } from '../../utils/cn'
 
 type SekmeTuru = 'tumu' | 'kurulu'
 const SAYFA_BOYUTU = 40
 
-/** E-posta ve parantez içi gürültüleri ayıklayarak yazar adını sadeleştirir */
 function temizAuthor(author?: string): string {
   if (!author) return ''
   return author.replace(/<[^>]+>/g, '').replace(/\([^)]+\)/g, '').trim() || author
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Alt Bileşenler (React.memo ile ayrıştırılarak ana girdi akıcılığı korunur)
-// ─────────────────────────────────────────────────────────────────────────────
 
 interface LibraryCardProps {
   lib: LibrarySearchResult
@@ -31,7 +28,6 @@ interface LibraryCardProps {
   kurulumLogu: string
 }
 
-/** "N kütüphane güncellenebilir" bandı: ayrıntıyı açar, tek tek ya da toplu güncelleme yapar. */
 function GuncellemeBandi({ onBitti, etkin }: { onBitti: () => void; etkin: boolean }): ReactElement | null {
   const { guncellemeler, yenile } = useKutuphaneGuncellemeleri(etkin)
   const t = useT()
@@ -59,26 +55,31 @@ function GuncellemeBandi({ onBitti, etkin }: { onBitti: () => void; etkin: boole
   }
 
   return (
-    <div className="shrink-0 border-b border-panel-border bg-accent/[0.07] px-3 py-2">
+    <div className="shrink-0 border-b border-hairline bg-accent-soft px-3 py-2">
       <div className="flex items-center justify-between gap-2">
-        <button onClick={() => setAcik((a) => !a)} className="flex min-w-0 items-center gap-1.5 text-left text-gray-200" aria-expanded={acik}>
+        <button
+          type="button"
+          onClick={() => setAcik((a) => !a)}
+          className="flex min-w-0 items-center gap-1.5 text-left text-[12px] font-medium text-ink"
+          aria-expanded={acik}
+        >
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
           <span className="truncate">{t('{n} kütüphane güncellenebilir', { n: guncellemeler.length })}</span>
-          <span className="text-gray-500">{acik ? '▴' : '▾'}</span>
+          {acik ? <ChevronUp className="h-3.5 w-3.5 shrink-0 text-ink-muted" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-muted" />}
         </button>
         <Tus tur="birincil" onClick={() => void guncelle(guncellemeler)} disabled={calisan !== null}>
           {calisan ? t('Güncelleniyor…') : t('Tümünü güncelle')}
         </Tus>
       </div>
       {acik && (
-        <ul className="mt-2 space-y-1">
+        <ul className="mt-2 divide-y divide-hairline">
           {guncellemeler.map((g) => (
-            <li key={g.name} className="flex items-center justify-between gap-2 text-[11.5px]">
-              <span className="min-w-0 truncate text-gray-300" title={g.name}>
+            <li key={g.name} className="flex items-center justify-between gap-2 py-1.5 text-[11.5px]">
+              <span className="min-w-0 truncate font-medium text-ink" title={g.name}>
                 {g.name}
               </span>
               <span className="flex shrink-0 items-center gap-2">
-                <span className="font-mono text-[10.5px] text-gray-500">
+                <span className="font-mono text-[10.5px] tabular-nums text-ink-muted">
                   {g.installed} → {g.latest}
                 </span>
                 <Tus onClick={() => void guncelle([g])} disabled={calisan !== null}>
@@ -89,7 +90,11 @@ function GuncellemeBandi({ onBitti, etkin }: { onBitti: () => void; etkin: boole
           ))}
         </ul>
       )}
-      {acik && <p className="mt-2 text-[10.5px] leading-snug text-gray-600">{t('Güncelleme kütüphanenin yeni sürümünü kurar; kodunuzda kullandığınız işlevler değişmiş olabilir, güncellemeden sonra derleyip deneyin.')}</p>}
+      {acik && (
+        <p className="mt-2 text-[10.5px] leading-snug text-ink-muted">
+          {t('Güncelleme kütüphanenin yeni sürümünü kurar; kodunuzda kullandığınız işlevler değişmiş olabilir, güncellemeden sonra derleyip deneyin.')}
+        </p>
+      )}
     </div>
   )
 }
@@ -107,19 +112,19 @@ const LibraryCard = memo(function LibraryCard({
   const t = useT()
 
   return (
-    <div className="border-b border-panel-border/70 px-3 py-3 transition-colors hover:bg-white/[0.03]">
-      <div className="flex items-baseline justify-between gap-2">
-        <div className="min-w-0 truncate text-[13px] font-medium text-gray-100" title={lib.name}>
+    <div className="px-3 py-3 transition-colors duration-100 hover:bg-hover">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 truncate text-[12.5px] font-semibold text-ink" title={lib.name}>
           {lib.name}
         </div>
         {lib.installed && <Led metin={`v${lib.installedVersion}`} baslik={t('Bu kütüphane bilgisayarınızda kurulu')} />}
       </div>
       {lib.author && (
-        <div className="mt-0.5 truncate text-[11px] text-gray-500" title={`Yazar: ${lib.author}`}>
+        <div className="mt-0.5 truncate text-[11px] text-ink-muted" title={`Yazar: ${lib.author}`}>
           {temizAuthor(lib.author)}
         </div>
       )}
-      {lib.sentence && <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-gray-400">{lib.sentence}</p>}
+      {lib.sentence && <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-ink-secondary">{lib.sentence}</p>}
 
       <EylemSatiri>
         <select value={seciliSurum} onChange={(e) => onSurumSec(e.target.value)} className={SECICI_SINIFI}>
@@ -171,17 +176,17 @@ const InstalledLibraryCard = memo(function InstalledLibraryCard({
   const t = useT()
 
   return (
-    <div className="border-b border-panel-border/70 px-3 py-3 transition-colors hover:bg-white/[0.03]">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate text-[13px] font-medium text-gray-100" title={lib.name}>
+    <div className="px-3 py-3 transition-colors duration-100 hover:bg-hover">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-[12.5px] font-semibold text-ink" title={lib.name}>
           {lib.name}
         </span>
         <Led metin={`v${lib.version}`} />
       </div>
-      <div className="mt-0.5 truncate text-[11px] text-gray-500" title={yazar ? `${t('Yazar')}: ${yazar}` : undefined}>
+      <div className="mt-0.5 truncate text-[11px] text-ink-muted" title={yazar ? `${t('Yazar')}: ${yazar}` : undefined}>
         {yazar ? temizAuthor(yazar) : t('Yazar belirtilmemiş')}
       </div>
-      {aciklama && <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-gray-400">{aciklama}</p>}
+      {aciklama && <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-ink-secondary">{aciklama}</p>}
 
       <EylemSatiri>
         {katalogBilgisi && katalogBilgisi.availableVersions.length > 0 ? (
@@ -198,7 +203,7 @@ const InstalledLibraryCard = memo(function InstalledLibraryCard({
             </Tus>
           </>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-[11px] text-gray-500" title={lib.installDir}>
+          <span className="min-w-0 flex-1 truncate text-[11px] text-ink-muted" title={lib.installDir}>
             {lib.installDir ? t('Yerel kütüphane') : ''}
           </span>
         )}
@@ -211,10 +216,6 @@ const InstalledLibraryCard = memo(function InstalledLibraryCard({
     </div>
   )
 })
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Ana Bileşen: LibraryManager
-// ─────────────────────────────────────────────────────────────────────────────
 
 function LibraryManager(): ReactElement {
   const t = useT()
@@ -243,7 +244,6 @@ function LibraryManager(): ReactElement {
 
   const cliHazir = state.arduinoCli.status?.found ?? false
 
-  // Kurulu kütüphaneleri çeker
   const kurululariYukle = useCallback(async (force = false) => {
     if (!cliHazir) return
     setKurulularYukleniyor(true)
@@ -258,29 +258,22 @@ function LibraryManager(): ReactElement {
     }
   }, [cliHazir])
 
-  // Katalogda arama yapar
   const aramaYap = useCallback(async (q: string) => {
     aramaIstegiRef.current = q
     setYukleniyor(true)
     try {
       const sonuc = await window.api.arduinoCli.searchLibraries(q)
-      // Yarış durumunu (race condition) önle: yalnızca son sorgunun sonucunu kabul et
       if (aramaIstegiRef.current === q) {
         setSonuclar(sonuc)
         setGorunenKatalogSayisi(SAYFA_BOYUTU)
       }
     } catch {
-      if (aramaIstegiRef.current === q) {
-        setSonuclar([])
-      }
+      if (aramaIstegiRef.current === q) setSonuclar([])
     } finally {
-      if (aramaIstegiRef.current === q) {
-        setYukleniyor(false)
-      }
+      if (aramaIstegiRef.current === q) setYukleniyor(false)
     }
   }, [])
 
-  // İlk yüklemede kataloğu ve kurulu kütüphaneleri çek
   useEffect(() => {
     if (cliHazir) {
       void aramaYap('')
@@ -288,7 +281,6 @@ function LibraryManager(): ReactElement {
     }
   }, [cliHazir, aramaYap, kurululariYukle])
 
-  // arduino-cli işlem loglarını dinle
   useEffect(() => {
     return window.api.arduinoCli.onOperationEvent((olay) => {
       if (olay.kind !== 'installLibrary' || olay.operationId !== operationIdRef.current) return
@@ -296,41 +288,31 @@ function LibraryManager(): ReactElement {
     })
   }, [])
 
-  // Temizleme: bileşen unmount olduğunda debounce sayacını temizle
   useEffect(() => {
     return () => {
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current)
     }
   }, [])
 
-  // Kullanıcı arama kutusuna yazdığında anında state güncellenir, 350ms sonra otomatik arar
   const handleSorguDegisti = (yeniMetin: string): void => {
     setSorgu(yeniMetin)
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current)
-    debounceTimerRef.current = setTimeout(() => {
-      void aramaYap(yeniMetin)
-    }, 350)
+    debounceTimerRef.current = setTimeout(() => void aramaYap(yeniMetin), 350)
   }
 
-  // Anında arama (Enter tuşu veya Ara butonu)
   const handleHemenAra = (): void => {
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current)
     void aramaYap(sorgu)
   }
 
-  // Arama metnini temizle
   const handleAramaTemizle = (): void => {
     setSorgu('')
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current)
     void aramaYap('')
   }
 
-  // Katalog eşleme haritası
-  const katalogHaritasi = useMemo(() => {
-    return new Map(sonuclar.map((s) => [s.name, s]))
-  }, [sonuclar])
+  const katalogHaritasi = useMemo(() => new Map(sonuclar.map((s) => [s.name, s])), [sonuclar])
 
-  // Kurulu kütüphaneler için anlık arama/süzme (deferred value ile gecikmesiz)
   const filtrelenmisKurulular = useMemo(() => {
     const q = deferKuruluArama.trim().toLowerCase()
     if (!q) return kuruluKutuphaneler
@@ -342,7 +324,6 @@ function LibraryManager(): ReactElement {
     )
   }, [kuruluKutuphaneler, deferKuruluArama])
 
-  // Sonsuz kaydırma: Kullanıcı pencerenin altına yaklaştıkça daha fazla kart ekle
   const handleScroll = (e: React.UIEvent<HTMLDivElement>): void => {
     const { scrollTop, scrollHeight, clientHeight } = e.currentTarget
     if (scrollHeight - scrollTop - clientHeight < 280) {
@@ -354,14 +335,8 @@ function LibraryManager(): ReactElement {
     }
   }
 
-  // Ekrana basılacak dilimlenmiş kütüphaneler (DOM'u 250.000 düğüm yerine ~600 düğümde tutar)
-  const goruntulenenSonuclar = useMemo(() => {
-    return sonuclar.slice(0, gorunenKatalogSayisi)
-  }, [sonuclar, gorunenKatalogSayisi])
-
-  const goruntulenenKurulular = useMemo(() => {
-    return filtrelenmisKurulular.slice(0, gorunenKuruluSayisi)
-  }, [filtrelenmisKurulular, gorunenKuruluSayisi])
+  const goruntulenenSonuclar = useMemo(() => sonuclar.slice(0, gorunenKatalogSayisi), [sonuclar, gorunenKatalogSayisi])
+  const goruntulenenKurulular = useMemo(() => filtrelenmisKurulular.slice(0, gorunenKuruluSayisi), [filtrelenmisKurulular, gorunenKuruluSayisi])
 
   const handleSurumSec = useCallback((name: string, surum: string) => {
     setSecilenSurumler((onceki) => ({ ...onceki, [name]: surum }))
@@ -398,12 +373,17 @@ function LibraryManager(): ReactElement {
   }, [sorgu, aramaYap, kurululariYukle, toastGoster, t])
 
   if (!cliHazir) {
-    return <p className="p-3 text-xs text-gray-500">{t('arduino-cli hazır olmadan Kütüphane Yöneticisi kullanılamaz.')}</p>
+    return (
+      <div className="flex flex-col gap-2 px-4 py-6 text-[12px] text-ink-muted">
+        <Library className="h-5 w-5" strokeWidth={1.6} />
+        <p>{t('arduino-cli hazır olmadan Kütüphane Yöneticisi kullanılamaz.')}</p>
+      </div>
+    )
   }
 
   return (
-    <div className="flex h-full flex-col text-xs select-none">
-      <div className="shrink-0 border-b border-white/[0.06] p-2">
+    <div className="flex h-full select-none flex-col text-[12px]">
+      <div className="shrink-0 border-b border-hairline p-2">
         <SegmentKontrol
           secenekler={[
             { id: 'tumu', ad: t('Katalog') },
@@ -412,9 +392,8 @@ function LibraryManager(): ReactElement {
           deger={aktifSekme}
           onDegis={(id) => {
             setAktifSekme(id)
-            if (id === 'tumu') {
-              setGorunenKatalogSayisi(SAYFA_BOYUTU)
-            } else {
+            if (id === 'tumu') setGorunenKatalogSayisi(SAYFA_BOYUTU)
+            else {
               setGorunenKuruluSayisi(SAYFA_BOYUTU)
               void kurululariYukle(false)
             }
@@ -424,45 +403,38 @@ function LibraryManager(): ReactElement {
 
       <GuncellemeBandi onBitti={() => void kurululariYukle(true)} etkin={cliHazir} />
 
-      {/* ── Arama Çubuğu (0ms Gecikmeli, Debounce Destekli) ── */}
       {aktifSekme === 'tumu' ? (
-        <div className="flex shrink-0 gap-1.5 border-b border-panel-border p-2 bg-panel/20">
-          <div className="relative flex-1 flex items-center">
-            <SearchIcon className="absolute left-2.5 h-3.5 w-3.5 text-gray-400 pointer-events-none" />
+        <div className="flex shrink-0 gap-1.5 border-b border-hairline p-2.5">
+          <div className="relative flex flex-1 items-center">
+            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
             <input
               value={sorgu}
               onChange={(e) => handleSorguDegisti(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleHemenAra()}
               placeholder={t('Kütüphane veya yazar ara...')}
-              className="h-7 w-full rounded-[5px] border border-panel-border bg-panel pl-8 pr-7 text-xs text-gray-200 outline-none placeholder:text-gray-600 focus:border-accent"
+              className={cn(GIRDI_SINIFI, 'w-full pl-8 pr-7')}
             />
             {sorgu && !yukleniyor && (
               <button
+                type="button"
                 onClick={handleAramaTemizle}
                 title={t('Aramayı Temizle')}
-                className="absolute right-2 text-gray-400 hover:text-gray-200 p-0.5 rounded"
+                aria-label={t('Aramayı Temizle')}
+                className="absolute right-1.5 flex h-5 w-5 items-center justify-center rounded-[4px] text-ink-muted hover:text-ink"
               >
-                <XIcon className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
-            {yukleniyor && (
-              <div className="absolute right-2 text-accent">
-                <SpinnerIcon className="h-3.5 w-3.5 animate-spin" />
-              </div>
-            )}
+            {yukleniyor && <Loader2 className="absolute right-2 h-3.5 w-3.5 animate-spin text-accent-text" />}
           </div>
-          <button
-            onClick={handleHemenAra}
-            disabled={yukleniyor}
-            className="h-7 rounded-[5px] border border-panel-border px-3 text-gray-200 hover:bg-white/[0.06] disabled:opacity-50 shrink-0 font-medium"
-          >
+          <Tus onClick={handleHemenAra} disabled={yukleniyor}>
             {t('Ara')}
-          </button>
+          </Tus>
         </div>
       ) : (
-        <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-panel-border p-2 bg-panel/20">
-          <div className="relative flex-1 flex items-center">
-            <SearchIcon className="absolute left-2.5 h-3.5 w-3.5 text-gray-400 pointer-events-none" />
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-hairline p-2.5">
+          <div className="relative flex flex-1 items-center">
+            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
             <input
               value={kuruluArama}
               onChange={(e) => {
@@ -470,118 +442,107 @@ function LibraryManager(): ReactElement {
                 setGorunenKuruluSayisi(SAYFA_BOYUTU)
               }}
               placeholder={t('Kurulu kütüphanelerde süz (isim, yazar)...')}
-              className="h-7 w-full rounded-[5px] border border-panel-border bg-panel pl-8 pr-7 text-xs text-gray-200 outline-none placeholder:text-gray-600 focus:border-accent"
+              className={cn(GIRDI_SINIFI, 'w-full pl-8 pr-7')}
             />
             {kuruluArama && (
               <button
+                type="button"
                 onClick={() => setKuruluArama('')}
                 title={t('Süzgeci Temizle')}
-                className="absolute right-2 text-gray-400 hover:text-gray-200 p-0.5 rounded"
+                aria-label={t('Süzgeci Temizle')}
+                className="absolute right-1.5 flex h-5 w-5 items-center justify-center rounded-[4px] text-ink-muted hover:text-ink"
               >
-                <XIcon className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
-          <button
+          <Tus
             onClick={() => void kurululariYukle(true)}
             title={t('Kurulu kütüphaneleri yeniden tara')}
+            aria-label={t('Kurulu kütüphaneleri yeniden tara')}
             disabled={kurulularYukleniyor}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border border-panel-border text-gray-400 hover:bg-white/[0.06] hover:text-gray-100 disabled:opacity-50 shrink-0"
+            className="w-7 px-0"
           >
-            <RefreshIcon className={`h-4 w-4 ${kurulularYukleniyor ? 'animate-spin text-accent' : ''}`} />
-          </button>
+            <RefreshCw className={cn('h-3.5 w-3.5 text-ink-muted', kurulularYukleniyor && 'animate-spin text-accent-text')} strokeWidth={1.75} />
+          </Tus>
         </div>
       )}
 
-      {/* ── Durum ve Sonuç Sayacı Rozeti ── */}
       {aktifSekme === 'tumu' && sonuclar.length > 0 && (
-        <div className="px-2.5 py-1 text-[10.5px] text-gray-400 bg-panel/30 border-b border-panel-border/40 flex justify-between items-center shrink-0">
+        <div className="flex shrink-0 items-center justify-between border-b border-hairline bg-chrome px-3 py-1 text-[10.5px] tabular-nums text-ink-muted">
           <span>
-            <strong className="text-gray-200">{sonuclar.length.toLocaleString('tr-TR')}</strong> {t('kütüphane bulundu')}
+            <strong className="font-semibold text-ink">{sonuclar.length.toLocaleString('tr-TR')}</strong> {t('kütüphane bulundu')}
           </span>
           {gorunenKatalogSayisi < sonuclar.length && (
-            <span className="text-[10px] text-gray-500">
-              {t('İlk {n} gösteriliyor', { n: Math.min(gorunenKatalogSayisi, sonuclar.length) })}
-            </span>
+            <span>{t('İlk {n} gösteriliyor', { n: Math.min(gorunenKatalogSayisi, sonuclar.length) })}</span>
           )}
         </div>
       )}
 
-      {/* ── Liste Alanı (Kademeli & Sonsuz Kaydırma) ── */}
-      <div onScroll={handleScroll} className="flex-1 overflow-y-auto min-h-0 select-text">
+      <div onScroll={handleScroll} className="min-h-0 flex-1 select-text overflow-y-auto">
         {aktifSekme === 'tumu' ? (
-          /* ──── TÜM KATALOG LİSTESİ ──── */
           <>
             {yukleniyor && sonuclar.length === 0 && (
-              <div className="p-4 flex items-center justify-center gap-2 text-gray-400">
-                <SpinnerIcon className="h-4 w-4 animate-spin text-accent" />
-                <span>{t('Katalog taranıyor...')}</span>
+              <div className="divide-y divide-hairline">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="space-y-2 px-3 py-3">
+                    <div className="h-3.5 w-2/3 animate-pulse rounded bg-hover" />
+                    <div className="h-2.5 w-full animate-pulse rounded bg-hover" />
+                    <div className="h-7 w-full animate-pulse rounded-control bg-hover" />
+                  </div>
+                ))}
               </div>
             )}
             {!yukleniyor && sonuclar.length === 0 && (
-              <p className="p-4 text-center text-gray-500">{t('Sonuç bulunamadı.')}</p>
+              <p className="px-3 py-6 text-center text-ink-muted">{t('Sonuç bulunamadı.')}</p>
             )}
-
-            {goruntulenenSonuclar.map((lib) => (
-              <LibraryCard
-                key={lib.name}
-                lib={lib}
-                seciliSurum={secilenSurumler[lib.name] ?? lib.latestVersion}
-                onSurumSec={(surum) => handleSurumSec(lib.name, surum)}
-                onKur={kur}
-                onKaldir={kaldir}
-                kuruluyorAd={kuruluyorAd}
-                kurulumLogu={kurulumLogu}
-              />
-            ))}
-
-            {/* Daha Fazla Göster Butonu / Kalan Bildirimi */}
+            <div className="divide-y divide-hairline">
+              {goruntulenenSonuclar.map((lib) => (
+                <LibraryCard
+                  key={lib.name}
+                  lib={lib}
+                  seciliSurum={secilenSurumler[lib.name] ?? lib.latestVersion}
+                  onSurumSec={(surum) => handleSurumSec(lib.name, surum)}
+                  onKur={kur}
+                  onKaldir={kaldir}
+                  kuruluyorAd={kuruluyorAd}
+                  kurulumLogu={kurulumLogu}
+                />
+              ))}
+            </div>
             {gorunenKatalogSayisi < sonuclar.length && (
-              <div className="p-3 text-center border-t border-panel-border/40">
-                <button
-                  onClick={() =>
-                    setGorunenKatalogSayisi((onceki) =>
-                      Math.min(onceki + SAYFA_BOYUTU, sonuclar.length)
-                    )
-                  }
-                  className="rounded border border-panel-border bg-panel px-3 py-1 text-[11px] text-gray-300 hover:bg-panel-border/80 transition-colors"
-                >
+              <div className="border-t border-hairline p-3 text-center">
+                <Tus onClick={() => setGorunenKatalogSayisi((onceki) => Math.min(onceki + SAYFA_BOYUTU, sonuclar.length))}>
                   {t('Daha Fazla Göster')} (+{Math.min(SAYFA_BOYUTU, sonuclar.length - gorunenKatalogSayisi)})
-                </button>
+                </Tus>
               </div>
             )}
           </>
         ) : (
-          /* ──── KURULU KÜTÜPHANELER LİSTESİ ──── */
           <>
             {kurulularYukleniyor && kuruluKutuphaneler.length === 0 && (
-              <div className="p-4 flex items-center justify-center gap-2 text-gray-400">
-                <SpinnerIcon className="h-4 w-4 animate-spin text-emerald-400" />
+              <div className="flex items-center justify-center gap-2 p-5 text-ink-muted">
+                <Loader2 className="h-4 w-4 animate-spin text-accent-text" />
                 <span>{t('Kurulu kütüphaneler taranıyor...')}</span>
               </div>
             )}
             {!kurulularYukleniyor && kuruluKutuphaneler.length === 0 && (
-              <div className="p-4 text-center">
-                <p className="text-xs text-gray-400">{t('Henüz kurulu bir kütüphane bulunamadı.')}</p>
-                <button
-                  onClick={() => setAktifSekme('tumu')}
-                  className="mt-2 rounded bg-white/[0.08] px-3 py-1 text-xs text-gray-200 hover:bg-white/[0.14]"
-                >
+              <div className="px-4 py-8 text-center">
+                <p className="text-[12px] text-ink-muted">{t('Henüz kurulu bir kütüphane bulunamadı.')}</p>
+                <Tus onClick={() => setAktifSekme('tumu')} className="mt-3">
                   {t('Katalogda Kütüphane Ara')}
-                </button>
+                </Tus>
               </div>
             )}
             {!kurulularYukleniyor && kuruluKutuphaneler.length > 0 && filtrelenmisKurulular.length === 0 && (
-              <p className="p-4 text-center text-gray-500">{t('"{q}" ile eşleşen kurulu kütüphane bulunamadı.', { q: kuruluArama })}</p>
+              <p className="px-3 py-6 text-center text-ink-muted">{t('"{q}" ile eşleşen kurulu kütüphane bulunamadı.', { q: kuruluArama })}</p>
             )}
-
-            {goruntulenenKurulular.map((lib) => {
-              const katalogBilgisi = katalogHaritasi.get(lib.name)
-              return (
+            <div className="divide-y divide-hairline">
+              {goruntulenenKurulular.map((lib) => (
                 <InstalledLibraryCard
                   key={lib.name}
                   lib={lib}
-                  katalogBilgisi={katalogBilgisi}
+                  katalogBilgisi={katalogHaritasi.get(lib.name)}
                   seciliSurum={secilenSurumler[lib.name] ?? lib.version}
                   onSurumSec={(surum) => handleSurumSec(lib.name, surum)}
                   onKur={kur}
@@ -589,62 +550,19 @@ function LibraryManager(): ReactElement {
                   kuruluyorAd={kuruluyorAd}
                   kurulumLogu={kurulumLogu}
                 />
-              )
-            })}
-
+              ))}
+            </div>
             {gorunenKuruluSayisi < filtrelenmisKurulular.length && (
-              <div className="p-3 text-center border-t border-panel-border/40">
-                <button
-                  onClick={() =>
-                    setGorunenKuruluSayisi((onceki) =>
-                      Math.min(onceki + SAYFA_BOYUTU, filtrelenmisKurulular.length)
-                    )
-                  }
-                  className="rounded border border-panel-border bg-panel px-3 py-1 text-[11px] text-gray-300 hover:bg-panel-border/80 transition-colors"
-                >
+              <div className="border-t border-hairline p-3 text-center">
+                <Tus onClick={() => setGorunenKuruluSayisi((onceki) => Math.min(onceki + SAYFA_BOYUTU, filtrelenmisKurulular.length))}>
                   {t('Daha Fazla Göster')} (+{Math.min(SAYFA_BOYUTU, filtrelenmisKurulular.length - gorunenKuruluSayisi)})
-                </button>
+                </Tus>
               </div>
             )}
           </>
         )}
       </div>
     </div>
-  )
-}
-
-function RefreshIcon({ className }: { className?: string }): ReactElement {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-    </svg>
-  )
-}
-
-function SearchIcon({ className }: { className?: string }): ReactElement {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-    </svg>
-  )
-}
-
-function XIcon({ className }: { className?: string }): ReactElement {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  )
-}
-
-function SpinnerIcon({ className }: { className?: string }): ReactElement {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-    </svg>
   )
 }
 

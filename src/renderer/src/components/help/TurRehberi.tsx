@@ -5,11 +5,9 @@ import { useT } from '../../i18n'
 export const TUR_GORULDU_ANAHTARI = 'cloud_ide_tur_goruldu'
 
 interface TurAdimi {
-  /** `data-tur` özniteliği; yoksa adım ekranın ortasında gösterilir */
   hedef?: string
   baslik: string
   metin: string
-  /** Kartın hedefe göre yeri */
   yer?: 'alt' | 'sag' | 'ust'
 }
 
@@ -75,10 +73,6 @@ interface Kutu {
   height: number
 }
 
-/**
- * İlk açılış turu: ekranın önemli yerlerini sırayla aydınlatır. Hedef öğeler `data-tur` özniteliğiyle
- * işaretlidir; ekranda bulunmayan (ör. kapalı bir panel) adımlar kendiliğinden atlanır.
- */
 function TurRehberi({ onBitti }: { onBitti: () => void }): ReactElement | null {
   const t = useT()
   const [sira, setSira] = useState(0)
@@ -87,8 +81,6 @@ function TurRehberi({ onBitti }: { onBitti: () => void }): ReactElement | null {
 
   const gorunenAdimlar = useMemo(
     () => ADIMLAR.filter((a) => !a.hedef || document.querySelector(`[data-tur="${a.hedef}"]`)),
-    // Tur açıldığı anda ekranda olan hedefler esas alınır
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
   const adim = gorunenAdimlar[sira]
@@ -97,7 +89,7 @@ function TurRehberi({ onBitti }: { onBitti: () => void }): ReactElement | null {
     try {
       localStorage.setItem(TUR_GORULDU_ANAHTARI, '1')
     } catch {
-      // depolama kullanılamıyorsa tur bir sonraki açılışta yeniden çıkabilir
+      // oturum içi
     }
     onBitti()
   }, [onBitti])
@@ -143,7 +135,7 @@ function TurRehberi({ onBitti }: { onBitti: () => void }): ReactElement | null {
 
   if (!adim) return null
 
-  const KART_GENISLIK = 320
+  const KART_GENISLIK = 324
   const pad = 6
   let kartStil: { top: number; left: number }
   if (kutu) {
@@ -161,31 +153,35 @@ function TurRehberi({ onBitti }: { onBitti: () => void }): ReactElement | null {
     <div className="fixed inset-0 z-[85]" role="dialog" aria-modal="true" aria-label={t('Başlangıç turu')}>
       {kutu ? (
         <div
-          className="pointer-events-none absolute rounded-[8px] ring-2 ring-[#7cc4f0]"
+          className="pointer-events-none absolute rounded-panel ring-2 ring-accent-text"
           style={{
             top: kutu.top - pad,
             left: kutu.left - pad,
             width: kutu.width + pad * 2,
             height: kutu.height + pad * 2,
-            boxShadow: '0 0 0 9999px rgba(6, 10, 16, 0.68), 0 0 22px 2px rgba(124,196,240,0.35)',
-            transition: 'all 220ms ease'
+            boxShadow: '0 0 0 9999px rgba(6, 10, 16, 0.7), 0 0 20px 1px rgba(14, 127, 196, 0.4)',
+            transition: 'top 220ms cubic-bezier(0.22,1,0.36,1), left 220ms cubic-bezier(0.22,1,0.36,1), width 220ms cubic-bezier(0.22,1,0.36,1), height 220ms cubic-bezier(0.22,1,0.36,1)'
           }}
         />
       ) : (
-        <div className="absolute inset-0 bg-[#060a10]/70" />
+        <div className="cloud-modal-scrim absolute inset-0" />
       )}
 
       <div
-        className="absolute rounded-[8px] border border-panel-border bg-panel-light p-4 shadow-2xl"
-        style={{ ...kartStil, width: KART_GENISLIK, transition: 'top 220ms ease, left 220ms ease' }}
+        className="absolute rounded-modal border border-strong bg-elevated p-4 shadow-modal"
+        style={{
+          ...kartStil,
+          width: KART_GENISLIK,
+          transition: 'top 220ms cubic-bezier(0.22,1,0.36,1), left 220ms cubic-bezier(0.22,1,0.36,1)'
+        }}
       >
-        <p className="font-mono text-[10.5px] tracking-wide text-gray-500">
+        <p className="font-mono text-[10.5px] tabular-nums tracking-wide text-accent-text">
           {sira + 1} / {gorunenAdimlar.length}
         </p>
-        <h3 className="mt-1 text-[14px] font-semibold text-gray-100">{t(adim.baslik)}</h3>
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-gray-400">{t(adim.metin)}</p>
+        <h3 className="mt-1 text-[14px] font-semibold tracking-[-0.015em] text-ink">{t(adim.baslik)}</h3>
+        <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-secondary">{t(adim.metin)}</p>
         <div className="mt-4 flex items-center justify-between">
-          <button onClick={bitir} className="text-[12px] text-gray-500 hover:text-gray-200">
+          <button type="button" onClick={bitir} className="text-[12px] text-ink-muted transition-colors hover:text-ink">
             {t('Atla')}
           </button>
           <div className="flex gap-2">

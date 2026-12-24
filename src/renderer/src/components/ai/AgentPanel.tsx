@@ -1,4 +1,21 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import {
+  AlertCircle,
+  ArrowUp,
+  ChevronRight,
+  Database,
+  FolderOpen,
+  History,
+  ImagePlus,
+  PenLine,
+  Plus,
+  ShieldCheck,
+  Square,
+  Trash2,
+  Wifi,
+  X,
+  Zap
+} from 'lucide-react'
 import { YardimDugmesi } from '../common/YardimDugmesi'
 import {
   AI_PROVIDERS,
@@ -7,24 +24,46 @@ import {
   isCustomProvider,
   isLocalProvider,
   isLoopbackUrl,
+  type AgentImageAttachment,
   type AgentPermissionMode,
   type ReasoningEffort
 } from '@shared/types'
 import { tumKartlariDuzlestir, useAppState } from '../../state/AppStateContext'
 import { useAgent, type EklenenKod } from '../../state/AgentContext'
+import { useToast } from '../../state/ToastContext'
 import { ayniDosyaMi } from '../../utils/paths'
 import ContextMeter from './ContextMeter'
 import ModelSecici from './ModelSecici'
 import ApprovalCard from './ApprovalCard'
 import { CanliGorunum, MesajBaloncugu } from './AgentMessages'
 import { RagSkillsModal } from './RagSkillsModal'
+import { BorderBeam } from '../ui/BorderBeam'
+import { Tus } from '../common/Tus'
 import cloudIcon from '../../assets/icon.png'
 import { useI18n, type TFonksiyonu } from '../../i18n'
+import { cn } from '../../utils/cn'
 
-const ORNEK_ISTEMLER: Array<{ metin: string; ikon: 'simsek' | 'hata' | 'wifi' }> = [
-  { metin: 'Blink LED örneği oluştur', ikon: 'simsek' },
-  { metin: 'Bu derleme hatasını açıkla', ikon: 'hata' },
-  { metin: 'WiFi ile veri gönderen kod yaz', ikon: 'wifi' }
+const IZINLI_GORSEL_MIME = new Set<AgentImageAttachment['mimeType']>(['image/png', 'image/jpeg', 'image/webp'])
+const MAKS_GORSEL_ADET = 4
+const MAKS_GORSEL_BAYT = 4 * 1024 * 1024
+
+function dosyaBase64Oku(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const sonuc = typeof reader.result === 'string' ? reader.result : ''
+      const virgul = sonuc.indexOf(',')
+      resolve(virgul >= 0 ? sonuc.slice(virgul + 1) : sonuc)
+    }
+    reader.onerror = () => reject(new Error('Görsel okunamadı'))
+    reader.readAsDataURL(file)
+  })
+}
+
+const ORNEK_ISTEMLER: Array<{ metin: string; alt: string; ikon: 'simsek' | 'hata' | 'wifi' }> = [
+  { metin: 'Blink LED örneği oluştur', alt: 'Seçili kartın LED piniyle temel kod yaz', ikon: 'simsek' },
+  { metin: 'Bu derleme hatasını açıkla', alt: 'Hata nedenini bul ve düzeltme öner', ikon: 'hata' },
+  { metin: 'WiFi ile veri gönderen kod yaz', alt: 'Ağ bağlantısı ve veri gönderimi kur', ikon: 'wifi' }
 ]
 
 const IZIN_SECENEKLERI: Array<{ id: AgentPermissionMode; ad: string; aciklama: string }> = [
@@ -33,11 +72,10 @@ const IZIN_SECENEKLERI: Array<{ id: AgentPermissionMode; ad: string; aciklama: s
   { id: 'full-auto', ad: 'Tam otomatik', aciklama: 'Hiçbir işlem için sormaz. Değişiklikler yine geri alınabilir' }
 ]
 
-/** İzin düzeyine göre simge: onay isteyen kalkan, yarı otomatik kalem, tam otomatik şimşek */
-const IZIN_SIMGELERI: Record<AgentPermissionMode, string> = {
-  ask: 'M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3ZM9 12l2 2 4-4',
-  'auto-edit': 'M4 20h4L19 9l-4-4L4 16v4ZM13 7l4 4',
-  'full-auto': 'M13 2 3 14h9l-1 8 10-12h-9l1-8Z'
+function IzinIkonu({ mod }: { mod: AgentPermissionMode }): ReactElement {
+  if (mod === 'ask') return <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+  if (mod === 'auto-edit') return <PenLine className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+  return <Zap className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
 }
 
 function tarih(ts: number, t: TFonksiyonu, yerel: string): string {
@@ -53,16 +91,27 @@ interface AgentPanelProps {
   onClose: () => void
 }
 
-/** Sağdaki yapay zekâ paneli. Tüm durum AgentContext'te tutulur; panel yalnızca görünümdür. */
+/** Sağdaki Cloud AI çalışma alanı: sakin yüzey, `BorderBeam` yalnızca çalışırken aktif. */
 function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
   const { dil, t } = useI18n()
   const yerel = dil === 'en' ? 'en-US' : 'tr-TR'
-  const { state, clearDretAiSeed, openSketchDialog, newSketch, setSelectedAiProvider, setSelectedAiModel, setCustomContextLimit, openFileInTab } =
-    useAppState()
+  const {
+    state,
+    clearDretAiSeed,
+    openSketchDialog,
+    newSketch,
+    setSelectedAiProvider,
+    setSelectedAiModel,
+    setCustomContextLimit,
+    openFileInTab
+  } = useAppState()
   const agent = useAgent()
+  const { toastGoster } = useToast()
 
   const [girdi, setGirdi] = useState('')
   const [ek, setEk] = useState<EklenenKod | null>(null)
+  const [gorseller, setGorseller] = useState<AgentImageAttachment[]>([])
+  const [surukleAktif, setSurukleAktif] = useState(false)
   const [gecmisAcik, setGecmisAcik] = useState(false)
   const [modeller, setModeller] = useState<string[]>([])
   const [modellerYukleniyor, setModellerYukleniyor] = useState(false)
@@ -71,6 +120,7 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
   const [izin, setIzin] = useState<AgentPermissionMode>(state.settings?.agentPermissionMode ?? 'ask')
 
   const girdiRef = useRef<HTMLTextAreaElement>(null)
+  const gorselInputRef = useRef<HTMLInputElement>(null)
   const sonRef = useRef<HTMLDivElement>(null)
 
   const sketch = state.sketch.info
@@ -80,7 +130,6 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
   const anahtarsizCalisir = isLocalProvider(saglayici) || Boolean(ozelAdres && isLoopbackUrl(ozelAdres))
   const kart = tumKartlariDuzlestir(state.arduinoCli.platforms).find((k) => k.fqbn === state.arduinoCli.selectedFqbn)
 
-  // Seçili sağlayıcının modelleri
   useEffect(() => {
     let iptal = false
     setModellerYukleniyor(true)
@@ -90,7 +139,9 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
         if (iptal) return
         setModeller(liste)
         const mevcut = state.settings?.selectedModelPerProvider?.[saglayici]
-        if (liste.length > 0 && (!mevcut || (!isCustomProvider(saglayici) && !liste.includes(mevcut)))) void setSelectedAiModel(saglayici, liste[0])
+        if (liste.length > 0 && (!mevcut || (!isCustomProvider(saglayici) && !liste.includes(mevcut)))) {
+          void setSelectedAiModel(saglayici, liste[0])
+        }
       })
       .catch((err) => console.error('Modeller getirilemedi:', err))
       .finally(() => {
@@ -102,33 +153,39 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saglayici, state.configuredAiProviders, state.settings?.customAiProviders])
 
-  // Editörden gelen "bunu AI'a sor" isteği
   useEffect(() => {
     const seed = state.dretAi.seed
     if (!seed) return
-    setEk({ kod: seed.kod, aralik: seed.secimAraligi && { filePath: seed.secimAraligi.filePath, startLine: seed.secimAraligi.startLine, endLine: seed.secimAraligi.endLine } })
+    setEk({
+      kod: seed.kod,
+      aralik: seed.secimAraligi && {
+        filePath: seed.secimAraligi.filePath,
+        startLine: seed.secimAraligi.startLine,
+        endLine: seed.secimAraligi.endLine
+      }
+    })
     setGirdi(seed.istem)
     clearDretAiSeed()
     setGecmisAcik(false)
     requestAnimationFrame(() => girdiRef.current?.focus())
   }, [state.dretAi.seed, clearDretAiSeed])
 
-  // Yeni içerik geldikçe alta kaydır
   useEffect(() => {
     sonRef.current?.scrollIntoView({ block: 'end' })
   }, [agent.mesajlar.length, agent.calisma?.metin, agent.calisma?.adimlar.length, agent.calisma?.onay, gecmisAcik])
 
-  // Seçilen kod, ait olduğu dosya kapanınca geçersiz olur
   useEffect(() => {
     const yol = ek?.aralik?.filePath
     if (yol && !state.sketch.tabs.some((sekme) => ayniDosyaMi(sekme.path, yol))) setEk(null)
   }, [state.sketch.tabs, ek])
 
   const baglam = useMemo(() => {
-    const aktifSekme = state.sketch.tabs.find((sekme) => ayniDosyaMi(sekme.path, state.sketch.activeTabPath ?? '')) ?? state.sketch.tabs[0]
+    const aktifSekme =
+      state.sketch.tabs.find((sekme) => ayniDosyaMi(sekme.path, state.sketch.activeTabPath ?? '')) ?? state.sketch.tabs[0]
     const kodTokens = aktifSekme?.content ? estimateTokens(aktifSekme.content.slice(0, 16000)) : 0
     const mesajTokens =
-      agent.mesajlar.reduce((toplam, m) => toplam + estimateTokens(m.metin), 0) + (agent.calisma ? estimateTokens(agent.calisma.metin) : 0)
+      agent.mesajlar.reduce((toplam, m) => toplam + estimateTokens(m.metin), 0) +
+      (agent.calisma ? estimateTokens(agent.calisma.metin) : 0)
     const sistemTokens = 1500
     return {
       sistemTokens,
@@ -142,13 +199,46 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
     }
   }, [state.sketch.tabs, state.sketch.activeTabPath, agent.mesajlar, agent.calisma, saglayici, aktifModel, state.settings?.customContextLimits])
 
+  const gorselEkle = async (dosyalar: File[]): Promise<void> => {
+    const kalan = MAKS_GORSEL_ADET - gorseller.length
+    if (kalan <= 0) {
+      toastGoster(t('En fazla {n} görsel eklenebilir.', { n: MAKS_GORSEL_ADET }), 'bilgi')
+      return
+    }
+    const yeniListe: AgentImageAttachment[] = []
+    for (const dosya of dosyalar.slice(0, kalan)) {
+      if (!IZINLI_GORSEL_MIME.has(dosya.type as AgentImageAttachment['mimeType'])) {
+        toastGoster(t('Yalnızca PNG, JPEG veya WebP görseller eklenebilir.'), 'hata')
+        continue
+      }
+      if (dosya.size > MAKS_GORSEL_BAYT) {
+        toastGoster(t('Görsel 4 MB sınırını aşıyor: {ad}', { ad: dosya.name }), 'hata')
+        continue
+      }
+      try {
+        const base64 = await dosyaBase64Oku(dosya)
+        yeniListe.push({
+          mimeType: dosya.type as AgentImageAttachment['mimeType'],
+          base64,
+          name: dosya.name || 'devre.png',
+          sizeBytes: dosya.size
+        })
+      } catch {
+        toastGoster(t('Görsel okunamadı: {ad}', { ad: dosya.name }), 'hata')
+      }
+    }
+    if (yeniListe.length > 0) setGorseller((onceki) => [...onceki, ...yeniListe].slice(0, MAKS_GORSEL_ADET))
+  }
+
   const gonder = (): void => {
     if (agent.calisiyor) return
     const metin = girdi
     const eklenen = ek
+    const ekGorsel = gorseller
     setGirdi('')
     setEk(null)
-    void agent.gonder(metin, eklenen)
+    setGorseller([])
+    void agent.gonder(metin, eklenen, ekGorsel)
   }
 
   const izinDegistir = (yeni: AgentPermissionMode): void => {
@@ -170,15 +260,17 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
   const bos = agent.mesajlar.length === 0 && !agent.calisma
 
   return (
-    <aside className="flex h-full w-full flex-col overflow-hidden bg-panel-light" aria-label={t('Yapay zekâ asistanı')}>
-      <div className="flex items-center gap-1 border-b border-panel-border px-3 py-2">
-        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-medium text-gray-100">
-          <img src={cloudIcon} alt="" className="h-5 w-5 shrink-0 object-contain" />
+    <aside className="flex h-full w-full flex-col overflow-hidden bg-surface" aria-label={t('Yapay zekâ asistanı')}>
+      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-hairline bg-chrome px-3">
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-[12.5px] font-semibold tracking-[-0.01em] text-ink">
+          <img src={cloudIcon} alt="" className="h-4 w-4 shrink-0 object-contain" draggable={false} />
           <span className="truncate">{gecmisAcik ? t('Geçmiş sohbetler') : agent.aktifOturum?.baslik ?? 'Cloud AI'}</span>
-          {agent.calisiyor && <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-[#7cc4f0]" title={t('Çalışıyor')} />}
+          {agent.calisiyor && (
+            <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-accent-text" title={t('Çalışıyor')} />
+          )}
         </h2>
         <BaslikButonu baslik={t('Geçmiş sohbetler')} etkin={gecmisAcik} onClick={() => setGecmisAcik((g) => !g)}>
-          <path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2" />
+          <History className="h-3.5 w-3.5" strokeWidth={1.8} />
         </BaslikButonu>
         <BaslikButonu
           baslik={t('Yeni sohbet')}
@@ -187,52 +279,63 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
             setGecmisAcik(false)
             setGirdi('')
             setEk(null)
+            setGorseller([])
             requestAnimationFrame(() => girdiRef.current?.focus())
           }}
         >
-          <path d="M12 5v14M5 12h14" />
+          <Plus className="h-3.5 w-3.5" strokeWidth={1.9} />
         </BaslikButonu>
         <YardimDugmesi konu="ai" baslik={t('Cloud AI nasıl kullanılır?')} />
         <BaslikButonu baslik={t('Paneli kapat')} onClick={onClose}>
-          <path d="M18 6 6 18M6 6l12 12" />
+          <X className="h-3.5 w-3.5" strokeWidth={1.85} />
         </BaslikButonu>
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-b border-panel-border px-3 py-1.5 text-xs text-gray-400">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline bg-surface px-3 py-1.5 text-[11.5px] text-ink-muted">
         <span className="truncate" title={kart?.fqbn}>
           {kart ? kart.name : state.arduinoCli.selectedFqbn ?? t('Kart seçilmedi')}
         </span>
-        <button onClick={() => setBeceriModaliAcik(true)} className="shrink-0 text-gray-400 hover:text-gray-100 hover:underline">
-          {t('Donanım ve bilgi tabanı')}
+        <button
+          type="button"
+          onClick={() => setBeceriModaliAcik(true)}
+          className="inline-flex shrink-0 items-center gap-1 rounded-control px-1.5 py-0.5 text-[11px] font-medium text-accent-text transition-colors hover:bg-accent-soft"
+        >
+          <Database className="h-3 w-3" strokeWidth={1.8} />
+          <span>{t('Donanım ve bilgi tabanı')}</span>
         </button>
       </div>
 
       {gecmisAcik ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
           {agent.oturumlar.length === 0 ? (
-            <p className="px-4 py-6 text-xs text-gray-500">{t('Bu proje için kayıtlı sohbet yok.')}</p>
+            <p className="px-4 py-6 text-[12px] text-ink-muted">{t('Bu proje için kayıtlı sohbet yok.')}</p>
           ) : (
-            <ul>
+            <ul className="divide-y divide-hairline">
               {agent.oturumlar.map((o) => (
-                <li key={o.id} className="group flex items-center border-b border-panel-border/50">
+                <li key={o.id} className="group flex items-center transition-colors hover:bg-hover">
                   <button
+                    type="button"
                     onClick={() => {
                       void agent.oturumSec(o.id)
                       setGecmisAcik(false)
                     }}
-                    className={`min-w-0 flex-1 px-4 py-2 text-left hover:bg-white/[0.04] ${agent.aktifOturum?.id === o.id ? 'bg-white/[0.04]' : ''}`}
+                    className={cn(
+                      'min-w-0 flex-1 px-3.5 py-2.5 text-left',
+                      agent.aktifOturum?.id === o.id && 'bg-accent-soft'
+                    )}
                   >
-                    <p className="truncate text-[13px] text-gray-200">{o.baslik}</p>
-                    <p className="mt-0.5 truncate text-xs text-gray-500">
+                    <p className="truncate text-[12.5px] font-medium text-ink">{o.baslik}</p>
+                    <p className="mt-0.5 truncate text-[11px] tabular-nums text-ink-muted">
                       {tarih(o.guncellemeTarihi, t, yerel)} · {t('{n} mesaj', { n: o.mesajSayisi })}
                     </p>
                   </button>
                   <button
+                    type="button"
                     onClick={() => void agent.oturumSil(o.id)}
                     aria-label={t('{ad} sohbetini sil', { ad: o.baslik })}
-                    className="mr-2 hidden rounded px-2 py-1 text-xs text-gray-500 hover:bg-white/10 hover:text-rose-300 group-hover:block"
+                    className="mr-2 flex h-7 w-7 items-center justify-center rounded-control text-ink-muted opacity-0 transition-[opacity,color,background-color] hover:bg-status-err-soft hover:text-status-err focus:opacity-100 group-hover:opacity-100"
                   >
-                    {t('Sil')}
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </li>
               ))}
@@ -240,47 +343,85 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
           )}
         </div>
       ) : (
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 [overflow-wrap:anywhere]">
+        <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-3.5 py-3.5 [overflow-wrap:anywhere]">
           {!sketch ? (
-            <div className="flex flex-col gap-3 py-6 text-xs">
-              <p className="text-[13px] text-gray-300">{t('Başlamak için bir proje açın')}</p>
-              <p className="text-gray-500">{t('Asistan, açık projenizdeki dosyaları okuyup düzenleyebilir ve derleyebilir.')}</p>
-              <div className="flex gap-2">
-                <button onClick={() => void newSketch()} className="rounded bg-accent px-3 py-1.5 font-medium text-white hover:bg-accent-hover">
+            <div className="flex min-h-full flex-col items-center justify-center px-2 py-6 text-center">
+              <div className="relative mb-3 flex h-12 w-12 items-center justify-center">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-full blur-xl"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 30% 50%, rgba(255, 138, 61, 0.24), transparent 58%), radial-gradient(circle at 72% 50%, rgba(14, 127, 196, 0.34), transparent 60%)'
+                  }}
+                />
+                <img src={cloudIcon} alt="" className="relative h-9 w-9 object-contain" draggable={false} />
+              </div>
+              <h3 className="font-display text-[18px] font-semibold leading-tight tracking-[-0.025em] text-ink">
+                {t('Başlamak için bir proje açın')}
+              </h3>
+              <p className="mt-1.5 max-w-[260px] text-[12px] leading-relaxed text-ink-muted">
+                {t('Asistan, açık projenizdeki dosyaları okuyup düzenleyebilir ve derleyebilir.')}
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                <Tus tur="birincil" onClick={() => void newSketch()}>
+                  <Plus className="h-3.5 w-3.5" />
                   {t('Yeni sketch')}
-                </button>
-                <button onClick={() => void openSketchDialog()} className="rounded border border-panel-border px-3 py-1.5 text-gray-300 hover:bg-white/5">
+                </Tus>
+                <Tus onClick={() => void openSketchDialog()}>
+                  <FolderOpen className="h-3.5 w-3.5 text-ink-muted" />
                   {t('Klasör aç')}
-                </button>
+                </Tus>
               </div>
             </div>
           ) : bos ? (
-            <div className="flex flex-col items-center px-1 pt-6 text-center">
-              <span className="flex h-14 w-14 items-center justify-center rounded border border-panel-border bg-panel">
-                <img src={cloudIcon} alt="" className="h-8 w-8 object-contain" />
+            <div className="flex min-h-full flex-col items-center justify-center px-1 py-4 text-center">
+              <div className="relative mb-3 flex h-12 w-12 items-center justify-center">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-full blur-xl"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 30% 50%, rgba(255, 138, 61, 0.24), transparent 58%), radial-gradient(circle at 72% 50%, rgba(14, 127, 196, 0.34), transparent 60%)'
+                  }}
+                />
+                <img src={cloudIcon} alt="" className="relative h-9 w-9 object-contain" draggable={false} />
+              </div>
+
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-hairline bg-surface px-2.5 py-0.5 font-mono text-[10.5px] text-ink-muted">
+                <FolderOpen className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span className="truncate">{sketch.name}</span>
               </span>
-              <p className="mt-3 text-[15px] font-medium text-white">{t('{ad} üzerinde ne yapalım?', { ad: sketch.name })}</p>
-              <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-gray-500">
+
+              <h3 className="mt-2.5 font-display text-[19px] font-semibold leading-tight tracking-[-0.025em] text-ink">
+                {t('Ne geliştirelim?')}
+              </h3>
+              <p className="mt-1.5 max-w-[270px] text-[12px] leading-relaxed text-ink-muted">
                 {t('Dosyalarını okuyabilir, kodu düzenleyebilir, derleyip hataları düzeltebilirim.')}
               </p>
-              <ul className="mt-5 w-full space-y-1.5 text-left">
+
+              <div className="mt-5 flex w-full flex-col gap-2">
                 {ORNEK_ISTEMLER.map((o) => (
-                  <li key={o.metin}>
-                    <button
-                      onClick={() => {
-                        setGirdi(t(o.metin))
-                        requestAnimationFrame(() => girdiRef.current?.focus())
-                      }}
-                      className="group flex w-full items-center gap-3 rounded border border-panel-border bg-transparent px-2.5 py-1.5 text-[12.5px] text-gray-300 transition-colors hover:border-white/30 hover:bg-white/[0.04] hover:text-white"
-                    >
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center text-[#7cc4f0]">
-                        <OneriIkon tur={o.ikon} />
-                      </span>
-                      {t(o.metin)}
-                    </button>
-                  </li>
+                  <button
+                    key={o.metin}
+                    type="button"
+                    onClick={() => {
+                      setGirdi(t(o.metin))
+                      requestAnimationFrame(() => girdiRef.current?.focus())
+                    }}
+                    className="group flex w-full items-center gap-3 rounded-panel border border-hairline bg-surface px-3 py-2.5 text-left transition-[border-color,background-color,transform] duration-150 hover:-translate-y-0.5 hover:border-strong hover:bg-elevated active:translate-y-0"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-hairline bg-elevated text-accent-text transition-colors group-hover:border-accent-border group-hover:bg-accent-soft">
+                      <OneriIkon tur={o.ikon} />
+                    </span>
+                    <span className="min-w-0 flex-1 text-left">
+                      <span className="block truncate text-[12.5px] font-medium text-ink">{t(o.metin)}</span>
+                      <span className="mt-0.5 block truncate text-[11px] text-ink-muted">{t(o.alt)}</span>
+                    </span>
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-muted opacity-50 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:opacity-100" />
+                  </button>
                 ))}
-              </ul>
+              </div>
             </div>
           ) : (
             <div className="flex min-w-0 flex-col gap-4">
@@ -296,24 +437,89 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
       )}
 
       <div className="shrink-0 px-3 pb-2.5 pt-2">
-        {/* Düz çerçeve: odakta vurgu rengi */}
-        <div className="relative rounded border border-panel-border transition-colors focus-within:border-accent">
-          <div className="rounded bg-panel">
-            {ek && (
-              <div className="flex px-3 pt-2.5">
-                <span className="flex items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.06] py-0.5 pl-2 pr-1 text-[11px] text-gray-200">
-                  <span>{t('Seçili kod · {n} satır', { n: ek.kod.split('\n').length })}</span>
-                  <button onClick={() => setEk(null)} aria-label={t('Eklenen kodu kaldır')} className="rounded px-1 text-gray-400 hover:bg-white/10 hover:text-white">
-                    ✕
-                  </button>
-                </span>
+        <div
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes('Files')) {
+              e.preventDefault()
+              setSurukleAktif(true)
+            }
+          }}
+          onDragLeave={() => setSurukleAktif(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setSurukleAktif(false)
+            const dosyalar = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith('image/'))
+            if (dosyalar.length > 0) void gorselEkle(dosyalar)
+          }}
+          className={cn(
+            'relative rounded-panel border bg-inset transition-[border-color] duration-150 focus-within:border-accent-text',
+            surukleAktif ? 'border-accent border-dashed bg-accent-soft' : 'border-strong'
+          )}
+        >
+          <BorderBeam active={agent.calisiyor} duration={3} borderWidth={1.5} />
+          <div className="relative z-10 rounded-[inherit]">
+            {(ek || gorseller.length > 0) && (
+              <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-2.5">
+                {ek && (
+                  <span className="flex items-center gap-1.5 rounded-control border border-hairline bg-elevated py-0.5 pl-2 pr-1 text-[11px] font-medium tabular-nums text-ink-secondary">
+                    <span>{t('Seçili kod · {n} satır', { n: ek.kod.split('\n').length })}</span>
+                    <button
+                      type="button"
+                      onClick={() => setEk(null)}
+                      aria-label={t('Eklenen kodu kaldır')}
+                      className="flex h-4 w-4 items-center justify-center rounded-[3px] text-ink-muted hover:bg-hover hover:text-ink"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                )}
+                {gorseller.map((img, i) => (
+                  <span key={`${img.name ?? 'img'}-${i}`} className="group relative h-11 w-11 overflow-hidden rounded-control border border-hairline bg-elevated">
+                    <img
+                      src={`data:${img.mimeType};base64,${img.base64}`}
+                      alt={img.name ?? t('Devre görseli')}
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setGorseller((onceki) => onceki.filter((_, j) => j !== i))}
+                      aria-label={t('Görseli kaldır')}
+                      className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-surface text-ink shadow-sm hover:text-status-err"
+                    >
+                      <X className="h-2.5 w-2.5" strokeWidth={2.2} />
+                    </button>
+                  </span>
+                ))}
               </div>
             )}
+
+            <input
+              ref={gorselInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                const liste = e.target.files ? Array.from(e.target.files) : []
+                e.target.value = ''
+                if (liste.length > 0) void gorselEkle(liste)
+              }}
+            />
 
             <textarea
               ref={girdiRef}
               value={girdi}
               onChange={(e) => setGirdi(e.target.value)}
+              onPaste={(e) => {
+                const ogeler = Array.from(e.clipboardData.items)
+                  .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+                  .map((item) => item.getAsFile())
+                  .filter((f): f is File => Boolean(f))
+                if (ogeler.length > 0) {
+                  e.preventDefault()
+                  void gorselEkle(ogeler)
+                }
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Escape' && agent.calisiyor) {
                   e.preventDefault()
@@ -324,11 +530,27 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
                 }
               }}
               rows={3}
-              placeholder={!sketch ? t('Ne yapmak istediğini yaz, proje senin için oluşturulsun') : ek ? t('Bu kodla ne yapılsın?') : t('Ne yapmak istiyorsun? Örn. LED’i 500 ms aralıkla yakıp söndür')}
-              className="max-h-44 min-h-[68px] w-full resize-none bg-transparent px-3 pb-1 pt-2 text-[13px] leading-relaxed text-gray-100 outline-none placeholder:text-gray-500"
+              placeholder={
+                !sketch
+                  ? t('Ne yapmak istediğini yaz, proje senin için oluşturulsun')
+                  : ek
+                    ? t('Bu kodla ne yapılsın?')
+                    : t('Ne yapmak istiyorsun? Örn. LED’i 500 ms aralıkla yakıp söndür')
+              }
+              className="max-h-44 min-h-[68px] w-full resize-none bg-transparent px-3 pb-1 pt-2.5 text-[12.5px] leading-relaxed text-ink outline-none placeholder:text-ink-muted"
             />
 
-            <div className="flex items-center justify-end gap-1.5 px-2.5 pb-2.5">
+            <div className="flex items-center justify-end gap-1 px-2 pb-2">
+              <button
+                type="button"
+                onClick={() => gorselInputRef.current?.click()}
+                disabled={agent.calisiyor || gorseller.length >= MAKS_GORSEL_ADET}
+                title={t('Devre fotoğrafı ekle (PNG, JPEG, WebP · yapıştır veya sürükle-bırak)')}
+                aria-label={t('Görsel ekle')}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-control text-ink-muted transition-colors hover:enabled:bg-hover hover:enabled:text-ink disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <ImagePlus className="h-3.5 w-3.5" strokeWidth={1.8} />
+              </button>
               <ModelSecici
                 saglayici={saglayici}
                 model={aktifModel}
@@ -348,19 +570,17 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
               />
               <label
                 title={t(IZIN_SECENEKLERI.find((x) => x.id === izin)?.aciklama ?? '')}
-                className="flex h-6 shrink-0 items-center gap-1 rounded pl-1.5 text-gray-400 hover:bg-white/[0.06] hover:text-gray-100"
+                className="flex h-6 shrink-0 items-center gap-1 rounded-control pl-1.5 text-ink-muted transition-colors hover:bg-hover hover:text-ink"
               >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d={IZIN_SIMGELERI[izin]} />
-                </svg>
+                <IzinIkonu mod={izin} />
                 <select
                   value={izin}
                   onChange={(e) => izinDegistir(e.target.value as AgentPermissionMode)}
                   aria-label={t('Değişiklik izni')}
-                  className="h-6 cursor-pointer appearance-none rounded bg-transparent pr-1.5 text-[11.5px] outline-none [field-sizing:content] focus-visible:ring-1 focus-visible:ring-accent"
+                  className="cloud-bare-select cloud-perm-select h-6 cursor-pointer rounded-control bg-transparent pr-1 text-[11px] font-medium text-ink-secondary outline-none [field-sizing:content]"
                 >
                   {IZIN_SECENEKLERI.map((x) => (
-                    <option key={x.id} value={x.id} className="bg-panel-light">
+                    <option key={x.id} value={x.id}>
                       {t(x.ad)}
                     </option>
                   ))}
@@ -378,36 +598,37 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
 
               {agent.calisiyor ? (
                 <button
+                  type="button"
                   onClick={agent.durdur}
                   title={t('Durdur (Esc)')}
                   aria-label={t('Durdur')}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rose-400/40 bg-rose-500/15 text-rose-300 transition-colors hover:bg-rose-500/25"
+                  className="ml-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-status-err bg-status-err-soft text-status-err transition-transform active:scale-95"
                 >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                    <rect x="5" y="5" width="14" height="14" rx="2" />
-                  </svg>
+                  <Square className="h-3 w-3 fill-current" />
                 </button>
               ) : (
                 <button
+                  type="button"
                   onClick={gonder}
-                  disabled={!girdi.trim() && !ek}
+                  disabled={!girdi.trim() && !ek && gorseller.length === 0}
                   title={t('Gönder (Enter)')}
                   aria-label={t('Gönder')}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-accent text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-gray-500"
+                  className="ml-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-accent text-white shadow-keycap transition-[background-color,transform] duration-150 hover:enabled:bg-accent-hover active:enabled:scale-95 disabled:cursor-not-allowed disabled:bg-hover disabled:text-ink-muted disabled:shadow-none"
                 >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="12" y1="19" x2="12" y2="5" />
-                    <polyline points="5 12 12 5 19 12" />
-                  </svg>
+                  <ArrowUp className="h-4 w-4" strokeWidth={2.2} />
                 </button>
               )}
             </div>
           </div>
         </div>
-        <p className="mt-1.5 px-1 text-[10.5px] text-gray-600">
-          {agent.calisiyor ? t('Esc ile durdurabilirsin') : t('Enter gönderir, Shift+Enter yeni satır açar')}
+        {agent.calisiyor && (
+          <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[10.5px] text-ink-muted">
+            <span>{t('Esc ile durdurabilirsin')}</span>
+          </div>
+        )}
+        <p className="mt-1.5 px-1 text-center text-[10px] text-ink-muted">
+          {t('Yapay zekâ hata yapabilir. Kodu ve bağlantıları kontrol edin.')}
         </p>
-        <p className="mt-0.5 px-1 text-center text-[10px] text-gray-500">{t('Yapay zekâ hata yapabilir. Kodu ve bağlantıları kontrol edin.')}</p>
       </div>
 
       <RagSkillsModal
@@ -417,8 +638,8 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
           kart
             ? { name: kart.name, fqbn: kart.fqbn, platformName: kart.platformName }
             : state.arduinoCli.selectedFqbn
-            ? { fqbn: state.arduinoCli.selectedFqbn }
-            : undefined
+              ? { fqbn: state.arduinoCli.selectedFqbn }
+              : undefined
         }
       />
     </aside>
@@ -426,25 +647,9 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
 }
 
 function OneriIkon({ tur }: { tur: 'simsek' | 'hata' | 'wifi' }): ReactElement {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {tur === 'simsek' && <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />}
-      {tur === 'hata' && (
-        <>
-          <circle cx="12" cy="12" r="9" />
-          <line x1="12" y1="8" x2="12" y2="12.5" />
-          <line x1="12" y1="16" x2="12.01" y2="16" />
-        </>
-      )}
-      {tur === 'wifi' && (
-        <>
-          <path d="M5 12.5a10 10 0 0 1 14 0" />
-          <path d="M8.5 16a5 5 0 0 1 7 0" />
-          <line x1="12" y1="19.5" x2="12.01" y2="19.5" />
-        </>
-      )}
-    </svg>
-  )
+  if (tur === 'simsek') return <Zap className="h-3.5 w-3.5" strokeWidth={1.85} />
+  if (tur === 'hata') return <AlertCircle className="h-3.5 w-3.5" strokeWidth={1.85} />
+  return <Wifi className="h-3.5 w-3.5" strokeWidth={1.85} />
 }
 
 function BaslikButonu({
@@ -460,15 +665,17 @@ function BaslikButonu({
 }): ReactElement {
   return (
     <button
+      type="button"
       onClick={onClick}
       title={baslik}
       aria-label={baslik}
       aria-pressed={etkin}
-      className={`flex h-6 w-6 items-center justify-center rounded hover:bg-white/10 hover:text-gray-100 ${etkin ? 'bg-white/10 text-gray-100' : 'text-gray-400'}`}
+      className={cn(
+        'flex h-6 w-6 items-center justify-center rounded-control transition-[color,background-color] duration-150 hover:bg-hover hover:text-ink',
+        etkin ? 'bg-accent-soft text-accent-text' : 'text-ink-muted'
+      )}
     >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        {children}
-      </svg>
+      {children}
     </button>
   )
 }

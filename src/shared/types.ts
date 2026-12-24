@@ -170,6 +170,15 @@ export const IPC_CHANNELS = {
     /** Renderer kapatma isteğini aldığını hemen bildirir (cevap kullanıcı onayına kadar gecikebilir) */
     closeRequestReceived: 'window:closeRequestReceived',
     openNewWindow: 'window:openNewWindow'
+  },
+  ota: {
+    discover: 'ota:discover',
+    browseBin: 'ota:browseBin',
+    start: 'ota:start',
+    cancel: 'ota:cancel',
+    hasSavedPassword: 'ota:hasSavedPassword',
+    clearSavedPassword: 'ota:clearSavedPassword',
+    onProgress: 'ota:onProgress'
   }
 } as const
 
@@ -773,11 +782,20 @@ export interface AgentActionItem {
   targetRange?: { startLine: number; endLine: number }
 }
 
+export interface AgentImageAttachment {
+  mimeType: 'image/png' | 'image/jpeg' | 'image/webp'
+  base64: string
+  name?: string
+  sizeBytes?: number
+}
+
 export interface ChatMessage {
   id: string
   rol: 'kullanici' | 'asistan'
   metin: string
   timestamp: number
+  /** Opsiyonel: Görsel devre teşhisi için eklenen fotoğraflar */
+  images?: AgentImageAttachment[]
   /** Opsiyonel: Mesajın hata bildirimi olup olmadığı */
   isError?: boolean
   /** Opsiyonel: Mesajın AI tarafından oluşturulmuş sıkıştırılmış hafıza özeti olup olmadığı */
@@ -957,7 +975,7 @@ export interface AgentRunParams {
   model?: string
   reasoningEffort?: ReasoningEffort
   /** Sohbet geçmişi; son eleman kullanıcının yeni isteğidir */
-  messages: Array<{ rol: 'kullanici' | 'asistan'; metin: string }>
+  messages: Array<{ rol: 'kullanici' | 'asistan'; metin: string; images?: AgentImageAttachment[] }>
   workspace: {
     activeSketchPath: string | null
     sketchPaths: string[]
@@ -1109,6 +1127,71 @@ export interface WindowAPI {
   replyCloseRequest: (proceed: boolean) => void
   /** Yeni bir bağımsız Cloud IDE uygulama penceresi açar; opsiyonel sketch yolu ile başlatabilir */
   openNewWindow: (sketchPath?: string) => Promise<boolean>
+}
+
+// ───────── OTA (Kablosuz .bin yükleme) ─────────
+
+export type OtaProtocol = 'arduino-ota' | 'http-update'
+export type OtaTargetType = 'firmware' | 'filesystem'
+
+export interface OtaDevice {
+  id: string
+  name: string
+  host: string
+  port: number
+  protocol: OtaProtocol
+  board?: string
+  authRequired?: boolean
+}
+
+export interface OtaStartParams {
+  operationId: string
+  host: string
+  port: number
+  protocol: OtaProtocol
+  target?: OtaTargetType
+  /** HTTP OTA için uç nokta yolu (varsayılan: /update) */
+  httpPath?: string
+  /** Hazır .bin dosyası yolu (verilmezse sketchPath + fqbn derlenir) */
+  binPath?: string
+  sketchPath?: string
+  fqbn?: string
+  password?: string
+  /** true ise parola yalnızca safeStorage ile şifrelenip cihaz anahtarıyla saklanır */
+  rememberPassword?: boolean
+  /** true ise parola alanını doldurmadan kayıtlı parolayı kullan */
+  useSavedPassword?: boolean
+}
+
+export type OtaPhase = 'compiling' | 'connecting' | 'authenticating' | 'uploading' | 'done' | 'error' | 'cancelled'
+
+export interface OtaProgressEvent {
+  operationId: string
+  phase: OtaPhase
+  /** 0–100 */
+  progress: number
+  sentBytes?: number
+  totalBytes?: number
+  speedBps?: number
+  message?: string
+}
+
+export interface OtaResult {
+  success: boolean
+  error?: string
+  cancelled?: boolean
+  bytesSent?: number
+  durationMs?: number
+}
+
+export interface OtaAPI {
+  discover: (timeoutMs?: number) => Promise<OtaDevice[]>
+  browseBin: () => Promise<string | null>
+  start: (params: OtaStartParams) => Promise<OtaResult>
+  cancel: (operationId: string) => Promise<boolean>
+  hasSavedPassword: (host: string) => Promise<boolean>
+  clearSavedPassword: (host: string) => Promise<void>
+  onProgress: (listener: (event: OtaProgressEvent) => void) => () => void
 }
 
 // ───────── Sorun bildirme (tanılama) ─────────
@@ -1279,5 +1362,6 @@ export interface DretAPI {
   agent: AgentAPI
   skills: SkillsAPI
   window: WindowAPI
+  ota: OtaAPI
 }
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
+import { Maximize2, Minimize2 } from 'lucide-react'
 import {
   BAGLANTI_DOSYA_ADI,
   KABLO_RENK_HEX,
@@ -14,6 +15,9 @@ import { ayniDosyaMi } from '../../utils/paths'
 import KartSemasiSvg from './KartSemasiSvg'
 import { useI18n } from '../../i18n'
 import { AiDugmesi } from '../common/AiDugmesi'
+import { Tus } from '../common/Tus'
+import { Alert } from '../ui/Alert'
+import { cn } from '../../utils/cn'
 
 const KAYNAK_TURLERI = new Set(['ino', 'h', 'hpp', 'cpp', 'c'])
 
@@ -37,11 +41,6 @@ function statikTamamlananOku(klasor: string | null): string[] {
   }
 }
 
-/**
- * Alt panelin "Bağlantı Kılavuzu" sekmesi: açık proje kodunu seçili karta göre anında
- * kablolama şemasına dönüştürür; istenirse Cloud AI ile donanım kurallarına göre
- * zenginleştirilip BAGLANTI.json olarak proje içine kaydedilir.
- */
 function BaglantiKilavuzuPanel(): ReactElement {
   const { dil, t } = useI18n()
   const { state, toggleDretAi } = useAppState()
@@ -73,7 +72,6 @@ function BaglantiKilavuzuPanel(): ReactElement {
         .join('|')
     : ''
 
-  // Statik kod analizini 600ms gecikmeyle güncelle
   useEffect(() => {
     if (!aktifSketch) {
       setStatikKilavuz(koddanBaglantiCikar([], fqbn))
@@ -105,14 +103,12 @@ function BaglantiKilavuzuPanel(): ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aktifSketch, fqbn, imza])
 
-  // Proje değiştikçe statik tamamlamaları oku
   useEffect(() => {
     setStatikTamamlanan(statikTamamlananOku(projeKlasoru))
     setVurguluHatId(null)
     setVurguluBilesen(null)
   }, [projeKlasoru])
 
-  // Diskteki BAGLANTI.json dosyasını oku
   useEffect(() => {
     if (!projeKlasoru) {
       setAiKilavuzu(null)
@@ -134,12 +130,10 @@ function BaglantiKilavuzuPanel(): ReactElement {
     }
   }, [projeKlasoru, aktifSketch?.name, fqbn, state.baglantiSurumu])
 
-  // Yeni BAGLANTI.json kaydedildiğinde otomatik görünümü öne getir
   useEffect(() => {
     if (state.baglantiSurumu > 0) setGorunumModu('otomatik')
   }, [state.baglantiSurumu])
 
-  // Büyütülmüş modalı Esc ile kapat
   useEffect(() => {
     if (!buyutulmus) return
     const onKey = (e: KeyboardEvent): void => {
@@ -179,7 +173,7 @@ function BaglantiKilavuzuPanel(): ReactElement {
         try {
           localStorage.setItem(statikDepoAnahtari(projeKlasoru), JSON.stringify(dizi))
         } catch {
-          // depolama kullanılamıyorsa yalnızca oturum içi tutulur
+          // oturum içi tutulur
         }
       }
     },
@@ -202,7 +196,7 @@ function BaglantiKilavuzuPanel(): ReactElement {
   }
 
   if (!aktifSketch) {
-    return <p className="p-3 text-xs text-gray-500">{t('Bağlantı kılavuzu için önce bir proje açın.')}</p>
+    return <p className="px-3 py-4 text-[12px] text-ink-muted">{t('Bağlantı kılavuzu için önce bir proje açın.')}</p>
   }
 
   const toplamHat = aktifKilavuz.baglantilar.length
@@ -210,69 +204,64 @@ function BaglantiKilavuzuPanel(): ReactElement {
   const ilerlemeYuzde = toplamHat > 0 ? Math.round((bitenHat / toplamHat) * 100) : 0
 
   const icerik = (modalMi: boolean): ReactElement => (
-    <div className="flex h-full min-h-0 flex-col text-xs">
-      {/* Üst araç çubuğu */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-panel-border px-3 py-2">
+    <div className="flex h-full min-h-0 flex-col text-[12px]">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline bg-chrome px-3 py-2">
         <span
-          className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-            aiAktifMi
-              ? 'border-accent/40 bg-accent/15 text-[#7cc4f0]'
-              : 'border-panel-border bg-panel text-gray-300'
-          }`}
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-control border px-2 py-0.5 text-[11px] font-medium',
+            aiAktifMi ? 'border-accent-border bg-accent-soft text-accent-text' : 'border-hairline bg-surface text-ink-secondary'
+          )}
         >
-          <span className={`h-1.5 w-1.5 rounded-full ${aiAktifMi ? 'bg-[#38bdf8]' : 'bg-gray-400'}`} />
+          <span className={cn('h-1.5 w-1.5 rounded-full', aiAktifMi ? 'bg-accent-text' : 'bg-ink-muted')} />
           {aiAktifMi ? t('Cloud AI kılavuzu') : t('Koddan otomatik')}
         </span>
 
-        <span className="rounded border border-panel-border bg-panel px-2 py-0.5 font-mono text-[10.5px] text-gray-300">
+        <span className="rounded-control border border-hairline bg-inset px-2 py-0.5 font-mono text-[10.5px] text-ink-secondary">
           {aktifKilavuz.kartAdi} · {aktifKilavuz.mantikVoltaj}
         </span>
 
         {toplamHat > 0 && (
-          <div className="flex items-center gap-2 text-[11px] text-gray-400" title={t('Tamamlanan kablo bağlantıları')}>
-            <span className="h-1.5 w-16 overflow-hidden rounded-full bg-white/[0.08]">
+          <div className="flex items-center gap-2 text-[11px] text-ink-muted" title={t('Tamamlanan kablo bağlantıları')}>
+            <span className="h-1.5 w-16 overflow-hidden rounded-full bg-hairline">
               <span
-                className="block h-full bg-emerald-400 transition-all duration-200"
+                className="block h-full rounded-full bg-status-ok transition-[width] duration-200"
                 style={{ width: `${ilerlemeYuzde}%` }}
               />
             </span>
-            <span className="tabular-nums">
-              {t('{a}/{b} bağlandı', { a: bitenHat, b: toplamHat })}
-            </span>
+            <span className="tabular-nums">{t('{a}/{b} bağlandı', { a: bitenHat, b: toplamHat })}</span>
           </div>
         )}
 
         <div className="flex-1" />
 
         {aiKilavuzu && (
-          <button
+          <Tus
             onClick={() => setGorunumModu((m) => (m === 'otomatik' ? 'statik' : 'otomatik'))}
-            className="rounded border border-panel-border px-2 py-1 text-[11px] text-gray-300 hover:bg-panel-border"
             title={t('Cloud AI kılavuzu ile koddan anlık otomatik analiz arasında geçiş yap')}
+            className="h-6 text-[11px]"
           >
             {aiAktifMi ? t('Koddan otomatik görünüm') : t('AI kılavuzuna dön')}
-          </button>
+          </Tus>
         )}
 
         <AiDugmesi
           onClick={aiIleOlustur}
           disabled={agent.calisiyor}
           title={t('Cloud AI kodu okuyup direnç, voltaj ve güvenlik uyarılarıyla eksiksiz bağlantı kılavuzu oluştursun')}
-          className="!py-1 font-medium"
         >
           {agent.calisiyor ? t('AI hazırlıyor…') : aiKilavuzu ? t('AI ile Güncelle') : t('AI ile Oluştur')}
         </AiDugmesi>
 
-        <button
+        <Tus
           onClick={() => setBuyutulmus((b) => !b)}
           title={modalMi ? t('Kapat (Esc)') : t('Bağlantı kılavuzunu büyük pencerede aç')}
-          className="rounded border border-panel-border px-2 py-1 text-[11px] text-gray-300 hover:bg-panel-border"
+          className="h-6 text-[11px]"
         >
-          {modalMi ? t('Kapat (Esc)') : t('Büyüt')}
-        </button>
+          {modalMi ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
+          <span>{modalMi ? t('Kapat (Esc)') : t('Büyüt')}</span>
+        </Tus>
       </div>
 
-      {/* Gövde: sol şema + sağ uyarılar/bileşenler/kontrol listesi */}
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:overflow-hidden">
         <div className="min-h-0 md:overflow-y-auto md:pr-1">
           <KartSemasiSvg
@@ -283,37 +272,31 @@ function BaglantiKilavuzuPanel(): ReactElement {
             onHatHover={setVurguluHatId}
             onHatToggle={hatDurumDegistir}
           />
-          <p className="mt-1.5 text-[10.5px] text-gray-500">
+          <p className="mt-1.5 text-[10.5px] text-ink-muted">
             {t('İpucu: Şemadaki bir kablonun üzerine gelerek hattı vurgulayın; tıklayarak “Bağladım” işaretleyin.')}
           </p>
         </div>
 
-        <div className="flex min-h-0 flex-col gap-2.5 md:overflow-y-auto md:pr-1">
-          <p className="text-[11.5px] leading-relaxed text-gray-300">{aktifKilavuz.ozet}</p>
+        <div className="flex min-h-0 flex-col gap-3 md:overflow-y-auto md:pr-1">
+          <p className="text-[12px] leading-relaxed text-ink-secondary">{aktifKilavuz.ozet}</p>
 
           {aktifKilavuz.uyarilar.length > 0 && (
             <div className="space-y-1.5">
               {aktifKilavuz.uyarilar.map((u, i) => (
-                <div
+                <Alert
                   key={i}
-                  className={`rounded-md border-l-2 px-2.5 py-1.5 text-[11px] leading-relaxed ${
-                    u.seviye === 'dikkat'
-                      ? 'border-amber-400 bg-amber-500/10 text-amber-200'
-                      : 'border-accent bg-accent/10 text-sky-200'
-                  }`}
+                  tur={u.seviye === 'dikkat' ? 'warn' : 'info'}
+                  baslik={u.seviye === 'dikkat' ? t('Dikkat') : t('Bilgi')}
                 >
-                  <strong className="mr-1 font-semibold">{u.seviye === 'dikkat' ? t('Dikkat:') : t('Bilgi:')}</strong>
                   {u.mesaj}
-                </div>
+                </Alert>
               ))}
             </div>
           )}
 
           {aktifKilavuz.bilesenler.length > 0 && (
             <div>
-              <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-gray-500">
-                {t('Bileşenler ve ek parçalar')}
-              </div>
+              <div className="mb-1.5 text-[11px] font-medium text-ink-muted">{t('Bileşenler ve ek parçalar')}</div>
               <div className="flex flex-wrap gap-1.5">
                 {aktifKilavuz.bilesenler.map((b) => {
                   const secili = vurguluBilesen === b.ad
@@ -324,18 +307,19 @@ function BaglantiKilavuzuPanel(): ReactElement {
                       onMouseEnter={() => setVurguluBilesen(b.ad)}
                       onMouseLeave={() => setVurguluBilesen(null)}
                       onClick={() => setVurguluBilesen((onceki) => (onceki === b.ad ? null : b.ad))}
-                      className={`rounded-md border px-2 py-1 text-left transition-colors ${
+                      className={cn(
+                        'rounded-control border px-2 py-1 text-left transition-colors',
                         secili
-                          ? 'border-white/40 bg-white/[0.1] text-white'
-                          : 'border-panel-border bg-panel text-gray-300 hover:border-gray-500'
-                      }`}
+                          ? 'border-accent-border bg-accent-soft text-ink'
+                          : 'border-hairline bg-elevated text-ink-secondary hover:border-strong hover:text-ink'
+                      )}
                     >
                       <div className="text-[11px] font-medium">
                         {b.ad}
-                        {b.voltaj && <span className="ml-1.5 font-mono text-[10px] text-gray-400">{b.voltaj}</span>}
+                        {b.voltaj && <span className="ml-1.5 font-mono text-[10px] text-ink-muted">{b.voltaj}</span>}
                       </div>
                       {b.ekParcalar && b.ekParcalar.length > 0 && (
-                        <div className="text-[10px] text-amber-300/90">+ {b.ekParcalar.join(', ')}</div>
+                        <div className="text-[10px] text-status-warn">+ {b.ekParcalar.join(', ')}</div>
                       )}
                     </button>
                   )
@@ -346,10 +330,8 @@ function BaglantiKilavuzuPanel(): ReactElement {
 
           {aktifKilavuz.baglantilar.length > 0 && (
             <div>
-              <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-gray-500">
-                {t('Kablolama adımları (Bağladım kontrol listesi)')}
-              </div>
-              <div className="divide-y divide-panel-border rounded-md border border-panel-border bg-panel">
+              <div className="mb-1.5 text-[11px] font-medium text-ink-muted">{t('Kablolama adımları (Bağladım kontrol listesi)')}</div>
+              <div className="divide-y divide-hairline border-y border-hairline">
                 {aktifKilavuz.baglantilar.map((h) => {
                   const tamam = tamamlananlar.has(h.id)
                   const renk = KABLO_RENK_HEX[h.renk]
@@ -360,32 +342,33 @@ function BaglantiKilavuzuPanel(): ReactElement {
                       onMouseEnter={() => setVurguluHatId(h.id)}
                       onMouseLeave={() => setVurguluHatId(null)}
                       onClick={() => hatDurumDegistir(h.id)}
-                      className={`flex cursor-pointer items-start gap-2 px-2.5 py-1.5 transition-colors ${
-                        vurgulu ? 'bg-white/[0.08]' : 'hover:bg-white/[0.03]'
-                      }`}
+                      className={cn(
+                        'flex cursor-pointer items-start gap-2.5 px-2 py-2 transition-colors',
+                        vurgulu ? 'bg-accent-soft' : 'hover:bg-hover'
+                      )}
                     >
                       <input
                         type="checkbox"
                         checked={tamam}
                         onChange={() => {}}
                         aria-label={`${h.bilesen} ${h.bilesenPini} -> ${h.kartPini} ${t('bağlandı')}`}
-                        className="mt-0.5 cursor-pointer accent-[#0e7fc4]"
+                        className="mt-0.5 cursor-pointer accent-accent"
                       />
                       <span
-                        className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full border border-black/30"
+                        className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full border border-strong"
                         style={{ backgroundColor: renk?.hex ?? '#38bdf8' }}
                         title={`${renk?.ad ?? h.renk} ${t('kablo')}`}
                       />
-                      <div className={`min-w-0 flex-1 ${tamam ? 'opacity-60' : ''}`}>
-                        <div className={`flex flex-wrap items-center gap-1.5 text-[11.5px] ${tamam ? 'line-through' : ''}`}>
-                          <span className="font-medium text-gray-100">{h.bilesen}</span>
-                          <span className="font-mono text-[10.5px] text-gray-400">{h.bilesenPini}</span>
-                          <span className="text-gray-500">→</span>
-                          <span className="rounded bg-white/[0.06] px-1.5 py-px font-mono text-[10.5px] text-[#7cc4f0]">
+                      <div className={cn('min-w-0 flex-1', tamam && 'opacity-55')}>
+                        <div className={cn('flex flex-wrap items-center gap-1.5 text-[11.5px]', tamam && 'line-through')}>
+                          <span className="font-semibold text-ink">{h.bilesen}</span>
+                          <span className="font-mono text-[10.5px] text-ink-muted">{h.bilesenPini}</span>
+                          <span className="text-ink-muted">→</span>
+                          <span className="rounded-[4px] border border-hairline bg-inset px-1.5 py-px font-mono text-[10.5px] text-accent-text">
                             {h.kartPini}
                           </span>
                         </div>
-                        {h.not && <p className="mt-0.5 text-[10.5px] text-gray-400">{h.not}</p>}
+                        {h.not && <p className="mt-0.5 text-[10.5px] text-ink-muted">{h.not}</p>}
                       </div>
                     </div>
                   )
@@ -403,11 +386,14 @@ function BaglantiKilavuzuPanel(): ReactElement {
       {icerik(false)}
       {buyutulmus && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-6"
+          className="cloud-modal-scrim fixed inset-0 z-50 flex items-center justify-center p-6"
           onClick={() => setBuyutulmus(false)}
         >
           <div
-            className="flex h-[86vh] w-[92vw] max-w-6xl flex-col overflow-hidden rounded-md border border-panel-border bg-panel-light shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('Bağlantı Kılavuzu')}
+            className="flex h-[86vh] w-[92vw] max-w-6xl flex-col overflow-hidden rounded-modal border border-strong bg-surface shadow-modal"
             onClick={(e) => e.stopPropagation()}
           >
             {icerik(true)}

@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="tr" class="dark">
+<html lang="tr" class="dark" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
+    <meta name="color-scheme" content="dark light" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data:; font-src 'self' data:;"
@@ -10,7 +11,7 @@
     <title>Cloud IDE</title>
     <link rel="icon" type="image/png" href="./src/assets/Cloud.png" />
   </head>
-  <body class="bg-panel text-gray-200">
+  <body class="bg-canvas text-ink font-sans antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

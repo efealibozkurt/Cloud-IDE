@@ -1,4 +1,5 @@
 import { useState, useMemo, type ReactElement } from 'react'
+import { Check, Copy } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
@@ -6,146 +7,88 @@ interface MarkdownRendererProps {
   content: string
 }
 
-/**
- * Chat metnindeki karakter sorunlarını, kaçış dizilerini ve C++ şablon/include
- * etiketlerinin ReactMarkdown tarafından HTML etiketi sanılıp yutulmasını çözer.
- */
 export function sanitizeMarkdownContent(raw: string): string {
   if (!raw) return ''
-
-  // Satır sonlarını ve unicode kaçışlarını normalize et
   let text = raw.replace(/\r\n/g, '\n')
-
-  // Model etiketleri veya düşünce bloklarını temizle (kapalı veya kapanmamış)
   text = text
     .replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, '')
     .replace(/<(?:editor[_-]?action|code[_-]?action|action)\b[\s\S]*?(?:<\/(?:editor[_-]?action|code[_-]?action|action)>|$)/gi, '')
     .replace(/<\/?(?:editor[_-]?action|code[_-]?action|action|explanation|think)>/gi, '')
 
-  // Kod bloklarının (```...```) dışındaki metinlerde C++ başlıklarını ve açısal parantezleri koru
   const parts = text.split(/(```[\s\S]*?```)/g)
   for (let i = 0; i < parts.length; i += 2) {
     let segment = parts[i]
-
-    // #include <WiFi.h> koruması
     segment = segment.replace(/#include\s*<([^>]+)>/g, '`#include <$1>`')
-
-    // <kutuphane.h> veya <deneyap.h> koruması (eğer zaten backtick içinde değilse)
     segment = segment.replace(/(?<!`)(<[\w\d_.-]+\.h>)(?!`)/g, '`$1`')
-
-    // C++ şablonları: vector<int>, map<string, int> vb.
     segment = segment.replace(/\b(vector|map|set|pair|unique_ptr|shared_ptr|array)<([^>]+)>/g, '`$1<$2>`')
-
-    // Tekil < ve > karakterlerinin HTML sanılmasını önle
     segment = segment.replace(/\s<(\s|\d)/g, ' &lt;$1').replace(/(\s|\d)>(\s|\d)/g, '$1&gt;$2')
-
     parts[i] = segment
   }
-
   return parts.join('')
 }
 
 /**
- * Dret AI sohbet alanı için zenginleştirilmiş, karanlık temaya uygun Markdown render bileşeni.
- * Başlıklar, listeler, kalın/italik yazılar, inline kod kapsülleri, tablolar ve bağımsız kod bloklarını destekler.
+ * Cloud AI Markdown çıktısı: açık, koyu ve yüksek kontrast temalarda tam uyumlu.
  */
 export function MarkdownRenderer({ content }: MarkdownRendererProps): ReactElement {
   const sanitizedContent = useMemo(() => sanitizeMarkdownContent(content), [content])
 
   return (
-    <div className="dret-markdown-container min-w-0 text-[12px] leading-relaxed text-gray-200 [overflow-wrap:anywhere]">
+    <div className="dret-markdown-container min-w-0 text-[12.5px] leading-relaxed text-ink [overflow-wrap:anywhere]">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
           h1: ({ children }) => (
-            <h1 className="mb-1.5 mt-2.5 border-b border-white/10 pb-1 text-[13.5px] font-semibold text-white">
+            <h1 className="mb-1.5 mt-3 border-b border-hairline pb-1 text-[14px] font-semibold text-ink">
               {children}
             </h1>
           ),
           h2: ({ children }) => (
-            <h2 className="mb-1 mt-2 text-[12.5px] font-semibold text-[#8fd0f7]">
-              {children}
-            </h2>
+            <h2 className="mb-1 mt-2.5 text-[13px] font-semibold text-accent-text">{children}</h2>
           ),
           h3: ({ children }) => (
-            <h3 className="mb-1 mt-1.5 text-[11.5px] font-semibold text-[#7cc4f0]">
-              {children}
-            </h3>
+            <h3 className="mb-1 mt-2 text-[12px] font-semibold text-ink">{children}</h3>
           ),
           p: ({ children }) => (
-            <p className="mb-2 last:mb-0 leading-relaxed text-gray-200">
-              {children}
-            </p>
+            <p className="mb-2 leading-relaxed text-ink-secondary last:mb-0">{children}</p>
           ),
-          strong: ({ children }) => (
-            <strong className="font-semibold text-white">
-              {children}
-            </strong>
-          ),
-          em: ({ children }) => (
-            <em className="italic text-gray-300">
-              {children}
-            </em>
-          ),
+          strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
+          em: ({ children }) => <em className="italic text-ink-secondary">{children}</em>,
           ul: ({ children }) => (
-            <ul className="mb-2 list-disc list-outside pl-4 space-y-0.5 text-gray-300 text-[11.5px]">
+            <ul className="mb-2 list-outside list-disc space-y-0.5 pl-4 text-[12px] text-ink-secondary">
               {children}
             </ul>
           ),
           ol: ({ children }) => (
-            <ol className="mb-2 list-decimal list-outside pl-4 space-y-0.5 text-gray-300 text-[11.5px]">
+            <ol className="mb-2 list-outside list-decimal space-y-0.5 pl-4 text-[12px] text-ink-secondary">
               {children}
             </ol>
           ),
-          li: ({ children }) => (
-            <li className="leading-relaxed">
-              {children}
-            </li>
-          ),
+          li: ({ children }) => <li className="leading-relaxed">{children}</li>,
           blockquote: ({ children }) => (
-            <blockquote className="my-2 rounded-r border-l-2 border-[#2aa8f2]/70 bg-[#2aa8f2]/10 px-2.5 py-1 text-[11px] italic text-gray-300">
+            <blockquote className="my-2 rounded-r border-l-2 border-accent bg-accent-soft px-3 py-1.5 text-[11.5px] italic text-ink-secondary">
               {children}
             </blockquote>
           ),
           table: ({ children }) => (
-            <div className="my-2 overflow-x-auto rounded border border-panel-border">
-              <table className="min-w-full text-left text-[10.5px]">
-                {children}
-              </table>
+            <div className="my-2 overflow-x-auto rounded-control border border-hairline">
+              <table className="min-w-full text-left text-[11px]">{children}</table>
             </div>
           ),
           thead: ({ children }) => (
-            <thead className="border-b border-panel-border bg-panel-light/60 font-semibold text-gray-300">
-              {children}
-            </thead>
+            <thead className="border-b border-hairline bg-chrome font-semibold text-ink">{children}</thead>
           ),
-          tbody: ({ children }) => (
-            <tbody className="divide-y divide-panel-border/50">
-              {children}
-            </tbody>
-          ),
-          tr: ({ children }) => (
-            <tr className="hover:bg-white/[0.02]">
-              {children}
-            </tr>
-          ),
-          th: ({ children }) => (
-            <th className="px-2 py-1">
-              {children}
-            </th>
-          ),
-          td: ({ children }) => (
-            <td className="px-2 py-1 text-gray-300">
-              {children}
-            </td>
-          ),
-          hr: () => <hr className="my-2.5 border-panel-border/60" />,
+          tbody: ({ children }) => <tbody className="divide-y divide-hairline">{children}</tbody>,
+          tr: ({ children }) => <tr className="hover:bg-hover">{children}</tr>,
+          th: ({ children }) => <th className="px-2.5 py-1.5">{children}</th>,
+          td: ({ children }) => <td className="px-2.5 py-1.5 text-ink-secondary">{children}</td>,
+          hr: () => <hr className="my-3 border-hairline" />,
           a: ({ href, children }) => (
             <a
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#7cc4f0] underline hover:text-[#8fd0f7] transition-colors"
+              className="text-accent-text underline underline-offset-2 hover:opacity-85"
             >
               {children}
             </a>
@@ -153,14 +96,12 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps): ReactEleme
           code: ({ className, children, ...props }) => {
             const match = /language-(\w+)/.exec(className || '')
             const textContent = String(children).replace(/\n$/, '')
-            // react-markdown v9+ `inline` prop'unu kaldırdı: dil sınıfı yoksa
-            // ve içerik tek satırsa satır içi koddur.
             const inline = !match && !textContent.includes('\n')
 
             if (inline) {
               return (
                 <code
-                  className="rounded border border-[#2aa8f2]/25 bg-[#2aa8f2]/15 px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#8fd0f7]"
+                  className="rounded-[4px] border border-accent-border bg-accent-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-accent-text"
                   {...props}
                 >
                   {children}
@@ -168,12 +109,7 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps): ReactEleme
               )
             }
 
-            return (
-              <ChatCodeBlock
-                language={match ? match[1] : 'cpp'}
-                code={textContent}
-              />
-            )
+            return <ChatCodeBlock language={match ? match[1] : 'cpp'} code={textContent} />
           }
         }}
       >
@@ -183,7 +119,6 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps): ReactEleme
   )
 }
 
-/** Açıklama metni içinde örnek olarak verilen kod blokları için kopyalama butonlu kart */
 function ChatCodeBlock({ language, code }: { language: string; code: string }): ReactElement {
   const [kopyalandi, setKopyalandi] = useState(false)
 
@@ -198,37 +133,31 @@ function ChatCodeBlock({ language, code }: { language: string; code: string }): 
   }
 
   return (
-    <div className="my-2 overflow-hidden rounded-lg border border-panel-border bg-black/60 shadow-md">
-      <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-2 py-1 text-[10px] text-gray-400">
-        <span className="font-mono uppercase font-semibold text-gray-400 tracking-wider">
-          {language} · {code.split('\n').length} Satır
+    <div className="my-2.5 overflow-hidden rounded-panel border border-hairline bg-codeblock">
+      <div className="flex items-center justify-between border-b border-hairline bg-chrome px-2.5 py-1 text-[10.5px] text-ink-muted">
+        <span className="font-mono font-medium uppercase tracking-wider tabular-nums">
+          {language} · {code.split('\n').length}
         </span>
         <button
+          type="button"
           onClick={() => void kopyala()}
-          className="rounded border border-panel-border bg-panel px-1.5 py-0.5 text-[9.5px] text-gray-300 hover:bg-panel-border hover:text-white"
+          className="inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
         >
           {kopyalandi ? (
-            <span className="flex items-center gap-1 text-emerald-400">
-              <CheckSmallIcon className="h-2.5 w-2.5" />
-              <span>Kopyalandı</span>
-            </span>
+            <>
+              <Check className="h-3 w-3 text-status-ok" strokeWidth={2.4} />
+              <span className="text-status-ok">Kopyalandı</span>
+            </>
           ) : (
-            <span>Kopyala</span>
+            <>
+              <Copy className="h-3 w-3" strokeWidth={1.75} />
+              <span>Kopyala</span>
+            </>
           )}
         </button>
       </div>
-      <pre className="overflow-x-auto p-2 font-mono text-[11px] leading-relaxed text-gray-200">
-        {code}
-      </pre>
+      <pre className="overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-ink">{code}</pre>
     </div>
-  )
-}
-
-function CheckSmallIcon({ className }: { className?: string }): ReactElement {
-  return (
-    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}>
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
   )
 }
 

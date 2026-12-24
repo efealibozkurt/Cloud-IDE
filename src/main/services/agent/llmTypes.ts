@@ -1,4 +1,4 @@
-import type { AIProviderId, ReasoningEffort } from '@shared/types'
+import type { AgentImageAttachment, AIProviderId, ReasoningEffort } from '@shared/types'
 
 /** Araç parametre şeması (OpenAI/Anthropic/Gemini/Ollama için ortak, JSON Schema alt kümesi) */
 export interface JsonSchemaProp {
@@ -29,7 +29,7 @@ export interface ToolCall {
 }
 
 export type LlmMessage =
-  | { role: 'user'; content: string }
+  | { role: 'user'; content: string; images?: AgentImageAttachment[] }
   | { role: 'assistant'; content: string; toolCalls?: ToolCall[]; reasoning?: string }
   | { role: 'tool'; toolCallId: string; name: string; content: string }
 
@@ -46,7 +46,10 @@ export interface ResolvedProvider {
 }
 
 export interface ChatRequest {
+  /** Sağlayıcı önbelleklemesi (prompt caching) için turlar arasında sabit kalan sistem yönergesi */
   system: string
+  /** Aktif dosya, RAG bağlamı ve seçim gibi turlar arasında değişebilen dinamik sistem bölümü */
+  systemDynamic?: string
   messages: LlmMessage[]
   tools?: ToolDef[]
   maxTokens: number

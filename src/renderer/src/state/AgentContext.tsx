@@ -16,6 +16,7 @@ import {
   type AgentChangeItem,
   type AgentDiffPreview,
   type AgentEvent,
+  type AgentImageAttachment,
   type AgentPlanItem,
   type AgentRunParams,
   type AgentToolStep,
@@ -72,7 +73,7 @@ interface AgentBaglami {
   calisiyor: boolean
   ozetleniyor: boolean
   bildirim: string | null
-  gonder: (metin: string, ek?: EklenenKod | null) => Promise<void>
+  gonder: (metin: string, ek?: EklenenKod | null, gorseller?: AgentImageAttachment[]) => Promise<void>
   durdur: () => void
   onayCevapla: (approved: boolean, answer?: string) => void
   geriAl: (mesajId: string) => Promise<void>
@@ -288,10 +289,11 @@ export function AgentProvider({ children }: { children: ReactNode }): ReactEleme
   useEffect(() => window.api.agent.onEvent(olayIsle), [olayIsle])
 
   const gonder = useCallback(
-    async (metin: string, ek?: EklenenKod | null): Promise<void> => {
+    async (metin: string, ek?: EklenenKod | null, gorseller?: AgentImageAttachment[]): Promise<void> => {
       if (calismaRef.current) return
       const temiz = metin.trim()
-      if (!temiz && !ek) return
+      const ekGorseller = gorseller?.length ? gorseller : undefined
+      if (!temiz && !ek && !ekGorseller) return
 
       let sketch = stateRef.current.sketch.info
       if (!sketch) {
@@ -303,12 +305,18 @@ export function AgentProvider({ children }: { children: ReactNode }): ReactEleme
       const model = ayarlar?.selectedModelPerProvider?.[saglayici]
 
       const govde = ek ? `${temiz ? `${temiz}\n\n` : ''}\`\`\`cpp\n${ek.kod}\n\`\`\`` : temiz
-      const kullanici: ChatMessage = { id: yeniKimlik('msg'), rol: 'kullanici', metin: govde, timestamp: Date.now() }
+      const kullanici: ChatMessage = {
+        id: yeniKimlik('msg'),
+        rol: 'kullanici',
+        metin: govde,
+        timestamp: Date.now(),
+        ...(ekGorseller ? { images: ekGorseller } : {})
+      }
 
       let oturum = oturumRef.current
       if (!oturum) {
         baslikBekleyenRef.current = null
-        oturum = await window.api.chat.createSession(sketch.folderPath, sketch.name, gecicibaslik(temiz || 'Kod inceleme'))
+        oturum = await window.api.chat.createSession(sketch.folderPath, sketch.name, gecicibaslik(temiz || (ekGorseller ? 'Devre inceleme' : 'Kod inceleme')))
       }
       if (oturum.mesajlar.length === 0) baslikBekleyenRef.current = oturum.id
       const guncel: ChatSession = { ...oturum, mesajlar: [...oturum.mesajlar, kullanici], guncellemeTarihi: Date.now() }
@@ -331,7 +339,11 @@ export function AgentProvider({ children }: { children: ReactNode }): ReactEleme
         reasoningEffort: ayarlar?.selectedReasoningEffort ?? 'medium',
         messages: guncel.mesajlar
           .filter((m) => !m.isError)
-          .map((m) => ({ rol: m.rol, metin: m.metin })),
+          .map((m, idx, arr) => ({
+            rol: m.rol,
+            metin: m.metin,
+            ...(idx === arr.length - 1 && m.images?.length ? { images: m.images } : {})
+          })),
         workspace: {
           activeSketchPath: st.sketch.activeSketchPath ?? sketch.folderPath,
           sketchPaths: sketchYollari,

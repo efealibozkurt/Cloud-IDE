@@ -1,35 +1,50 @@
 import { useState, useEffect, type ReactElement } from 'react'
+import { Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import type { BoardProfileInfo, BoardModelVariant } from '@shared/types'
 import { kartGorseli, kartRengi } from '../../utils/boardImages'
 import BoardThumb from '../common/BoardThumb'
+import { BrandLogo } from '../common/BrandLogo'
+import { Tus } from '../common/Tus'
 import { useT } from '../../i18n'
 import { VoltageIcon, QuartzIcon, CpuIcon, MemoryIcon } from './skillsIcons'
+import { cn } from '../../utils/cn'
 
 const girdiSinifi =
-  'w-full rounded border border-panel-border bg-panel px-2.5 py-1.5 text-xs text-gray-100 outline-none placeholder:text-gray-600 focus:border-accent'
-const ikincilButon = 'rounded border border-panel-border px-3 py-1 text-xs text-gray-200 hover:bg-white/5 disabled:opacity-40'
-const metinButonu = 'text-xs text-gray-400 hover:text-gray-100 hover:underline'
+  'w-full rounded-control border border-hairline bg-inset px-2.5 py-1.5 text-[12px] text-ink placeholder:text-ink-muted transition-[border-color] duration-150 focus:border-accent-text'
+const metinButonu = 'text-[11.5px] font-medium text-accent-text transition-opacity hover:opacity-80'
+
+function familyBrandId(family: string): string | null {
+  const k = family.toLowerCase()
+  if (k === 'avr' || k.includes('arduino')) return 'arduino'
+  if (k.includes('esp')) return 'espressif'
+  if (k.includes('rp2040') || k.includes('raspberry')) return 'raspberrypi'
+  return null
+}
 
 function Bolum({
   baslik,
   aciklama,
+  sayac,
   sag,
   children
 }: {
   baslik: string
   aciklama?: string
+  sayac?: number
   sag?: ReactElement
   children: ReactElement | ReactElement[]
 }): ReactElement {
   return (
-    <section className="border-t border-white/[0.07] px-6 py-4 first:border-t-0">
-      <div className="mb-2.5 flex items-start justify-between gap-3">
-        <div>
-          <h3 className="flex items-center gap-2 text-[13px] font-semibold text-gray-100">
-            <span className="h-3.5 w-1 rounded-full bg-accent" />
-            {baslik}
-          </h3>
-          {aciklama && <p className="mt-0.5 text-xs text-gray-500">{aciklama}</p>}
+    <section className="border-t border-hairline px-6 py-5 first:border-t-0">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-ink">{baslik}</h3>
+            {sayac !== undefined && (
+              <span className="font-mono text-[10.5px] tabular-nums text-ink-muted">{sayac}</span>
+            )}
+          </div>
+          {aciklama && <p className="mt-0.5 text-[11.5px] text-ink-muted">{aciklama}</p>}
         </div>
         {sag}
       </div>
@@ -38,7 +53,6 @@ function Bolum({
   )
 }
 
-/** Liste ekleme satırı: tek satır giriş + Ekle düğmesi */
 function EkleSatiri({
   deger,
   onDegisim,
@@ -52,7 +66,7 @@ function EkleSatiri({
 }): ReactElement {
   const t = useT()
   return (
-    <div className="mt-2 flex gap-2">
+    <div className="mt-3 flex gap-2">
       <input
         value={deger}
         onChange={(e) => onDegisim(e.target.value)}
@@ -62,16 +76,17 @@ function EkleSatiri({
         placeholder={placeholder}
         className={girdiSinifi}
       />
-      <button onClick={onEkle} disabled={!deger.trim()} className={ikincilButon}>
+      <Tus onClick={onEkle} disabled={!deger.trim()}>
+        <Plus className="h-3.5 w-3.5" strokeWidth={2} />
         {t('Ekle')}
-      </button>
+      </Tus>
     </div>
   )
 }
 
 /**
- * Kartlar: bir kart ailesi ve modeli seçilir; voltaj, pinler, çevre birimleri ve yapay zekâya
- * verilen kurallar burada görülür ve düzenlenir. Değişiklikler anında kaydedilir.
+ * İki bölmeli donanım profili denetçisi:
+ * solda resmi marka SVG'li kart aileleri listesi, sağda sakin veri sayfası (datasheet).
  */
 export function ArchitecturesView({
   profiles,
@@ -85,21 +100,17 @@ export function ArchitecturesView({
   onRefresh?: () => Promise<void>
 }): ReactElement {
   const t = useT()
-  const [selectedFamily, setSelectedFamily] = useState<string>(activeFamily || 'deneyap')
-
+  const [selectedFamily, setSelectedFamily] = useState<string>(activeFamily || profiles[0]?.family || 'deneyap')
   const currentProfile = profiles.find((p) => p.family.toLowerCase() === selectedFamily.toLowerCase()) || profiles[0]
 
   const [selectedModelId, setSelectedModelId] = useState<string>(
     currentProfile?.selectedModelId || currentProfile?.models?.[0]?.id || ''
   )
 
-  // Aile değiştiğinde model seçimini güncelle
   useEffect(() => {
     if (currentProfile) {
       const match = currentProfile.models?.find((m) => m.id === selectedModelId)
-      if (!match) {
-        setSelectedModelId(currentProfile.selectedModelId || currentProfile.models?.[0]?.id || '')
-      }
+      if (!match) setSelectedModelId(currentProfile.selectedModelId || currentProfile.models?.[0]?.id || '')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedFamily, currentProfile])
@@ -118,25 +129,21 @@ export function ArchitecturesView({
       rules: currentProfile?.rules || []
     }
 
-  // Pin ekleme ve düzenleme
   const [newPinInput, setNewPinInput] = useState('')
   const [editingPinIdx, setEditingPinIdx] = useState<number | null>(null)
   const [editingPinVal, setEditingPinVal] = useState('')
   const [isBatchPinMode, setIsBatchPinMode] = useState(false)
   const [batchPinText, setBatchPinText] = useState('')
 
-  // Donanım bilgileri düzenleme
   const [isEditingSpecs, setIsEditingSpecs] = useState(false)
   const [specVoltage, setSpecVoltage] = useState('')
   const [specClock, setSpecClock] = useState('')
   const [specArch, setSpecArch] = useState('')
   const [specFlashRam, setSpecFlashRam] = useState('')
 
-  // Özellik ve kural ekleme
   const [newFeatureInput, setNewFeatureInput] = useState('')
   const [newRuleInput, setNewRuleInput] = useState('')
 
-  // Yeni model ekleme
   const [isAddingModel, setIsAddingModel] = useState(false)
   const [newModelName, setNewModelName] = useState('')
   const [newModelArch, setNewModelArch] = useState('')
@@ -146,11 +153,10 @@ export function ArchitecturesView({
   const [newModelPinsText, setNewModelPinsText] = useState('')
   const [newModelFeaturesText, setNewModelFeaturesText] = useState('')
 
-  // Durum mesajı
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const showToast = (msg: string): void => {
     setToastMessage(msg)
-    setTimeout(() => setToastMessage(null), 3000)
+    setTimeout(() => setToastMessage(null), 2600)
   }
 
   const saveCurrentModel = async (updatedModel: BoardModelVariant): Promise<void> => {
@@ -256,15 +262,8 @@ export function ArchitecturesView({
   const handleSaveNewModel = async (): Promise<void> => {
     if (!newModelName.trim()) return
     const newId = `${currentProfile.family}_${Date.now()}`
-    const pins = newModelPinsText
-      .split(/[\n,]+/)
-      .map((p) => p.trim())
-      .filter((p) => p.length > 0)
-    const features = newModelFeaturesText
-      .split('\n')
-      .map((f) => f.trim())
-      .filter((f) => f.length > 0)
-
+    const pins = newModelPinsText.split(/[\n,]+/).map((p) => p.trim()).filter((p) => p.length > 0)
+    const features = newModelFeaturesText.split('\n').map((f) => f.trim()).filter((f) => f.length > 0)
     const newVariant: BoardModelVariant = {
       id: newId,
       name: newModelName.trim(),
@@ -277,7 +276,6 @@ export function ArchitecturesView({
       rules: [`Bu model '${newModelName.trim()}' kullanıcı tarafından eklenmiştir.`, 'Pin haritasında tanımlı isimleri kullan.'],
       isCustom: true
     }
-
     await window.api.skills.addBoardModel(currentProfile.family, newVariant)
     setSelectedModelId(newId)
     setIsAddingModel(false)
@@ -300,83 +298,127 @@ export function ArchitecturesView({
   }
 
   if (!currentProfile) {
-    return <div className="flex h-full items-center justify-center text-xs text-gray-500">{t('Kart profili bulunamadı.')}</div>
+    return <div className="flex h-full items-center justify-center text-[12px] text-ink-muted">{t('Kart profili bulunamadı.')}</div>
   }
 
-  const ozellikler: Array<{ ad: string; deger: string; ikon: typeof VoltageIcon; stil: string; ikonStil: string }> = [
-    { ad: t('Mantık voltajı'), deger: currentModel.voltage || currentProfile.voltage, ikon: VoltageIcon, stil: 'border-amber-400/20 bg-amber-400/[0.06]', ikonStil: 'text-amber-300 bg-amber-400/15' },
-    { ad: t('Saat hızı'), deger: currentModel.clockSpeed || currentProfile.clockSpeed, ikon: QuartzIcon, stil: 'border-sky-400/20 bg-sky-400/[0.06]', ikonStil: 'text-sky-300 bg-sky-400/15' },
-    { ad: t('Mimari'), deger: currentModel.architecture || currentProfile.architecture, ikon: CpuIcon, stil: 'border-cyan-400/20 bg-cyan-400/[0.06]', ikonStil: 'text-cyan-300 bg-cyan-400/15' },
-    { ad: t('Bellek'), deger: currentModel.flashRam || currentProfile.flashRam, ikon: MemoryIcon, stil: 'border-emerald-400/20 bg-emerald-400/[0.06]', ikonStil: 'text-emerald-300 bg-emerald-400/15' }
+  const ozellikler: Array<{ ad: string; deger: string; ikon: typeof VoltageIcon }> = [
+    { ad: t('Mantık voltajı'), deger: currentModel.voltage || currentProfile.voltage, ikon: VoltageIcon },
+    { ad: t('Saat hızı'), deger: currentModel.clockSpeed || currentProfile.clockSpeed, ikon: QuartzIcon },
+    { ad: t('Mimari'), deger: currentModel.architecture || currentProfile.architecture, ikon: CpuIcon },
+    { ad: t('Bellek'), deger: currentModel.flashRam || currentProfile.flashRam, ikon: MemoryIcon }
   ]
-
   const silinebilir = currentModel.isCustom && (currentProfile.models?.length || 0) > 1
+  const modeller = currentProfile.models || []
 
   return (
-    <div className="relative flex h-full flex-col">
-      <div className="flex shrink-0 flex-wrap items-end gap-3 border-b border-white/[0.07] bg-white/[0.02] px-6 py-3.5">
-        <BoardThumb
-          src={kartGorseli({ name: currentModel.name, fqbn: currentModel.fqbnMatch?.[0] })}
-          renk={kartRengi({ name: `${currentProfile.name} ${currentModel.name}`, fqbn: currentModel.fqbnMatch?.[0] })}
-          genislik={84}
-          alt={currentModel.name}
-        />
-        <label className="text-xs text-gray-400">
+    <div className="relative flex h-full min-h-0">
+      {/* Sol bölme: Kart aileleri */}
+      <aside className="flex w-56 shrink-0 flex-col border-r border-hairline bg-chrome">
+        <div className="border-b border-hairline px-3.5 py-2.5 text-[11px] font-medium text-ink-muted">
           {t('Kart ailesi')}
-          <select
-            value={currentProfile.family}
-            onChange={(e) => setSelectedFamily(e.target.value)}
-            className={`${girdiSinifi} mt-1 min-w-[150px]`}
-          >
-            {profiles.map((p) => (
-              <option key={p.family} value={p.family}>
-                {p.name}
-                {p.family.toLowerCase() === activeFamily.toLowerCase() ? ` (${t('seçili kart')})` : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs text-gray-400">
-          {t('Model')}
-          <select
-            value={currentModel.id}
-            onChange={(e) => setSelectedModelId(e.target.value)}
-            className={`${girdiSinifi} mt-1 min-w-[190px]`}
-          >
-            {(currentProfile.models || []).map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-                {m.isCustom ? ' •' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="ml-auto flex items-center gap-2">
-          <button onClick={handleOpenAddModel} className={ikincilButon}>
-            {t('Yeni model')}
-          </button>
-          <button onClick={handleResetToDefault} className={ikincilButon} title={t('Bu modeli fabrika ayarlarına döndürür')}>
-            {t('Sıfırla')}
-          </button>
-          {silinebilir && (
-            <button onClick={handleDeleteCurrentModel} className={`${ikincilButon} text-rose-300`}>
-              {t('Sil')}
-            </button>
-          )}
         </div>
-        {activeBoardName && (
-          <p className="basis-full text-xs text-gray-500">
-            {t('Derleme için seçili kart: {ad}. Burada yaptığınız değişiklikler yapay zekânın kod yazarken kullandığı bilgiyi etkiler.', { ad: activeBoardName })}
-          </p>
-        )}
-      </div>
+        <ul className="min-h-0 flex-1 divide-y divide-hairline overflow-y-auto">
+          {profiles.map((p) => {
+            const secili = p.family.toLowerCase() === currentProfile.family.toLowerCase()
+            const aktifAile = p.family.toLowerCase() === activeFamily.toLowerCase()
+            const bId = familyBrandId(p.family)
+            return (
+              <li key={p.family}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedFamily(p.family)}
+                  className={cn(
+                    'relative flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-hover',
+                    secili && 'bg-accent-soft'
+                  )}
+                >
+                  {secili && <span className="absolute inset-y-1.5 left-0 w-[2px] rounded-r bg-accent" />}
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-control border border-hairline bg-elevated text-ink-secondary">
+                    {bId ? (
+                      <BrandLogo id={bId} size={14} className={secili ? 'text-accent-text' : 'text-ink-secondary'} />
+                    ) : (
+                      <CpuIcon className="h-3.5 w-3.5" />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className={cn('truncate text-[12.5px]', secili ? 'font-semibold text-ink' : 'font-medium text-ink-secondary')}>
+                        {p.name}
+                      </span>
+                      {aktifAile && (
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-status-ok" title={t('seçili kart')} />
+                      )}
+                    </span>
+                    <span className="block truncate font-mono text-[10.5px] tabular-nums text-ink-muted">
+                      {p.models?.length || 1} · {p.voltage}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </aside>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {/* Sağ bölme: Seçili kart veri sayfası */}
+      <div className="min-w-0 flex-1 overflow-y-auto bg-canvas">
+        <div className="flex flex-wrap items-center gap-4 border-b border-hairline px-6 py-5">
+          <BoardThumb
+            src={kartGorseli({ name: currentModel.name, fqbn: currentModel.fqbnMatch?.[0] })}
+            renk={kartRengi({ name: `${currentProfile.name} ${currentModel.name}`, fqbn: currentModel.fqbnMatch?.[0] })}
+            genislik={78}
+            alt={currentModel.name}
+          />
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate font-display text-[19px] font-semibold tracking-[-0.02em] text-ink">
+              {currentModel.name}
+            </h3>
+            <p className="mt-0.5 truncate text-[12px] text-ink-muted">
+              {currentProfile.name}
+              {currentModel.isCustom ? ` · ${t('Özelleştirildi')}` : ''}
+              {activeBoardName ? ` · ${t('Derleme için seçili kart: {ad}. Burada yaptığınız değişiklikler yapay zekânın kod yazarken kullandığı bilgiyi etkiler.', { ad: activeBoardName }).split('.')[0]}` : ''}
+            </p>
+            {modeller.length > 1 && (
+              <div className="mt-2.5 flex items-center gap-2">
+                <label className="sr-only" htmlFor="arch-model-select">{t('Model')}</label>
+                <select
+                  id="arch-model-select"
+                  value={currentModel.id}
+                  onChange={(e) => setSelectedModelId(e.target.value)}
+                  className={cn(girdiSinifi, 'w-auto min-w-[200px] py-1 text-[11.5px]')}
+                >
+                  {modeller.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                      {m.isCustom ? ' •' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Tus onClick={handleOpenAddModel}>
+              <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+              {t('Yeni model')}
+            </Tus>
+            <Tus onClick={handleResetToDefault} title={t('Bu modeli fabrika ayarlarına döndürür')}>
+              <RotateCcw className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.8} />
+              {t('Sıfırla')}
+            </Tus>
+            {silinebilir && (
+              <Tus tur="tehlike" onClick={handleDeleteCurrentModel} aria-label={t('Sil')}>
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+              </Tus>
+            )}
+          </div>
+        </div>
+
         <Bolum
           baslik={t('Özellikler')}
           sag={
             isEditingSpecs ? undefined : (
-              <button onClick={handleOpenEditSpecs} className={metinButonu}>
+              <button type="button" onClick={handleOpenEditSpecs} className={metinButonu}>
                 {t('Düzenle')}
               </button>
             )
@@ -385,47 +427,46 @@ export function ArchitecturesView({
           {isEditingSpecs ? (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <label className="text-xs text-gray-400">
+                <label className="text-[11.5px] text-ink-muted">
                   {t('Mantık voltajı')}
-                  <input value={specVoltage} onChange={(e) => setSpecVoltage(e.target.value)} className={`${girdiSinifi} mt-1`} />
+                  <input value={specVoltage} onChange={(e) => setSpecVoltage(e.target.value)} className={cn(girdiSinifi, 'mt-1')} />
                 </label>
-                <label className="text-xs text-gray-400">
+                <label className="text-[11.5px] text-ink-muted">
                   {t('Saat hızı')}
-                  <input value={specClock} onChange={(e) => setSpecClock(e.target.value)} className={`${girdiSinifi} mt-1`} />
+                  <input value={specClock} onChange={(e) => setSpecClock(e.target.value)} className={cn(girdiSinifi, 'mt-1')} />
                 </label>
-                <label className="text-xs text-gray-400">
+                <label className="text-[11.5px] text-ink-muted">
                   {t('Mimari')}
-                  <input value={specArch} onChange={(e) => setSpecArch(e.target.value)} className={`${girdiSinifi} mt-1`} />
+                  <input value={specArch} onChange={(e) => setSpecArch(e.target.value)} className={cn(girdiSinifi, 'mt-1')} />
                 </label>
-                <label className="text-xs text-gray-400">
+                <label className="text-[11.5px] text-ink-muted">
                   {t('Bellek')}
-                  <input value={specFlashRam} onChange={(e) => setSpecFlashRam(e.target.value)} className={`${girdiSinifi} mt-1`} />
+                  <input value={specFlashRam} onChange={(e) => setSpecFlashRam(e.target.value)} className={cn(girdiSinifi, 'mt-1')} />
                 </label>
               </div>
               <div className="flex justify-end gap-2">
-                <button onClick={() => setIsEditingSpecs(false)} className={ikincilButon}>
-                  {t('Vazgeç')}
-                </button>
-                <button onClick={() => void handleSaveSpecs()} className="rounded-md bg-accent px-3.5 py-1 text-xs font-semibold text-white hover:bg-accent-hover">
+                <Tus onClick={() => setIsEditingSpecs(false)}>{t('Vazgeç')}</Tus>
+                <Tus tur="birincil" onClick={() => void handleSaveSpecs()}>
                   {t('Kaydet')}
-                </button>
+                </Tus>
               </div>
             </div>
           ) : (
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {ozellikler.map((o) => {
                 const Ikon = o.ikon
                 return (
-                  <div key={o.ad} className={`flex items-center gap-3 rounded-md border p-3 ${o.stil}`}>
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${o.ikonStil}`}>
-                      <Ikon className="h-[18px] w-[18px]" />
-                    </span>
-                    <div className="min-w-0">
-                      <dt className="text-[11px] text-gray-400">{o.ad}</dt>
-                      <dd className="mt-0.5 truncate text-[13px] font-semibold text-white" title={o.deger}>
-                        {o.deger || '—'}
-                      </dd>
-                    </div>
+                  <div
+                    key={o.ad}
+                    className="rounded-panel border border-hairline bg-surface px-3 py-2.5"
+                  >
+                    <dt className="flex items-center gap-1.5 text-[11px] text-ink-muted">
+                      <Ikon className="h-3.5 w-3.5 text-ink-muted" />
+                      <span className="truncate">{o.ad}</span>
+                    </dt>
+                    <dd className="mt-1.5 truncate font-mono text-[11.5px] font-semibold tabular-nums text-ink" title={o.deger}>
+                      {o.deger || '–'}
+                    </dd>
                   </div>
                 )
               })}
@@ -435,10 +476,11 @@ export function ArchitecturesView({
 
         <Bolum
           baslik={t('Pinler')}
+          sayac={currentModel.pins.length}
           aciklama={t('Yapay zekâ kod yazarken yalnızca bu isimleri kullanır.')}
           sag={
             isBatchPinMode ? undefined : (
-              <button onClick={handleOpenBatchPin} className={metinButonu}>
+              <button type="button" onClick={handleOpenBatchPin} className={metinButonu}>
                 {t('Toplu düzenle')}
               </button>
             )
@@ -451,23 +493,24 @@ export function ArchitecturesView({
                 onChange={(e) => setBatchPinText(e.target.value)}
                 rows={4}
                 placeholder={t('Pinleri virgül veya satır ile ayırın')}
-                className={`${girdiSinifi} font-mono`}
+                className={cn(girdiSinifi, 'font-mono leading-relaxed')}
               />
               <div className="flex justify-end gap-2">
-                <button onClick={() => setIsBatchPinMode(false)} className={ikincilButon}>
-                  {t('Vazgeç')}
-                </button>
-                <button onClick={() => void handleSaveBatchPin()} className="rounded-md bg-accent px-3.5 py-1 text-xs font-semibold text-white hover:bg-accent-hover">
+                <Tus onClick={() => setIsBatchPinMode(false)}>{t('Vazgeç')}</Tus>
+                <Tus tur="birincil" onClick={() => void handleSaveBatchPin()}>
                   {t('Kaydet')}
-                </button>
+                </Tus>
               </div>
             </div>
           ) : (
             <>
               <ul className="flex flex-wrap gap-1.5">
-                {currentModel.pins.length === 0 && <li className="text-xs text-gray-500">{t('Henüz pin tanımlı değil.')}</li>}
+                {currentModel.pins.length === 0 && <li className="text-[12px] text-ink-muted">{t('Henüz pin tanımlı değil.')}</li>}
                 {currentModel.pins.map((pin, idx) => (
-                  <li key={`${pin}-${idx}`} className="group flex items-center rounded-md border border-white/15 bg-white/[0.05] text-xs transition-colors hover:border-white/30 hover:bg-white/[0.1]">
+                  <li
+                    key={`${pin}-${idx}`}
+                    className="group flex items-center rounded-control border border-hairline bg-surface text-[11.5px] transition-colors hover:border-strong"
+                  >
                     {editingPinIdx === idx ? (
                       <input
                         autoFocus
@@ -478,26 +521,28 @@ export function ArchitecturesView({
                           if (e.key === 'Enter') void handleSavePinEdit(idx)
                           if (e.key === 'Escape') setEditingPinIdx(null)
                         }}
-                        className="w-28 bg-transparent px-2 py-1 font-mono text-gray-100 outline-none"
+                        className="w-28 bg-transparent px-2 py-1 font-mono text-ink"
                       />
                     ) : (
                       <>
                         <button
+                          type="button"
                           onClick={() => {
                             setEditingPinIdx(idx)
                             setEditingPinVal(pin)
                           }}
                           title={t('Düzenlemek için tıklayın')}
-                          className="px-2 py-1 font-mono text-gray-100 hover:text-white"
+                          className="px-2 py-1 font-mono text-ink-secondary hover:text-ink"
                         >
                           {pin}
                         </button>
                         <button
+                          type="button"
                           onClick={() => void handleDeletePin(idx)}
                           aria-label={t('{pin} pinini sil', { pin })}
-                          className="hidden px-1.5 py-1 text-gray-500 hover:text-rose-300 group-hover:block"
+                          className="hidden pr-1.5 text-ink-muted hover:text-status-err group-hover:flex"
                         >
-                          ✕
+                          <X className="h-3 w-3" />
                         </button>
                       </>
                     )}
@@ -509,22 +554,23 @@ export function ArchitecturesView({
           )}
         </Bolum>
 
-        <Bolum baslik={t('Çevre birimleri')} aciklama={t('Kartın dahili sensörleri ve donanımları.')}>
+        <Bolum baslik={t('Çevre birimleri')} sayac={currentModel.features?.length || 0} aciklama={t('Kartın dahili sensörleri ve donanımları.')}>
           <>
-            <ul className="space-y-1">
-              {(currentModel.features || []).length === 0 && <li className="text-xs text-gray-500">{t('Henüz eklenmedi.')}</li>}
+            <ul className="divide-y divide-hairline">
+              {(currentModel.features || []).length === 0 && <li className="py-1 text-[12px] text-ink-muted">{t('Henüz eklenmedi.')}</li>}
               {(currentModel.features || []).map((f, i) => (
-                <li key={`${f}-${i}`} className="group flex items-start justify-between gap-3 text-[13px] text-gray-300">
+                <li key={`${f}-${i}`} className="group flex items-start justify-between gap-3 py-2 text-[12.5px] text-ink-secondary">
                   <span className="flex items-start gap-2.5">
-                    <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                    <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-status-ok" />
                     {f}
                   </span>
                   <button
+                    type="button"
                     onClick={() => void handleDeleteFeature(i)}
                     aria-label={t('Çevre birimini sil')}
-                    className="hidden shrink-0 text-xs text-gray-500 hover:text-rose-300 group-hover:block"
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] text-ink-muted opacity-0 transition-[opacity,color,background-color] hover:bg-status-err-soft hover:text-status-err group-hover:opacity-100 focus:opacity-100"
                   >
-                    {t('Sil')}
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </li>
               ))}
@@ -533,22 +579,23 @@ export function ArchitecturesView({
           </>
         </Bolum>
 
-        <Bolum baslik={t('Yapay zekâ kuralları')} aciklama={t('Bu kart için kod yazarken her zaman uyulacak yönergeler.')}>
+        <Bolum baslik={t('Yapay zekâ kuralları')} sayac={currentModel.rules?.length || 0} aciklama={t('Bu kart için kod yazarken her zaman uyulacak yönergeler.')}>
           <>
-            <ul className="space-y-1">
-              {(currentModel.rules || []).length === 0 && <li className="text-xs text-gray-500">{t('Henüz kural yok.')}</li>}
+            <ul className="divide-y divide-hairline">
+              {(currentModel.rules || []).length === 0 && <li className="py-1 text-[12px] text-ink-muted">{t('Henüz kural yok.')}</li>}
               {(currentModel.rules || []).map((r, i) => (
-                <li key={`${r}-${i}`} className="group flex items-start justify-between gap-3 text-[13px] text-gray-300">
+                <li key={`${r}-${i}`} className="group flex items-start justify-between gap-3 py-2 text-[12.5px] text-ink-secondary">
                   <span className="flex items-start gap-2.5">
-                    <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400" />
+                    <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent-text" />
                     {r}
                   </span>
                   <button
+                    type="button"
                     onClick={() => void handleDeleteRule(i)}
                     aria-label={t('Kuralı sil')}
-                    className="hidden shrink-0 text-xs text-gray-500 hover:text-rose-300 group-hover:block"
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] text-ink-muted opacity-0 transition-[opacity,color,background-color] hover:bg-status-err-soft hover:text-status-err group-hover:opacity-100 focus:opacity-100"
                   >
-                    {t('Sil')}
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </li>
               ))}
@@ -559,59 +606,53 @@ export function ArchitecturesView({
       </div>
 
       {toastMessage && (
-        <div role="status" className="absolute bottom-3 right-5 rounded border border-panel-border bg-panel px-3 py-1.5 text-xs text-gray-200 shadow">
+        <div role="status" className="absolute bottom-3 right-5 rounded-control border border-strong bg-elevated px-3 py-1.5 text-[12px] text-ink shadow-popover">
           {toastMessage}
         </div>
       )}
 
       {isAddingModel && (
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/50 p-6">
-          <div role="dialog" aria-label={t('Yeni model')} className="max-h-full w-full max-w-lg overflow-y-auto rounded border border-panel-border bg-panel-light p-5 shadow-xl">
-            <h3 className="text-[13px] font-medium text-gray-100">{t('Yeni model')}</h3>
-            <p className="mt-0.5 text-xs text-gray-500">{t('{ad} ailesine eklenir. Boş bıraktığınız alanlar ailenin değerleriyle doldurulur.', { ad: currentProfile.name })}</p>
+        <div className="cloud-modal-scrim absolute inset-0 z-20 flex items-center justify-center p-6">
+          <div role="dialog" aria-label={t('Yeni model')} className="max-h-full w-full max-w-lg overflow-y-auto rounded-modal border border-strong bg-elevated p-5 shadow-modal">
+            <h3 className="text-[14px] font-semibold text-ink">{t('Yeni model')}</h3>
+            <p className="mt-0.5 text-[12px] text-ink-muted">{t('{ad} ailesine eklenir. Boş bıraktığınız alanlar ailenin değerleriyle doldurulur.', { ad: currentProfile.name })}</p>
 
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <label className="col-span-2 text-xs text-gray-400">
+              <label className="col-span-2 text-[11.5px] text-ink-muted">
                 {t('Model adı')}
-                <input autoFocus value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder={t('Örn. ESP32-S3 DevKit')} className={`${girdiSinifi} mt-1`} />
+                <input autoFocus value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder={t('Örn. ESP32-S3 DevKit')} className={cn(girdiSinifi, 'mt-1')} />
               </label>
-              <label className="text-xs text-gray-400">
+              <label className="text-[11.5px] text-ink-muted">
                 {t('Mimari')}
-                <input value={newModelArch} onChange={(e) => setNewModelArch(e.target.value)} className={`${girdiSinifi} mt-1`} />
+                <input value={newModelArch} onChange={(e) => setNewModelArch(e.target.value)} className={cn(girdiSinifi, 'mt-1')} />
               </label>
-              <label className="text-xs text-gray-400">
+              <label className="text-[11.5px] text-ink-muted">
                 {t('Mantık voltajı')}
-                <input value={newModelVoltage} onChange={(e) => setNewModelVoltage(e.target.value)} className={`${girdiSinifi} mt-1`} />
+                <input value={newModelVoltage} onChange={(e) => setNewModelVoltage(e.target.value)} className={cn(girdiSinifi, 'mt-1')} />
               </label>
-              <label className="text-xs text-gray-400">
+              <label className="text-[11.5px] text-ink-muted">
                 {t('Saat hızı')}
-                <input value={newModelClock} onChange={(e) => setNewModelClock(e.target.value)} className={`${girdiSinifi} mt-1`} />
+                <input value={newModelClock} onChange={(e) => setNewModelClock(e.target.value)} className={cn(girdiSinifi, 'mt-1')} />
               </label>
-              <label className="text-xs text-gray-400">
+              <label className="text-[11.5px] text-ink-muted">
                 {t('Bellek')}
-                <input value={newModelFlashRam} onChange={(e) => setNewModelFlashRam(e.target.value)} className={`${girdiSinifi} mt-1`} />
+                <input value={newModelFlashRam} onChange={(e) => setNewModelFlashRam(e.target.value)} className={cn(girdiSinifi, 'mt-1')} />
               </label>
-              <label className="col-span-2 text-xs text-gray-400">
+              <label className="col-span-2 text-[11.5px] text-ink-muted">
                 {t('Pinler (virgül veya satır ile ayırın)')}
-                <textarea value={newModelPinsText} onChange={(e) => setNewModelPinsText(e.target.value)} rows={3} className={`${girdiSinifi} mt-1 font-mono`} />
+                <textarea value={newModelPinsText} onChange={(e) => setNewModelPinsText(e.target.value)} rows={3} className={cn(girdiSinifi, 'mt-1 font-mono')} />
               </label>
-              <label className="col-span-2 text-xs text-gray-400">
+              <label className="col-span-2 text-[11.5px] text-ink-muted">
                 {t('Çevre birimleri (her satıra bir tane)')}
-                <textarea value={newModelFeaturesText} onChange={(e) => setNewModelFeaturesText(e.target.value)} rows={3} className={`${girdiSinifi} mt-1`} />
+                <textarea value={newModelFeaturesText} onChange={(e) => setNewModelFeaturesText(e.target.value)} rows={3} className={cn(girdiSinifi, 'mt-1')} />
               </label>
             </div>
 
             <div className="mt-4 flex justify-end gap-2">
-              <button onClick={() => setIsAddingModel(false)} className={ikincilButon}>
-                {t('Vazgeç')}
-              </button>
-              <button
-                onClick={() => void handleSaveNewModel()}
-                disabled={!newModelName.trim()}
-                className="rounded-md bg-accent px-3.5 py-1 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-40"
-              >
+              <Tus onClick={() => setIsAddingModel(false)}>{t('Vazgeç')}</Tus>
+              <Tus tur="birincil" onClick={() => void handleSaveNewModel()} disabled={!newModelName.trim()}>
                 {t('Modeli ekle')}
-              </button>
+              </Tus>
             </div>
           </div>
         </div>

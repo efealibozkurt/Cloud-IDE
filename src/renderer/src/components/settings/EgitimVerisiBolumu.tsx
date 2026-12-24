@@ -2,11 +2,8 @@ import { useEffect, useState, type ReactElement } from 'react'
 import type { EgitimBicimi, EgitimVerisiOzeti } from '@shared/types'
 import { useT } from '../../i18n'
 import { AyarBolumu, AyarSatiri, Anahtar, BIRINCIL_DUGME, SECICI } from './AyarBilesenleri'
+import { cn } from '../../utils/cn'
 
-/**
- * Ayarlar › Yapay zekâ › Eğitim verisi: Cloud AI sohbetlerini ince ayar için çok turlu JSONL olarak dışa aktarır.
- * Yalnızca bu bilgisayardaki sohbetler kullanılır, kişisel bilgiler silinir ve dosya hiçbir yere gönderilmez.
- */
 function EgitimVerisiBolumu(): ReactElement {
   const t = useT()
   const [yalnizcaKodlu, setYalnizcaKodlu] = useState(false)
@@ -72,7 +69,7 @@ function EgitimVerisiBolumu(): ReactElement {
             : t('OpenAI ince ayar biçimi. Öğretilmeyecek yanıtlar bağlam olarak kalır ve weight: 0 alır.')
         }
       >
-        <select value={bicim} onChange={(e) => setBicim(e.target.value as EgitimBicimi)} aria-label={t('Biçim')} className={`${SECICI} w-44`}>
+        <select value={bicim} onChange={(e) => setBicim(e.target.value as EgitimBicimi)} aria-label={t('Biçim')} className={cn(SECICI, 'w-44')}>
           <option value="openai">OpenAI</option>
           <option value="gemma4">Gemma 4</option>
         </select>
@@ -96,27 +93,27 @@ function EgitimVerisiBolumu(): ReactElement {
             : t('Sohbetler sayılıyor…')
         }
         alt={
-          <div className="space-y-1.5 text-[11.5px] leading-relaxed text-gray-500">
+          <div className="space-y-1.5 text-[11.5px] leading-relaxed text-ink-muted">
             {ozet && ozet.izsizYanit > 0 && (
               <p>{t('Bu özellikten önceki {n} yanıtta kod kaydı olmadığı için öğretilmez.', { n: ozet.izsizYanit })}</p>
             )}
             {modeller.length > 0 && (
               <p>
                 {t('Yanıtların geldiği modeller:')}{' '}
-                <span className="font-mono text-gray-400">{modeller.map(([m, n]) => `${m} (${n})`).join(', ')}</span>
+                <span className="font-mono text-ink-secondary">{modeller.map(([m, n]) => `${m} (${n})`).join(', ')}</span>
               </p>
             )}
             <p>{t('Veri setinin yanına, her satırın kartını ve modelini gösteren bir .kunye.json dosyası da yazılır.')}</p>
             <p>{t('Bazı sağlayıcıların kullanım şartları, çıktılarıyla model eğitmeyi kısıtlar. Eğitimden önce şartlarına bakın.')}</p>
             {sonuc && (
-              <p role="status" className={`break-all ${sonuc.tur === 'tamam' ? 'text-emerald-400' : 'text-amber-400'}`}>
+              <p role="status" className={cn('break-all', sonuc.tur === 'tamam' ? 'text-status-ok' : 'text-status-warn')}>
                 {sonuc.metin}
               </p>
             )}
           </div>
         }
       >
-        <button onClick={() => void disaAktar()} disabled={mesgul || !ozet || ozet.oturum === 0} className={BIRINCIL_DUGME}>
+        <button type="button" onClick={() => void disaAktar()} disabled={mesgul || !ozet || ozet.oturum === 0} className={BIRINCIL_DUGME}>
           {mesgul ? t('Hazırlanıyor…') : t('JSONL olarak kaydet')}
         </button>
       </AyarSatiri>

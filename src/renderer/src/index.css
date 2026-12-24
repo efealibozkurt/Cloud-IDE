@@ -2,83 +2,440 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ────────────────────────────────────────────────────────────────────────
+   Cloud IDE Tasarım Sistemi Tokenları (DESIGN.md)
+   Varsayılan: Tek Blok Radix Slate Koyu · Cloud Mavisi (#0E7FC4)
+   Monaco editörü (`cloud-dark` / `cloud-light`) ile birebir aynı ton merdiveni.
+   Mor/neon kullanılmaz. Tüm bileşenler bu değişkenlerden beslenir.
+   ──────────────────────────────────────────────────────────────────────── */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-canvas: #111316;
+  --bg-chrome: #17191d;
+  --bg-surface: #1b1e23;
+  --bg-elevated: #22252b;
+  --bg-inset: #0d0f12;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text-primary: #edeef0;
+  --text-secondary: #b0b4ba;
+  --text-muted: #858b96;
+  --accent: #0e7fc4;
+  --accent-hover: #1992dc;
+  --accent-text: #7cc4f0;
+  --accent-soft: rgba(14, 127, 196, 0.14);
+  --accent-border: rgba(14, 127, 196, 0.36);
+  --status-success: #3ddc84;
+  --status-success-soft: rgba(61, 220, 132, 0.12);
+  --status-warn: #f0b44a;
+  --status-warn-soft: rgba(240, 180, 74, 0.11);
+  --status-warn-border: rgba(240, 180, 74, 0.34);
+  --status-error: #f06a6a;
+  --status-error-soft: rgba(240, 106, 106, 0.12);
+  --status-error-border: rgba(240, 106, 106, 0.36);
+  --scrollbar-track: #111316;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.18);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
+  --shadow-popover: 0 16px 40px -12px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-modal: 0 28px 80px -20px rgba(0, 0, 0, 0.76), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --shadow-keycap: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(0, 0, 0, 0.42);
+  --scrim: rgba(8, 10, 13, 0.72);
+  --beam-track-bg: rgba(255, 255, 255, 0.08);
+  --code-block-bg: #0d0f12;
+  accent-color: #0e7fc4;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg-canvas: #fcfcfd;
+  --bg-chrome: #f1f2f5;
+  --bg-surface: #f7f8fa;
+  --bg-elevated: #ffffff;
+  --bg-inset: #eceef2;
+  --bg-hover: rgba(28, 32, 36, 0.055);
+  --border-hairline: rgba(28, 32, 36, 0.09);
+  --border-strong: rgba(28, 32, 36, 0.17);
+  --text-primary: #1c2024;
+  --text-secondary: #4a5058;
+  --text-muted: #5c6169;
+  --accent: #0e7fc4;
+  --accent-hover: #0c6fae;
+  --accent-text: #0a639c;
+  --accent-soft: rgba(14, 127, 196, 0.1);
+  --accent-border: rgba(14, 127, 196, 0.34);
+  --status-success: #15803d;
+  --status-success-soft: rgba(21, 128, 61, 0.1);
+  --status-warn: #a15206;
+  --status-warn-soft: rgba(180, 83, 9, 0.09);
+  --status-warn-border: rgba(180, 83, 9, 0.28);
+  --status-error: #c82333;
+  --status-error-soft: rgba(220, 38, 38, 0.09);
+  --status-error-border: rgba(220, 38, 38, 0.28);
+  --scrollbar-track: #f1f2f5;
+  --scrollbar-thumb: rgba(28, 32, 36, 0.24);
+  --scrollbar-thumb-hover: rgba(28, 32, 36, 0.38);
+  --shadow-popover: 0 14px 36px -10px rgba(28, 32, 36, 0.15), 0 0 0 1px rgba(28, 32, 36, 0.08);
+  --shadow-modal: 0 24px 64px -16px rgba(28, 32, 36, 0.2), 0 0 0 1px rgba(28, 32, 36, 0.09);
+  --shadow-keycap: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 2px rgba(14, 127, 196, 0.28);
+  --scrim: rgba(28, 32, 36, 0.36);
+  --beam-track-bg: rgba(28, 32, 36, 0.09);
+  --code-block-bg: #f1f2f5;
+  accent-color: #0e7fc4;
+}
+
+[data-theme='hc-dark'] {
+  color-scheme: dark;
+  --bg-canvas: #000000;
+  --bg-chrome: #050506;
+  --bg-surface: #0a0a0c;
+  --bg-elevated: #0f1012;
+  --bg-inset: #000000;
+  --bg-hover: rgba(255, 255, 255, 0.14);
+  --border-hairline: rgba(255, 255, 255, 0.36);
+  --border-strong: rgba(255, 255, 255, 0.62);
+  --text-primary: #ffffff;
+  --text-secondary: #e8edf2;
+  --text-muted: #c6d0db;
+  --accent: #1d9bf0;
+  --accent-hover: #38a9f5;
+  --accent-text: #8cd4ff;
+  --accent-soft: rgba(29, 155, 240, 0.24);
+  --accent-border: rgba(140, 212, 255, 0.55);
+  --status-success: #5cf29c;
+  --status-success-soft: rgba(92, 242, 156, 0.2);
+  --status-warn: #ffd166;
+  --status-warn-soft: rgba(255, 209, 102, 0.2);
+  --status-warn-border: rgba(255, 209, 102, 0.65);
+  --status-error: #ff8585;
+  --status-error-soft: rgba(255, 133, 133, 0.2);
+  --status-error-border: rgba(255, 133, 133, 0.65);
+  --scrollbar-track: #000000;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.45);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.68);
+  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, 0.45);
+  --shadow-modal: 0 0 0 2px rgba(255, 255, 255, 0.5);
+  --shadow-keycap: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --scrim: rgba(0, 0, 0, 0.85);
+  --beam-track-bg: rgba(255, 255, 255, 0.24);
+  --code-block-bg: #000000;
+}
+
+[data-theme='hc-light'] {
+  color-scheme: light;
+  --bg-canvas: #ffffff;
+  --bg-chrome: #f7f7f7;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-inset: #efefef;
+  --bg-hover: rgba(0, 0, 0, 0.09);
+  --border-hairline: rgba(0, 0, 0, 0.38);
+  --border-strong: rgba(0, 0, 0, 0.68);
+  --text-primary: #000000;
+  --text-secondary: #14171a;
+  --text-muted: #2f363d;
+  --accent: #005f99;
+  --accent-hover: #004c7a;
+  --accent-text: #004c7a;
+  --accent-soft: rgba(0, 95, 153, 0.14);
+  --accent-border: rgba(0, 95, 153, 0.45);
+  --status-success: #0d6832;
+  --status-success-soft: rgba(13, 104, 50, 0.12);
+  --status-warn: #8a4300;
+  --status-warn-soft: rgba(138, 67, 0, 0.12);
+  --status-warn-border: rgba(138, 67, 0, 0.65);
+  --status-error: #a61414;
+  --status-error-soft: rgba(166, 20, 20, 0.12);
+  --status-error-border: rgba(166, 20, 20, 0.65);
+  --scrollbar-track: #f7f7f7;
+  --scrollbar-thumb: rgba(0, 0, 0, 0.48);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.72);
+  --shadow-popover: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 0 0 2px rgba(0, 0, 0, 0.6);
+  --shadow-keycap: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --beam-track-bg: rgba(0, 0, 0, 0.2);
+  --code-block-bg: #f5f5f5;
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme='dark'] {
+    --scrollbar-thumb: #d0d4da;
+    --scrollbar-track: #0d0f12;
+  }
+  [data-theme='light'] {
+    --scrollbar-thumb: #1c2024;
+    --scrollbar-track: #eceef2;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --border-hairline: ButtonBorder;
+    --border-strong: CanvasText;
+    --accent: Highlight;
+    --accent-text: LinkText;
+  }
+}
+
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
   overflow: hidden;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
 }
 
 * {
   box-sizing: border-box;
 }
 
-/* İnce, Arduino IDE benzeri kaydırma çubuğu */
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-::-webkit-scrollbar-track {
-  background: #1e1e1e;
-}
-::-webkit-scrollbar-thumb {
-  background: #4a4a4a;
-  border-radius: 5px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #5a5a5a;
+/* Form girişlerinde kaba dış kutu/outline yerine sade kenarlık geçişi kullanılır */
+input:focus,
+input:focus-visible,
+select:focus,
+select:focus-visible,
+textarea:focus,
+textarea:focus-visible,
+[contenteditable='true']:focus,
+[contenteditable='true']:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
 }
 
-/* "AI ile Geliştir" düğmesinin etrafındaki parıltının (halo) yavaşça kayan gradyanı */
-@keyframes ai-gradient-shift {
-  0%,
-  100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-}
-.ai-button-gradient {
-  background-size: 200% 200%;
-  animation: ai-gradient-shift 6s ease infinite;
+/* Klavye ile gezinirken düğme ve bağlantılarda yumuşak odak göstergesi */
+:where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: 1px;
 }
 
-/*
- * "AI ile Geliştir" düğmesinin kendisi: içi koyu (paneller gibi), yalnızca
- * KENARI gradyanlı — çift background-clip tekniği (biri padding-box'ta içi
- * dolduran düz koyu renk, biri border-box'ta kenarda görünen gradyan).
- * Düz gradyan DOLGU (önceki hâl) araç çubuğunda çok göz alıcıydı; kenar +
- * çevresindeki blur halo daha zarif duruyor.
- */
-@keyframes ai-border-gradient-shift {
-  0%,
-  100% {
-    background-position:
-      0% 0%,
-      0% 50%;
-  }
-  50% {
-    background-position:
-      0% 0%,
-      100% 50%;
-  }
-}
-.ai-button-border-gradient {
-  background-image:
-    linear-gradient(#1e1e1e, #1e1e1e),
-    linear-gradient(to right, #0e7fc4, #2aa8f2, #0e7fc4);
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-  background-size:
-    100% 100%,
-    200% 200%;
-  border: 1.5px solid transparent;
-  animation: ai-border-gradient-shift 6s ease infinite;
+/* Modern kaydırma çubuğu (standard + WebKit fallback) */
+* {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+  scrollbar-width: thin;
 }
 
-/* Öneri kartlarının sonsuz döngüde yavaşça kayması (bkz. AIModeScreen); üzerine gelince durur ki tıklanabilsinler */
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
+}
+
+/* Native select option renkleri */
+select option,
+select optgroup {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+/* Özel ChevronDown kullanan tek satır üst çubuk seçicileri (çift ok önlenir) */
+.cloud-bare-select {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.cloud-bare-select::picker-icon {
+  display: none;
+  content: '';
+}
+
+/* Modern özelleştirilebilir <select> açılır listeleri (Cloud IDE Radix Slate tasarım diliyle 1:1) */
+@supports (appearance: base-select) {
+  select,
+  select.cloud-bare-select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  select.block,
+  select.w-full {
+    display: flex;
+  }
+
+  select::picker-icon {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: 10px;
+    line-height: 1;
+    margin-inline-start: auto;
+    padding-inline-start: 6px;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  select:open::picker-icon {
+    transform: rotate(180deg);
+  }
+
+  select.cloud-bare-select::picker-icon {
+    display: none;
+    content: '';
+  }
+
+  ::picker(select) {
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    box-shadow: var(--shadow-popover);
+    padding: 4px;
+    margin-block: 4px;
+    max-height: min(320px, 50dvh);
+    min-width: max(anchor-size(width), 156px);
+    opacity: 0;
+    transform: translateY(-3px) scale(0.985);
+    transition:
+      display 140ms,
+      overlay 140ms,
+      opacity 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition-behavior: allow-discrete;
+  }
+
+  select:open::picker(select) {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  .cloud-port-select::picker(select) {
+    min-width: max(anchor-size(width), 236px);
+  }
+
+  .cloud-baud-select::picker(select) {
+    min-width: max(anchor-size(width), 116px);
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cloud-perm-select::picker(select) {
+    min-width: max(anchor-size(width), 168px);
+  }
+
+  select option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--text-secondary);
+    background-color: transparent;
+    cursor: pointer;
+    transition:
+      background-color 110ms ease,
+      color 110ms ease;
+  }
+
+  select option:hover,
+  select option:focus-visible {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+    outline: none;
+  }
+
+  select option:checked {
+    background-color: var(--accent-soft);
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  select option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--accent-text);
+    font-size: 11px;
+  }
+
+  select optgroup {
+    padding-top: 4px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  select optgroup option {
+    font-size: 12px;
+    font-weight: 400;
+  }
+}
+
+@starting-style {
+  select:open::picker(select) {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.985);
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   Özgün Bileşen Efektleri: BorderBeam, Keycap, Marquee, Theme ViewTransition
+   ──────────────────────────────────────────────────────────────────────── */
+
+@keyframes cloud-beam-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.cloud-border-beam {
+  padding: var(--beam-width, 1.5px);
+  overflow: hidden;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+}
+
+.cloud-border-beam::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 210deg,
+    var(--beam-from, #0e7fc4) 295deg,
+    var(--beam-to, #7cc4f0) 340deg,
+    transparent 360deg
+  );
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: cloud-beam-spin var(--beam-duration, 3.2s) linear infinite;
+  will-change: transform;
+}
+
+/* Öneri kartlarının sonsuz akışı: hover'da durur, manuel Pause düğmesi yoktur */
 @keyframes ai-suggestions-scroll {
   from {
     transform: translateX(0);
@@ -87,11 +444,247 @@ body,
     transform: translateX(-50%);
   }
 }
+
 .ai-suggestions-marquee {
-  animation: ai-suggestions-scroll 28s linear infinite;
+  animation: ai-suggestions-scroll 30s linear infinite;
 }
+
 .ai-suggestions-marquee:hover {
   animation-play-state: paused;
+}
+
+/* İlk kurulum ilerleme çubuğu */
+@keyframes kurulum-kayan {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+/* Cloud AI dual-rim düğme (uiverse.io/SelfMadeSystem/weak-mole-88 uyarlaması) */
+@keyframes cloudai-speen {
+  0% {
+    transform: translate(-50%, -50%) rotate(8deg);
+  }
+  50% {
+    transform: translate(-50%, -50%) rotate(188deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(368deg);
+  }
+}
+
+.cloud-ai-btn {
+  isolation: isolate;
+}
+
+.cloud-ai-face {
+  background-color: #111316;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+[data-theme='light'] .cloud-ai-face,
+[data-theme='hc-light'] .cloud-ai-face {
+  background-color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+[data-theme='hc-light'] .cloud-ai-face {
+  box-shadow: none;
+}
+
+[data-theme='hc-dark'] .cloud-ai-face {
+  background-color: #000000;
+}
+
+.cloud-ai-aura {
+  overflow: hidden;
+  filter: blur(8px);
+  opacity: 0.42;
+  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 0;
+}
+
+[data-theme='light'] .cloud-ai-aura,
+[data-theme='hc-light'] .cloud-ai-aura {
+  opacity: 0.24;
+  filter: blur(7px);
+}
+
+.cloud-ai-aura::before,
+.cloud-ai-rim::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 240%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(8deg);
+  animation: cloudai-speen 7.5s cubic-bezier(0.56, 0.15, 0.28, 0.86) infinite;
+  animation-play-state: paused;
+  will-change: transform;
+}
+
+.cloud-ai-aura::before {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 138, 61, 0.95) 0%,
+    rgba(255, 138, 61, 0.32) 34%,
+    transparent 47% 53%,
+    rgba(14, 127, 196, 0.42) 66%,
+    rgba(56, 189, 248, 0.95) 100%
+  );
+}
+
+.cloud-ai-rim {
+  background-color: rgba(255, 255, 255, 0.12);
+  z-index: 1;
+  opacity: 0.88;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme='light'] .cloud-ai-rim,
+[data-theme='hc-light'] .cloud-ai-rim {
+  background-color: rgba(28, 32, 36, 0.14);
+  opacity: 0.82;
+}
+
+[data-theme='hc-light'] .cloud-ai-rim {
+  background-color: rgba(0, 0, 0, 0.45);
+  opacity: 1;
+}
+
+.cloud-ai-rim::before {
+  background: linear-gradient(
+    90deg,
+    #ffc28a 0%,
+    #ff8f44 26%,
+    rgba(255, 255, 255, 0.08) 46% 54%,
+    #0e7fc4 74%,
+    #8dd3ff 100%
+  );
+}
+
+[data-theme='light'] .cloud-ai-rim::before,
+[data-theme='hc-light'] .cloud-ai-rim::before {
+  background: linear-gradient(
+    90deg,
+    #e8772e 0%,
+    #f5a264 26%,
+    rgba(28, 32, 36, 0.06) 46% 54%,
+    #0e7fc4 74%,
+    #38bdf8 100%
+  );
+}
+
+.cloud-ai-btn:hover .cloud-ai-aura {
+  opacity: 0.72;
+}
+
+[data-theme='light'] .cloud-ai-btn:hover .cloud-ai-aura,
+[data-theme='hc-light'] .cloud-ai-btn:hover .cloud-ai-aura {
+  opacity: 0.42;
+}
+
+.cloud-ai-btn:hover .cloud-ai-rim,
+.cloud-ai-btn[data-state='active'] .cloud-ai-rim,
+.cloud-ai-btn[data-state='working'] .cloud-ai-rim {
+  opacity: 1;
+}
+
+.cloud-ai-btn:hover .cloud-ai-aura::before,
+.cloud-ai-btn:hover .cloud-ai-rim::before {
+  animation-play-state: running;
+}
+
+.cloud-ai-btn[data-state='active'] .cloud-ai-aura {
+  opacity: 0.62;
+}
+
+[data-theme='light'] .cloud-ai-btn[data-state='active'] .cloud-ai-aura,
+[data-theme='hc-light'] .cloud-ai-btn[data-state='active'] .cloud-ai-aura {
+  opacity: 0.34;
+}
+
+.cloud-ai-btn[data-state='working'] .cloud-ai-aura {
+  opacity: 0.82;
+}
+
+.cloud-ai-btn[data-state='working'] .cloud-ai-aura::before,
+.cloud-ai-btn[data-state='working'] .cloud-ai-rim::before {
+  animation-duration: 2.8s;
+  animation-play-state: running;
+}
+
+.cloud-ai-btn[data-state='warn'] .cloud-ai-aura::before,
+.cloud-ai-btn[data-state='warn'] .cloud-ai-rim::before {
+  background: linear-gradient(90deg, #f0b44a 0%, #f0b44a44 45% 55%, #f0b44a 100%);
+  animation-play-state: paused;
+}
+
+.cloud-ai-btn:active .cloud-ai-aura {
+  opacity: 0.95;
+}
+
+.cloud-ai-btn:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+/* Sürüm yumurtası süzülen bulutlar */
+@keyframes bulut-suru {
+  from {
+    transform: translateX(-35vw);
+  }
+  to {
+    transform: translateX(110vw);
+  }
+}
+
+.bulut-suru {
+  animation: bulut-suru linear infinite;
+  will-change: transform;
+}
+
+@keyframes surum-belir {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Tema geçişi (View Transitions API — Chromium 111+ yerel) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Komut Paleti (`cmdk`) */
+[cmdk-group-heading] {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: 8px 10px 4px;
+}
+
+[cmdk-item] {
+  cursor: pointer;
+  user-select: none;
+}
+
+[cmdk-item][data-selected='true'] {
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+[cmdk-item][data-disabled='true'] {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 /* ────────────────────────────────────────────────────────────────────────
@@ -114,19 +707,19 @@ body,
   --ai-pending-bg: rgba(148, 163, 184, 0.055);
   --ai-delete-bg: rgba(248, 113, 113, 0.14);
   --ai-delete-accent: #f87171;
-  --ai-done-accent: #34d399;
-  --ai-done-bg-soft: rgba(52, 211, 153, 0.075);
+  --ai-done-accent: #3ddc84;
+  --ai-done-bg-soft: rgba(61, 220, 132, 0.075);
   --ai-done-bg-mid: rgba(56, 189, 248, 0.15);
   --ai-done-bg-peak: rgba(224, 242, 254, 0.22);
-  --ai-hud-bg: #252526;
-  --ai-hud-border: #3c3c3c;
-  --ai-hud-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-  --ai-hud-text: #e5eef7;
-  --ai-hud-muted: #8ba3bc;
-  --ai-hud-btn-bg: rgba(255, 255, 255, 0.06);
-  --ai-hud-btn-hover: rgba(124, 196, 240, 0.16);
-  --ai-hud-done-bg: #252526;
-  --ai-hud-done-border: rgba(52, 211, 153, 0.45);
+  --ai-hud-bg: var(--bg-elevated);
+  --ai-hud-border: var(--border-strong);
+  --ai-hud-shadow: var(--shadow-popover);
+  --ai-hud-text: var(--text-primary);
+  --ai-hud-muted: var(--text-muted);
+  --ai-hud-btn-bg: var(--bg-hover);
+  --ai-hud-btn-hover: var(--accent-soft);
+  --ai-hud-done-bg: var(--bg-elevated);
+  --ai-hud-done-border: rgba(61, 220, 132, 0.45);
 }
 
 .ai-editor-host[data-editor-theme='vs'],
@@ -146,22 +739,13 @@ body,
   --ai-pending-bg: rgba(100, 116, 139, 0.08);
   --ai-delete-bg: rgba(239, 68, 68, 0.12);
   --ai-delete-accent: #dc2626;
-  --ai-done-accent: #059669;
-  --ai-done-bg-soft: rgba(5, 150, 105, 0.085);
+  --ai-done-accent: #15803d;
+  --ai-done-bg-soft: rgba(21, 128, 61, 0.085);
   --ai-done-bg-mid: rgba(14, 127, 196, 0.14);
   --ai-done-bg-peak: rgba(56, 189, 248, 0.2);
-  --ai-hud-bg: #f3f3f3;
-  --ai-hud-border: #c8c8c8;
-  --ai-hud-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);
-  --ai-hud-text: #0f172a;
-  --ai-hud-muted: #475569;
-  --ai-hud-btn-bg: rgba(15, 23, 42, 0.05);
-  --ai-hud-btn-hover: rgba(14, 127, 196, 0.12);
-  --ai-hud-done-bg: #f3f3f3;
-  --ai-hud-done-border: rgba(5, 150, 105, 0.32);
+  --ai-hud-done-border: rgba(21, 128, 61, 0.35);
 }
 
-/* İnce gutter rayları (linesDecorationsClassName — satır numaralarını kapatmaz) */
 .ai-rail-active,
 .ai-rail-trail-1,
 .ai-rail-trail-2,
@@ -193,23 +777,18 @@ body,
 .ai-rail-active::after {
   background: var(--ai-beam-mid);
 }
-
 .ai-rail-trail-1::after {
   background: rgba(56, 189, 248, 0.65);
 }
-
 .ai-rail-trail-2::after {
   background: rgba(14, 127, 196, 0.42);
 }
-
 .ai-rail-trail-3::after {
   background: rgba(14, 127, 196, 0.24);
 }
-
 .ai-rail-block::after {
   background: rgba(14, 127, 196, 0.42);
 }
-
 .ai-rail-delete::after {
   background: var(--ai-delete-accent);
 }
@@ -234,35 +813,27 @@ body,
   animation: ai-rail-settle 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* 4 basamaklı fosfor izli satır vurguları */
 .ai-stream-line-active {
   background: linear-gradient(90deg, var(--ai-trail-0) 0%, rgba(14, 127, 196, 0.05) 58%, transparent 96%) !important;
 }
-
 .ai-stream-trail-1 {
   background: linear-gradient(90deg, var(--ai-trail-1) 0%, rgba(14, 127, 196, 0.03) 50%, transparent 90%) !important;
 }
-
 .ai-stream-trail-2 {
   background: linear-gradient(90deg, var(--ai-trail-2) 0%, rgba(14, 127, 196, 0.015) 45%, transparent 82%) !important;
 }
-
 .ai-stream-trail-3 {
   background: linear-gradient(90deg, var(--ai-trail-3) 0%, transparent 72%) !important;
 }
-
 .ai-stream-trail-4 {
   background: linear-gradient(90deg, var(--ai-trail-4) 0%, transparent 60%) !important;
 }
-
 .ai-stream-pending {
   background: var(--ai-pending-bg) !important;
 }
-
 .ai-stream-deleting {
   background: linear-gradient(90deg, var(--ai-delete-bg) 0%, rgba(248, 113, 113, 0.04) 55%, transparent 92%) !important;
 }
-
 .ai-stream-block {
   background: linear-gradient(90deg, var(--ai-block-bg) 0%, rgba(14, 127, 196, 0.02) 48%, transparent 92%) !important;
 }
@@ -301,7 +872,6 @@ body,
   animation: ai-done-sweep 1.65s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
 }
 
-/* GPU hızlandırmalı üst ilerleme çubuğu ve optik tarama ışını */
 .ai-stream-progress-track {
   position: absolute;
   top: 0;
@@ -350,7 +920,9 @@ body,
     rgba(14, 127, 196, 0.36) 74%,
     transparent 100%
   );
-  transition: transform 65ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+  transition:
+    transform 65ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
 }
 
 .ai-scan-beam::before {
@@ -375,24 +947,11 @@ body,
   pointer-events: none;
   will-change: transform, opacity;
   background: var(--ai-beam-mid);
-  transition: transform 32ms linear, opacity 120ms ease;
+  transition:
+    transform 32ms linear,
+    opacity 120ms ease;
 }
 
-.ai-scan-caret::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 52px;
-  height: 52px;
-  transform: translate(-50%, -50%);
-  border-radius: 9999px;
-  pointer-events: none;
-  background: none;
-  display: none;
-}
-
-/* Canlı yazım cam HUD kapsülü */
 @keyframes ai-hud-in {
   from {
     opacity: 0;
@@ -415,8 +974,10 @@ body,
   border: 1px solid var(--ai-hud-border);
   box-shadow: var(--ai-hud-shadow);
   color: var(--ai-hud-text);
-  animation: ai-hud-in 140ms ease-out;
-  transition: background-color 220ms ease, border-color 220ms ease;
+  animation: ai-hud-in 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease;
 }
 
 .ai-stream-hud[data-durum='tamam'] {
@@ -438,12 +999,11 @@ body,
 }
 
 .ai-stream-hud-ring {
-  border: 1.5px solid rgba(56, 189, 248, 0.22);
+  border: 1.5px solid rgba(56, 189, 248, 0.24);
   border-top-color: var(--ai-beam-mid);
   animation: ai-hud-spin 1.05s linear infinite;
 }
 
-/* Editör İçi Floating AI Review Çubuğu */
 .ai-diff-floating-bar {
   background: var(--ai-hud-bg);
   border: 1px solid var(--ai-hud-border);
@@ -451,110 +1011,32 @@ body,
   color: var(--ai-hud-text);
 }
 
+/* Modal kaydırma izolasyonu */
+.cloud-modal-scrim {
+  background-color: var(--scrim);
+  overscroll-behavior: contain;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .cloud-border-beam::before,
+  .ai-suggestions-marquee,
   .ai-rail-done::after,
   .ai-stream-done-fade,
   .ai-stream-hud,
-  .ai-stream-hud-ring {
+  .ai-stream-hud-ring,
+  .bulut-suru,
+  .cloud-ai-aura::before,
+  .cloud-ai-rim::before {
     animation: none !important;
+  }
+  .bulut-suru {
+    transform: translateX(30vw);
   }
   .ai-scan-beam,
   .ai-scan-caret,
-  .ai-stream-progress-fill {
+  .ai-stream-progress-fill,
+  ::picker(select),
+  select::picker-icon {
     transition: none !important;
   }
-}
-
-
-/* Üst çubuk "Cloud AI" düğmesi: dönen ışık halkası.
-   Boşta sönük ve durağan, üzerine gelince yavaş döner; asistan çalışırken hızlı döner. */
-.cloudai-halka {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: 4px;
-  padding: 1px;
-  background: #3c3c3c;
-  transition: box-shadow 200ms ease, background-color 200ms ease;
-}
-.cloudai-halka::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 240%;
-  aspect-ratio: 1;
-  z-index: -1;
-  display: none;
-  opacity: 0.5;
-  background: conic-gradient(from 0deg, transparent 0 52%, #0e7fc4 74%, #7cc4f0 90%, #d4eeff 96%, transparent 100%);
-  transform: translate(-50%, -50%) rotate(0deg);
-  animation: cloudai-don 5s linear infinite;
-  animation-play-state: paused;
-  transition: opacity 200ms ease;
-}
-.cloudai-halka:hover::before,
-.cloudai-halka[data-aktif='true']::before {
-  opacity: 1;
-  animation-play-state: running;
-}
-.cloudai-halka[data-calisiyor='true']::before {
-  opacity: 1;
-  animation-duration: 1.4s;
-  animation-play-state: running;
-}
-.cloudai-halka:hover {
-  background: #5a5a5a;
-}
-.cloudai-halka[data-aktif='true'] {
-  background: #0e7fc4;
-}
-.cloudai-halka[data-calisiyor='true'] {
-  background: #2aa8f2;
-}
-.cloudai-ic {
-  border-radius: 3px;
-  background: #151a21;
-}
-.cloudai-halka[data-aktif='true'] .cloudai-ic {
-  background: #1b2733;
-}
-/* İlk kurulum sihirbazındaki belirsiz süreli ilerleme çubuğu */
-@keyframes kurulum-kayan {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(300%);
-  }
-}
-
-@keyframes cloudai-don {
-  to {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
-}
-@keyframes cloudai-nokta {
-  0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
-  40% { transform: translateY(-2px); opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cloudai-halka::before { animation: none; }
-}
-
-/* Sürüm yumurtası: süzülen bulutlar */
-@keyframes bulut-suru {
-  from { transform: translateX(-35vw); }
-  to { transform: translateX(110vw); }
-}
-.bulut-suru {
-  animation: bulut-suru linear infinite;
-  will-change: transform;
-}
-@keyframes surum-belir {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .bulut-suru { animation: none; transform: translateX(30vw); }
 }

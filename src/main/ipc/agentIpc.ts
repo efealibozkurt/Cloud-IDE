@@ -18,6 +18,10 @@ function sahipMi(e: IpcMainInvokeEvent, runId: unknown): runId is string {
   return typeof runId === 'string' && sahipler.get(runId) === e.sender.id
 }
 
+const IZINLI_GORSEL_TURLERI = new Set(['image/png', 'image/jpeg', 'image/webp'])
+const MAKS_GORSEL_SAYISI = 4
+const MAKS_GORSEL_BASE64 = 5_600_000 // ~4 MB ham görsel
+
 /** Renderer'dan gelen parametreleri doğrular; geçersizse nedenini döndürür. */
 function parametreHatasi(p: unknown): string | null {
   if (!p || typeof p !== 'object') return 'Geçersiz agent parametresi'
@@ -26,6 +30,25 @@ function parametreHatasi(p: unknown): string | null {
   if (!isValidProviderId(a.provider)) return 'Geçersiz sağlayıcı'
   if (typeof a.model !== 'string' || a.model.length === 0 || a.model.length > 200) return 'Geçersiz model'
   if (!Array.isArray(a.messages) || a.messages.length === 0 || a.messages.length > 500) return 'Geçersiz mesaj listesi'
+  for (const m of a.messages) {
+    if (!m || typeof m !== 'object') return 'Geçersiz mesaj'
+    if (m.images !== undefined) {
+      if (!Array.isArray(m.images) || m.images.length > MAKS_GORSEL_SAYISI) return 'En fazla 4 görsel eklenebilir'
+      for (const img of m.images) {
+        if (
+          !img ||
+          typeof img !== 'object' ||
+          !IZINLI_GORSEL_TURLERI.has(img.mimeType) ||
+          typeof img.base64 !== 'string' ||
+          img.base64.length === 0 ||
+          img.base64.length > MAKS_GORSEL_BASE64 ||
+          !/^[A-Za-z0-9+/=]+$/.test(img.base64)
+        ) {
+          return 'Geçersiz veya çok büyük görsel eki (PNG/JPEG/WebP, en fazla 4 MB)'
+        }
+      }
+    }
+  }
   if (!a.workspace || typeof a.workspace !== 'object' || !Array.isArray(a.workspace.sketchPaths)) {
     return 'Geçersiz çalışma alanı'
   }

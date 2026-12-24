@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode, type MouseEvent as ReactMouseEvent } from 'react'
+import { motion } from 'motion/react'
 import { useT } from '../../i18n'
+import { cn } from '../../utils/cn'
 
 export type SagSekme = 'seri' | 'ai'
 
 const GENISLIK_ANAHTARI = 'cloud_ide_seri_genislik'
-const AI_GENISLIGI = 350
-const MIN_GENISLIK = 300
+const AI_GENISLIGI = 376
+const MIN_GENISLIK = 310
 const MAKS_GENISLIK = 900
 const VARSAYILAN_GENISLIK = 420
-/** Kenar çubuğu ve editör için her zaman bırakılan yer */
-const DIGERLERI_ICIN = 600
+const DIGERLERI_ICIN = 560
 
 function kayitliGenislik(): number {
   try {
@@ -21,21 +22,20 @@ function kayitliGenislik(): number {
 }
 
 interface Props {
-  /** Sağa yerleştirilmiş seri monitör; kapalıysa ya da başka yerdeyse null */
   seri: ReactNode
-  /** Cloud AI paneli; kapalıysa null */
   ai: ReactNode
   aktif: SagSekme
   onSekme: (sekme: SagSekme) => void
 }
 
 /**
- * Editörün sağındaki alan. Seri monitör ve Cloud AI aynı yeri paylaşır; ikisi birden açıksa sekmeyle
- * geçilir. Görünmeyen panel bağlı kalır (yazılan metin ve sohbet durumu kaybolmaz).
+ * Editörün sağındaki alan. Seri monitör ve Cloud AI aynı alanı paylaşır;
+ * `motion` `layoutId` sekme çizgisi ve görünür hover/drag yeniden boyutlandırma kolu.
  */
 function SagPanel({ seri, ai, aktif, onSekme }: Props): ReactElement {
   const t = useT()
   const [genislik, setGenislik] = useState(kayitliGenislik)
+  const [surukleniyor, setSurukleniyor] = useState(false)
   const surukleme = useRef<{ x: number; genislik: number } | null>(null)
 
   useEffect(() => {
@@ -48,6 +48,7 @@ function SagPanel({ seri, ai, aktif, onSekme }: Props): ReactElement {
     const birak = (): void => {
       if (!surukleme.current) return
       surukleme.current = null
+      setSurukleniyor(false)
       document.body.style.cursor = ''
     }
     window.addEventListener('mousemove', tasi)
@@ -69,32 +70,59 @@ function SagPanel({ seri, ai, aktif, onSekme }: Props): ReactElement {
   const basla = (e: ReactMouseEvent): void => {
     e.preventDefault()
     surukleme.current = { x: e.clientX, genislik: e.currentTarget.parentElement?.offsetWidth ?? genislik }
+    setSurukleniyor(true)
     document.body.style.cursor = 'col-resize'
   }
 
   return (
     <div
-      className="relative flex shrink-0 flex-col border-l border-panel-border bg-panel-light"
-      style={seri ? { width: genislik, minWidth: MIN_GENISLIK, maxWidth: `max(${MIN_GENISLIK}px, calc(100vw - ${DIGERLERI_ICIN}px))` } : { width: `clamp(${MIN_GENISLIK}px, 33vw, ${AI_GENISLIGI}px)` }}
+      className="relative flex shrink-0 flex-col border-l border-hairline bg-surface"
+      style={
+        seri
+          ? { width: genislik, minWidth: MIN_GENISLIK, maxWidth: `max(${MIN_GENISLIK}px, calc(100vw - ${DIGERLERI_ICIN}px))` }
+          : { width: `clamp(${MIN_GENISLIK}px, 34vw, ${AI_GENISLIGI}px)` }
+      }
     >
-      {seri && <div onMouseDown={basla} title={t('Genişliği sürükleyerek ayarlayın')} className="absolute -left-1 bottom-0 top-0 z-10 w-2 cursor-col-resize" />}
+      <div
+        onMouseDown={basla}
+        title={t('Genişliği sürükleyerek ayarlayın')}
+        className={cn(
+          'absolute bottom-0 -left-[3px] top-0 z-10 w-[5px] cursor-col-resize transition-colors duration-150 hover:bg-accent',
+          !seri && 'hidden',
+          surukleniyor && 'bg-accent'
+        )}
+      />
       {seri && ai && (
-        <div role="tablist" aria-label={t('Sağ panel')} className="flex shrink-0 items-center border-b border-panel-border">
-          {(['seri', 'ai'] as const).map((s) => (
-            <button
-              key={s}
-              role="tab"
-              aria-selected={aktif === s}
-              onClick={() => onSekme(s)}
-              className={`border-b-2 px-3 py-1.5 text-[11px] transition-colors ${aktif === s ? 'border-accent text-gray-100' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
-            >
-              {s === 'seri' ? t('Seri Monitör') : 'Cloud AI'}
-            </button>
-          ))}
+        <div role="tablist" aria-label={t('Sağ panel')} className="flex h-8 shrink-0 items-center border-b border-hairline bg-chrome px-1">
+          {(['seri', 'ai'] as const).map((s) => {
+            const secili = aktif === s
+            return (
+              <button
+                key={s}
+                type="button"
+                role="tab"
+                aria-selected={secili}
+                onClick={() => onSekme(s)}
+                className={cn(
+                  'relative flex h-full items-center px-3 text-[11.5px] font-medium transition-colors duration-150',
+                  secili ? 'text-ink' : 'text-ink-muted hover:text-ink-secondary'
+                )}
+              >
+                {s === 'seri' ? t('Seri Monitör') : 'Cloud AI'}
+                {secili && (
+                  <motion.span
+                    layoutId="right-panel-tab-indicator"
+                    transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                    className="absolute bottom-0 left-1 right-1 h-[2px] rounded-full bg-accent"
+                  />
+                )}
+              </button>
+            )
+          })}
         </div>
       )}
-      {seri && <div className={`min-h-0 flex-1 ${aktif === 'seri' ? '' : 'hidden'}`}>{seri}</div>}
-      {ai && <div className={`min-h-0 flex-1 ${aktif === 'ai' ? '' : 'hidden'}`}>{ai}</div>}
+      {seri && <div className={cn('min-h-0 flex-1', aktif !== 'seri' && 'hidden')}>{seri}</div>}
+      {ai && <div className={cn('min-h-0 flex-1', aktif !== 'ai' && 'hidden')}>{ai}</div>}
     </div>
   )
 }

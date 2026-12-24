@@ -14,8 +14,11 @@ files:
   - "!**/node_modules/*.d.ts"
   - "!**/node_modules/.bin"
   - "!**/*.map"
-  # Yalnızca tarayıcıda kullanılan WebAssembly dosyaları; masaüstünde onnxruntime-node çalışır
-  - "!**/node_modules/@xenova/transformers/dist/**"
+  # Yalnızca tarayıcıda kullanılan WebAssembly / web paketleri; masaüstünde transformers.node + onnxruntime-node çalışır
+  - "!**/node_modules/@huggingface/transformers/dist/*.web.*"
+  - "!**/node_modules/@huggingface/transformers/dist/ort-wasm*"
+  - "!**/node_modules/@huggingface/transformers/dist/transformers.js"
+  - "!**/node_modules/@huggingface/transformers/dist/transformers.min.js"
   - "!**/node_modules/onnxruntime-web/dist/*.wasm"
 
 # Chromium'un onlarca dil dosyasından yalnızca arayüzün desteklediği diller
@@ -42,8 +45,8 @@ win:
   icon: resources/icon.ico
   # Diğer işletim sistemlerinin onnxruntime kütüphaneleri pakete girmez
   files:
-    - "!**/node_modules/onnxruntime-node/bin/napi-v3/{darwin,linux}/**"
-    - "!**/node_modules/onnxruntime-node/bin/napi-v3/win32/arm64/**"
+    - "!**/node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**"
+    - "!**/node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
   legalTrademarks: Cloud IDE
   extraResources:
     - from: resources/arduino-cli
@@ -81,8 +84,8 @@ nsis:
 linux:
   icon: resources/icon.png
   files:
-    - "!**/node_modules/onnxruntime-node/bin/napi-v3/{darwin,win32}/**"
-    - "!**/node_modules/onnxruntime-node/bin/napi-v3/linux/arm64/**"
+    - "!**/node_modules/onnxruntime-node/bin/napi-v6/{darwin,win32}/**"
+    - "!**/node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**"
   category: Development
   synopsis: AI destekli Arduino ve gömülü sistem IDE'si
   maintainer: Efe Ali Bozkurt <iletisim@efealibozkurt.com.tr>

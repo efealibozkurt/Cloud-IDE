@@ -1,30 +1,38 @@
+import { join } from 'path'
 import { describe, expect, it } from 'vitest'
 import { bayraksizMetin, disAdresMi, httpAdresi, mutlakYol, okunabilirDosya, yazilabilirDosya } from './yolDogrulama'
+
+const KOK = process.platform === 'win32' ? 'C:\\' : '/'
+const yol = (...parcalar: string[]): string => join(KOK, ...parcalar)
 
 describe('yolDogrulama', () => {
   it('mutlak olmayan, NUL içeren ve metin olmayan yolları reddeder', () => {
     expect(() => mutlakYol('goreli/yol.ino')).toThrow()
-    expect(() => mutlakYol('C:\\a\0b.ino')).toThrow()
+    expect(() => mutlakYol(yol('a\0b.ino'))).toThrow()
     expect(() => mutlakYol(42)).toThrow()
     expect(() => mutlakYol('')).toThrow()
   })
 
   it('yazma yalnızca kaynak uzantılarına, NOTLAR.md ve BAGLANTI.json dosyalarına izin verir', () => {
-    expect(yazilabilirDosya('C:\\p\\p.ino')).toBe('C:\\p\\p.ino')
-    expect(yazilabilirDosya('C:\\p\\NOTLAR.md')).toBe('C:\\p\\NOTLAR.md')
-    expect(yazilabilirDosya('C:\\p\\BAGLANTI.json')).toBe('C:\\p\\BAGLANTI.json')
-    expect(() => yazilabilirDosya('C:\\Windows\\sistem.dll')).toThrow()
-    expect(() => yazilabilirDosya('C:\\p\\baska.md')).toThrow()
-    expect(() => yazilabilirDosya('C:\\p\\diger.json')).toThrow()
-    expect(() => yazilabilirDosya('C:\\p\\a.bat')).toThrow()
+    const ino = yol('p', 'p.ino')
+    const notlar = yol('p', 'NOTLAR.md')
+    const baglanti = yol('p', 'BAGLANTI.json')
+    expect(yazilabilirDosya(ino)).toBe(ino)
+    expect(yazilabilirDosya(notlar)).toBe(notlar)
+    expect(yazilabilirDosya(baglanti)).toBe(baglanti)
+    expect(() => yazilabilirDosya(yol('Windows', 'sistem.dll'))).toThrow()
+    expect(() => yazilabilirDosya(yol('p', 'baska.md'))).toThrow()
+    expect(() => yazilabilirDosya(yol('p', 'diger.json'))).toThrow()
+    expect(() => yazilabilirDosya(yol('p', 'a.bat'))).toThrow()
   })
 
   it('okuma kütüphane başlıklarını, notları ve BAGLANTI.json dosyasını kabul eder, rastgele json ve ikili dosyaları reddeder', () => {
-    expect(okunabilirDosya('C:\\lib\\x.h')).toBeTruthy()
-    expect(okunabilirDosya('C:\\p\\NOTLAR.md')).toBeTruthy()
-    expect(okunabilirDosya('C:\\p\\BAGLANTI.json')).toBe('C:\\p\\BAGLANTI.json')
-    expect(() => okunabilirDosya('C:\\Users\\a\\.ssh\\id_rsa')).toThrow()
-    expect(() => okunabilirDosya('C:\\x\\secrets.json')).toThrow()
+    const baglanti = yol('p', 'BAGLANTI.json')
+    expect(okunabilirDosya(yol('lib', 'x.h'))).toBeTruthy()
+    expect(okunabilirDosya(yol('p', 'NOTLAR.md'))).toBeTruthy()
+    expect(okunabilirDosya(baglanti)).toBe(baglanti)
+    expect(() => okunabilirDosya(yol('Users', 'a', '.ssh', 'id_rsa'))).toThrow()
+    expect(() => okunabilirDosya(yol('x', 'secrets.json'))).toThrow()
   })
 
   it('bayraksizMetin "-" ile başlayan ve satır sonu içeren değerleri reddeder', () => {

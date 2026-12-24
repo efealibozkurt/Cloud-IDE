@@ -918,6 +918,16 @@ export class BoardSkillEngine {
     return baseProfile
   }
 
+  /** Yerel bilgi tabanı modelini ve indekslemeyi ihtiyaç anında arka planda başlatır. */
+  warmUpRag(): void {
+    this.ragService?.warmUp()
+  }
+
+  /** Kurulu kütüphanelerin başlık API imzalarını RAG deposuna ekler. */
+  indexInstalledLibraries(maxLibraries = 80): Promise<number> {
+    return this.ragService ? this.ragService.indexLibraryApis(maxLibraries) : Promise.resolve(0)
+  }
+
   /**
    * Kullanıcının sorusuna veya promptuna göre, önce yerel RAG (multilingual-e5-small) üzerinden
    * semantik kod arar; bulunamazsa kurulu kütüphanelerin örneklerini kural tabanlı tarar.

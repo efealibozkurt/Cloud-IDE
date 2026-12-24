@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { DEFAULT_EDITOR_THEME } from '@shared/types'
 import KartTanimaBandi from './components/common/KartTanimaBandi'
 import TopBar from './components/layout/TopBar'
+import StatusBar from './components/layout/StatusBar'
+import CommandPalette from './components/layout/CommandPalette'
 import Sidebar, { type SidebarTab } from './components/layout/Sidebar'
 import EditorArea from './components/layout/EditorArea'
 import BottomPanel, { type BottomPanelTab } from './components/layout/BottomPanel'
@@ -11,14 +14,19 @@ import AIModeScreen, { type AIModeOrigin } from './components/ai/AIModeScreen'
 import AgentPanel from './components/ai/AgentPanel'
 import SettingsModal from './components/settings/SettingsModal'
 import SplashScreen from './components/splash/SplashScreen'
+import SablonSihirbazi from './components/sketch/SablonSihirbazi'
+import BellekHaritasiModal from './components/build/BellekHaritasiModal'
+import ModulEkleModal from './components/build/ModulEkleModal'
+import OtaModal from './components/ota/OtaModal'
 import { TurOtomatikBaslat, YardimProvider } from './state/HelpContext'
 import DilSecimi from './components/common/DilSecimi'
-import { dilSecilmisMi } from './i18n'
+import { dilSecilmisMi, cevir } from './i18n'
 import DeveloperMessageModal, { DEVELOPER_MESSAGE_STORAGE_KEY } from './components/common/DeveloperMessageModal'
 import { ToastProvider } from './state/ToastContext'
 import { AppStateProvider, useAppState } from './state/AppStateContext'
+import { SerialProvider } from './state/SerialContext'
 import { AgentProvider } from './state/AgentContext'
-import { cevir } from './i18n'
+import { acikTemaMi, uiTemasiniUygula } from './utils/themeSync'
 
 const SERI_KONUM_ANAHTARI = 'cloud_ide_seri_konum'
 type SeriKonum = 'sag' | 'alt'
@@ -31,28 +39,20 @@ function kayitliSeriKonumu(): SeriKonum {
   }
 }
 
-/**
- * Uygulamanın kök bileşeni. Global sağlayıcıları (Toast, AppState) kurar;
- * gerçek düzen ve etkileşim mantığı AppShell'de, bu sağlayıcıların içinde
- * çalışır (useAppState hook'una erişebilmek için).
- */
 function App(): ReactElement {
   return (
     <ToastProvider>
       <AppStateProvider>
-        <AgentProvider>
-          <AppShell />
-        </AgentProvider>
+        <SerialProvider>
+          <AgentProvider>
+            <AppShell />
+          </AgentProvider>
+        </SerialProvider>
       </AppStateProvider>
     </ToastProvider>
   )
 }
 
-/**
- * Üç bölgeli düzeni kurar; bölgeler arası paylaşılan gezinme durumunu
- * (aktif sekmeler, alt panelin açık/kapalı olması), klavye kısayollarını
- * ve pencere kapatma onayı akışını yönetir.
- */
 function AppShell(): ReactElement {
   const {
     state,
@@ -65,21 +65,36 @@ function AppShell(): ReactElement {
     closeTab,
     hasUnsavedChanges,
     toggleDretAi,
-    closeDretAi
+    closeDretAi,
+    setEditorTheme
   } = useAppState()
+
   const [appVersion, setAppVersion] = useState('0.0.0')
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('dosyalar')
+  const [sidebarAcikIstek, setSidebarAcikIstek] = useState(0)
   const [bottomPanelOpen, setBottomPanelOpen] = useState(true)
   const [bottomPanelTab, setBottomPanelTab] = useState<BottomPanelTab>('cikti')
   const [aiModeOrigin, setAiModeOrigin] = useState<AIModeOrigin | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [templatesOpen, setTemplatesOpen] = useState(false)
+  const [bellekOpen, setBellekOpen] = useState(false)
+  const [modulOpen, setModulOpen] = useState(false)
+  const [otaOpen, setOtaOpen] = useState(false)
   const [developerMessageOpen, setDeveloperMessageOpen] = useState(false)
   const [splashGorunur, setSplashGorunur] = useState(true)
   const [dilSecimiAcik, setDilSecimiAcik] = useState(() => !dilSecilmisMi())
   const [asgariSureTamam, setAsgariSureTamam] = useState(false)
   const oncekiIslemRef = useRef<string | null>(null)
+  const ilkTemaRef = useRef(true)
 
-  // Seri monitör: yerleşik konumu (sağ/alt) hatırlanır, tam ekran geçicidir
+  // Editör teması değiştiğinde tüm IDE kabuğunun CSS değişkenlerini eşzamanlı güncelle
+  const editorTheme = state.settings?.editorTheme ?? DEFAULT_EDITOR_THEME
+  useEffect(() => {
+    uiTemasiniUygula(editorTheme, !ilkTemaRef.current)
+    ilkTemaRef.current = false
+  }, [editorTheme])
+
   const [seriKonum, setSeriKonum] = useState<SeriKonum>(kayitliSeriKonumu)
   const [sagSeriAcik, setSagSeriAcik] = useState(false)
   const [seriTam, setSeriTam] = useState(false)
@@ -90,7 +105,6 @@ function AppShell(): ReactElement {
   const seriGorunur =
     seriTam || (seriKonum === 'sag' ? sagSeri && sagAktif === 'seri' : bottomPanelOpen && bottomPanelTab === 'seri')
 
-  // Cloud AI açılınca (ya da ona yeni bir soru gönderilince) sağ alanda öne gelsin
   useEffect(() => {
     if (state.dretAi.open) setSagSekme('ai')
   }, [state.dretAi.open])
@@ -104,15 +118,11 @@ function AppShell(): ReactElement {
     window.api.app.getVersion().then(setAppVersion)
   }, [])
 
-  // Açılış ekranı, gerçek başlangıç verisi yüklenmiş olsa BİLE en az bu kadar
-  // görünsün ki hızlı sistemlerde bir anlık yanıp sönme gibi görünmesin.
   useEffect(() => {
     const zamanlayici = setTimeout(() => setAsgariSureTamam(true), 1000)
     return () => clearTimeout(zamanlayici)
   }, [])
 
-  // Açılış ekranı tamamlandığında eğer kullanıcı "bir daha gösterme"
-  // seçmediyse geliştiriciden mesaj modalını aç.
   const handleSplashTamamlandi = (): void => {
     setSplashGorunur(false)
     const gizle = localStorage.getItem(DEVELOPER_MESSAGE_STORAGE_KEY) === 'true'
@@ -142,7 +152,6 @@ function AppShell(): ReactElement {
     setBottomPanelTab('seri')
     setBottomPanelOpen(true)
   }
-  // Klavye kısayolu dinleyicisi her zaman güncel durumu görsün
   const seriDegistirRef = useRef(toggleSerialMonitor)
   seriDegistirRef.current = toggleSerialMonitor
 
@@ -170,23 +179,33 @@ function AppShell(): ReactElement {
     }
   }
 
-  // Tam ekrandan Esc ile çık. Üstte bir pencere açıksa Esc ona kalır; yakalama aşamasında
-  // dinlenir ki arkadaki editörün Esc işlemleri (örn. AI değişikliğini geri alma) tetiklenmesin.
+  const openBottomTab = (tab: BottomPanelTab): void => {
+    setBottomPanelTab(tab)
+    setBottomPanelOpen(true)
+  }
+
+  const openSidebarTab = (tab: SidebarTab): void => {
+    setSidebarTab(tab)
+    setSidebarAcikIstek((n) => n + 1)
+  }
+
+  const toggleTheme = (): void => {
+    void setEditorTheme(acikTemaMi(editorTheme) ? 'vs-dark' : 'vs')
+  }
+
   useEffect(() => {
     if (!seriTam) return
     const tus = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return
-      if (settingsOpen || developerMessageOpen || aiModeOrigin || document.querySelector('[role="dialog"]')) return
+      if (settingsOpen || paletteOpen || templatesOpen || developerMessageOpen || aiModeOrigin || document.querySelector('[role="dialog"]')) return
       e.preventDefault()
       e.stopImmediatePropagation()
       setSeriTam(false)
     }
     window.addEventListener('keydown', tus, true)
     return () => window.removeEventListener('keydown', tus, true)
-  }, [seriTam, settingsOpen, developerMessageOpen, aiModeOrigin])
+  }, [seriTam, settingsOpen, paletteOpen, templatesOpen, developerMessageOpen, aiModeOrigin])
 
-  // Derleme/yükleme başlayınca Çıktı sekmesini otomatik öne getir; derleme
-  // hatayla bitince Problems sekmesine geç.
   useEffect(() => {
     const onceki = oncekiIslemRef.current
     const simdi = state.build.currentOperation
@@ -200,14 +219,16 @@ function AppShell(): ReactElement {
     oncekiIslemRef.current = simdi
   }, [state.build.currentOperation, state.build.errors])
 
-  // Klavye kısayolları: Ctrl+S kaydet, Ctrl+R derle, Ctrl+U yükle,
-  // Ctrl+Shift+M seri monitör, Ctrl+N yeni, Ctrl+O aç, Ctrl+W sekme kapat
+  // Klavye kısayolları: Ctrl+K / Ctrl+P komut paleti + IDE kısayolları
   useEffect(() => {
     const handler = (e: KeyboardEvent): void => {
       const ctrl = e.ctrlKey || e.metaKey
       if (!ctrl) return
       const tus = e.key.toLowerCase()
-      if (tus === 's') {
+      if (tus === 'k' || (tus === 'p' && !e.shiftKey)) {
+        e.preventDefault()
+        setPaletteOpen((a) => !a)
+      } else if (tus === 's') {
         e.preventDefault()
         if (state.sketch.activeTabPath) void saveTab(state.sketch.activeTabPath)
       } else if (tus === 'r') {
@@ -218,11 +239,8 @@ function AppShell(): ReactElement {
         void uploadActive()
       } else if (tus === 'n') {
         e.preventDefault()
-        if (e.shiftKey) {
-          void openInNewWindow()
-        } else {
-          void newSketch()
-        }
+        if (e.shiftKey) void openInNewWindow()
+        else void newSketch()
       } else if (tus === 'o') {
         e.preventDefault()
         void openSketchDialog()
@@ -239,8 +257,6 @@ function AppShell(): ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.sketch.activeTabPath, saveTab, compileActive, uploadActive, newSketch, openSketchDialog, closeTab])
 
-  // Pencere kapatılmak istendiğinde main process bu olayı gönderir;
-  // kaydedilmemiş değişiklik varsa kullanıcıya sorup cevabı main'e iletiriz.
   useEffect(() => {
     return window.api.window.onCloseRequested(() => {
       if (!hasUnsavedChanges()) {
@@ -254,71 +270,112 @@ function AppShell(): ReactElement {
 
   return (
     <YardimProvider surum={appVersion}>
-    <TurOtomatikBaslat hazir={!splashGorunur && !developerMessageOpen && !dilSecimiAcik && state.ready} />
-    <div className="flex h-screen w-screen flex-col overflow-hidden">
-      <TopBar
-        appVersion={appVersion}
-        onToggleSerialMonitor={toggleSerialMonitor}
-        serialMonitorActive={seriGorunur}
-        onOpenAiMode={(origin) => setAiModeOrigin(origin)}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenDeveloperMessage={() => setDeveloperMessageOpen(true)}
-        onToggleDretAi={() => {
-          // Cloud AI açık ama seri sekmesinin arkasındaysa kapatmak yerine öne getir
-          if (sagAi && sagAktif !== 'ai') setSagSekme('ai')
-          else toggleDretAi()
-        }}
-        dretAiActive={sagAi && sagAktif === 'ai'}
-      />
-      <CliStatusBanner />
-      <KartTanimaBandi />
+      <TurOtomatikBaslat hazir={!splashGorunur && !developerMessageOpen && !dilSecimiAcik && state.ready} />
+      <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas text-ink">
+        <TopBar
+          onToggleSerialMonitor={toggleSerialMonitor}
+          serialMonitorActive={seriGorunur}
+          onOpenAiMode={(origin) => setAiModeOrigin(origin)}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenDeveloperMessage={() => setDeveloperMessageOpen(true)}
+          onToggleDretAi={() => {
+            if (sagAi && sagAktif !== 'ai') setSagSekme('ai')
+            else toggleDretAi()
+          }}
+          dretAiActive={sagAi && sagAktif === 'ai'}
+          onOpenCommandPalette={() => setPaletteOpen(true)}
+          onToggleTheme={toggleTheme}
+          onOpenOta={() => setOtaOpen(true)}
+        />
+        <CliStatusBanner />
+        <KartTanimaBandi />
 
-      <div className="relative flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1">
-            <Sidebar activeTab={sidebarTab} onTabChange={setSidebarTab} />
-            <EditorArea />
+        <div className="relative flex min-h-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1">
+              <Sidebar activeTab={sidebarTab} onTabChange={setSidebarTab} forceOpenSignal={sidebarAcikIstek} />
+              <EditorArea onOpenTemplates={() => setTemplatesOpen(true)} onOpenCommandPalette={() => setPaletteOpen(true)} />
+            </div>
+
+            {bottomPanelOpen && (
+              <BottomPanel
+                activeTab={bottomPanelTab}
+                onTabChange={setBottomPanelTab}
+                onClose={() => setBottomPanelOpen(false)}
+                seri={seriKonum === 'alt' ? (seriTam ? null : <SerialMonitor konum="alt" onKonum={seriKonumunuSec} />) : undefined}
+              />
+            )}
           </div>
 
-          {bottomPanelOpen && (
-            <BottomPanel
-              activeTab={bottomPanelTab}
-              onTabChange={setBottomPanelTab}
-              onClose={() => setBottomPanelOpen(false)}
-              seri={seriKonum === 'alt' ? (seriTam ? null : <SerialMonitor konum="alt" onKonum={seriKonumunuSec} />) : undefined}
+          {(sagSeri || sagAi) && (
+            <SagPanel
+              seri={
+                sagSeri ? (
+                  seriTam ? <div /> : <SerialMonitor konum="sag" onKonum={seriKonumunuSec} onKapat={() => setSagSeriAcik(false)} />
+                ) : null
+              }
+              ai={sagAi ? <AgentPanel onClose={closeDretAi} /> : null}
+              aktif={sagAktif}
+              onSekme={setSagSekme}
             />
+          )}
+
+          {seriTam && (
+            <div className="absolute inset-0 z-40 bg-surface">
+              <SerialMonitor konum="tam" onKonum={seriKonumunuSec} />
+            </div>
           )}
         </div>
 
-        {(sagSeri || sagAi) && (
-          <SagPanel
-            seri={
-              sagSeri ? (
-                // Tam ekrandayken yer korunur ama monitör yalnızca bir kez gösterilir
-                seriTam ? <div /> : <SerialMonitor konum="sag" onKonum={seriKonumunuSec} onKapat={() => setSagSeriAcik(false)} />
-              ) : null
-            }
-            ai={sagAi ? <AgentPanel onClose={closeDretAi} /> : null}
-            aktif={sagAktif}
-            onSekme={setSagSekme}
+        <StatusBar
+          appVersion={appVersion}
+          onOpenBottomTab={openBottomTab}
+          onToggleSerial={toggleSerialMonitor}
+          onOpenCommandPalette={() => setPaletteOpen(true)}
+        />
+
+        {paletteOpen && (
+          <CommandPalette
+            onClose={() => setPaletteOpen(false)}
+            onSelectSidebarTab={openSidebarTab}
+            onSelectBottomTab={openBottomTab}
+            onToggleSerial={toggleSerialMonitor}
+            onToggleAi={() => {
+              if (sagAi && sagAktif !== 'ai') setSagSekme('ai')
+              else toggleDretAi()
+            }}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenTemplates={() => setTemplatesOpen(true)}
+            onOpenBellek={() => setBellekOpen(true)}
+            onOpenModul={() => setModulOpen(true)}
+            onOpenOta={() => setOtaOpen(true)}
+            onOpenDeveloperMessage={() => setDeveloperMessageOpen(true)}
+            onOpenAiMode={() => setAiModeOrigin({ x: window.innerWidth - 80, y: 24 })}
           />
         )}
-
-        {seriTam && (
-          <div className="absolute inset-0 z-40 bg-panel-light">
-            <SerialMonitor konum="tam" onKonum={seriKonumunuSec} />
-          </div>
+        {templatesOpen && <SablonSihirbazi onKapat={() => setTemplatesOpen(false)} />}
+        {bellekOpen && <BellekHaritasiModal onClose={() => setBellekOpen(false)} />}
+        {modulOpen && <ModulEkleModal kullanilanPinler={[]} onClose={() => setModulOpen(false)} />}
+        {otaOpen && (
+          <OtaModal
+            onClose={() => setOtaOpen(false)}
+            onOpenSerial={() => {
+              if (!seriGorunur) toggleSerialMonitor()
+            }}
+          />
+        )}
+        {aiModeOrigin && <AIModeScreen origin={aiModeOrigin} onClose={() => setAiModeOrigin(null)} />}
+        {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+        {developerMessageOpen && <DeveloperMessageModal onClose={() => setDeveloperMessageOpen(false)} />}
+        {dilSecimiAcik && <DilSecimi onSecildi={() => setDilSecimiAcik(false)} />}
+        {splashGorunur && (
+          <SplashScreen
+            hazir={state.ready && asgariSureTamam}
+            onTamamlandi={handleSplashTamamlandi}
+            surum={appVersion === '0.0.0' ? undefined : appVersion}
+          />
         )}
       </div>
-
-      {aiModeOrigin && <AIModeScreen origin={aiModeOrigin} onClose={() => setAiModeOrigin(null)} />}
-      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
-      {developerMessageOpen && <DeveloperMessageModal onClose={() => setDeveloperMessageOpen(false)} />}
-      {dilSecimiAcik && <DilSecimi onSecildi={() => setDilSecimiAcik(false)} />}
-      {splashGorunur && (
-        <SplashScreen hazir={state.ready && asgariSureTamam} onTamamlandi={handleSplashTamamlandi} surum={appVersion === '0.0.0' ? undefined : appVersion} />
-      )}
-    </div>
     </YardimProvider>
   )
 }

@@ -302,23 +302,24 @@ export const YARDIM_KONULARI_EN: YardimKonusu[] = [
               [['Ctrl', 'Shift', 'M'], 'Toggle the serial monitor'],
               [['Ctrl', 'Shift', 'N'], 'New IDE window'],
               [['Ctrl', 'Space'], 'Open autocomplete suggestions'],
+              [['Ctrl', 'K'], 'Command Palette'],
               [['Ctrl', 'Shift', 'Space'], 'Show parameter hint'],
               [['F1'], 'Help'],
               [['Enter'], 'Cloud AI: send the message'],
               [['Esc'], 'Cloud AI: stop the run']
             ].map(([tuslar, aciklama]) => (
-              <tr key={aciklama as string} className="border-b border-panel-border/60">
+              <tr key={aciklama as string} className="border-b border-hairline">
                 <td className="w-48 py-2 pr-3">
                   <span className="flex items-center gap-1">
                     {(tuslar as string[]).map((tus, i) => (
                       <span key={tus} className="flex items-center gap-1">
-                        {i > 0 && <span className="text-gray-600">+</span>}
+                        {i > 0 && <span className="text-ink-muted">+</span>}
                         <Tus>{tus}</Tus>
                       </span>
                     ))}
                   </span>
                 </td>
-                <td className="py-2 text-gray-300">{aciklama as string}</td>
+                <td className="py-2 text-ink-secondary">{aciklama as string}</td>
               </tr>
             ))}
           </tbody>

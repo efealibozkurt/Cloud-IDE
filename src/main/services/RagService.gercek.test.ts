@@ -69,10 +69,10 @@ beforeAll(() => {
   rag = new RagService(undefined)
   // Model önbelleği gerçek klasörde: cacheDir'i oraya yönlendir
   ;(rag as unknown as { ensureModelLoaded: () => Promise<boolean> }).ensureModelLoaded = (async () => {
-    const { pipeline, env } = await import('@xenova/transformers')
+    const { pipeline, env } = await import('@huggingface/transformers')
     env.cacheDir = join(GERCEK_VERI, 'models')
     const r = rag as unknown as { extractor: unknown }
-    if (!r.extractor) r.extractor = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small', { quantized: true })
+    if (!r.extractor) r.extractor = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small', { dtype: 'q8' })
     return true
   }) as () => Promise<boolean>
 })

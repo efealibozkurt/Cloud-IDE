@@ -113,16 +113,34 @@ function izinNotu(izin: AgentPermissionMode, otoDerleme: boolean): string {
   return s.join(' ')
 }
 
-export function sistemPromptuOlustur(g: PromptGirdisi): string {
-  const parcalar: string[] = [TEMEL_KIMLIK, CALISMA_KURALLARI, COKLU_PROJE, KOD_KALITESI]
-  if (g.yerel) parcalar.push(YEREL_NOTU)
-  if (g.metinModu) parcalar.push(METIN_PROTOKOLU)
+/**
+ * Sistem promptunu önbellekleme (prompt caching) dostu iki parçaya ayırır:
+ * - `sabit`: kurallar, izin politikası ve seçili kart kimliği (turlar arası değişmez)
+ * - `dinamik`: RAG bağlamı, çalışma alanı özeti ve editör seçimi (turlar arası değişebilir)
+ */
+export function sistemPromptuParcalari(g: PromptGirdisi): { sabit: string; dinamik: string } {
+  const sabitParcalar: string[] = [TEMEL_KIMLIK, CALISMA_KURALLARI, COKLU_PROJE, KOD_KALITESI]
+  if (g.yerel) sabitParcalar.push(YEREL_NOTU)
+  if (g.metinModu) sabitParcalar.push(METIN_PROTOKOLU)
   const not = muhakemeNotu(g.muhakeme)
-  if (not) parcalar.push(not)
-  parcalar.push(izinNotu(g.izin, g.otoDerleme))
-  if (g.kartProfili.trim()) parcalar.push(`${AYRAC}\nSEÇİLİ KART BİLGİSİ VE KURALLAR:\n${g.kartProfili.trim()}`)
-  if (g.ragBaglami.trim()) parcalar.push(`${AYRAC}\nİLGİLİ RESMİ ÖRNEK / BİLGİ TABANI (referans; birebir kopyalamak zorunda değilsin):\n${g.ragBaglami.trim()}`)
-  parcalar.push(`${AYRAC}\nÇALIŞMA ALANI (şu anki durum):\n${g.calismaAlani.trim()}`)
-  if (g.secim?.trim()) parcalar.push(g.secim.trim())
-  return parcalar.join('\n\n')
+  if (not) sabitParcalar.push(not)
+  sabitParcalar.push(izinNotu(g.izin, g.otoDerleme))
+  if (g.kartProfili.trim()) sabitParcalar.push(`${AYRAC}\nSEÇİLİ KART BİLGİSİ VE KURALLAR:\n${g.kartProfili.trim()}`)
+
+  const dinamikParcalar: string[] = []
+  if (g.ragBaglami.trim()) {
+    dinamikParcalar.push(`${AYRAC}\nİLGİLİ RESMİ ÖRNEK / BİLGİ TABANI (referans; birebir kopyalamak zorunda değilsin):\n${g.ragBaglami.trim()}`)
+  }
+  dinamikParcalar.push(`${AYRAC}\nÇALIŞMA ALANI (şu anki durum):\n${g.calismaAlani.trim()}`)
+  if (g.secim?.trim()) dinamikParcalar.push(g.secim.trim())
+
+  return {
+    sabit: sabitParcalar.join('\n\n'),
+    dinamik: dinamikParcalar.join('\n\n')
+  }
+}
+
+export function sistemPromptuOlustur(g: PromptGirdisi): string {
+  const { sabit, dinamik } = sistemPromptuParcalari(g)
+  return [sabit, dinamik].filter(Boolean).join('\n\n')
 }

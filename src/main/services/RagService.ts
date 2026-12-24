@@ -221,9 +221,16 @@ void loop() {
   }
 ]
 
+type FeatureExtractor = (
+  text: string,
+  options: { pooling: 'mean'; normalize: true }
+) => Promise<{ data: ArrayLike<number> }>
+
 export class RagService {
-  private extractor: any = null
+  private extractor: FeatureExtractor | null = null
   private initPromise: Promise<void> | null = null
+  private warmUpPromise: Promise<void> | null = null
+  private customSkillProvider?: () => Promise<CustomSkill[]>
   private chunks: RagChunk[] = []
   private storePath: string
   private vektorPath: string
@@ -246,7 +253,35 @@ export class RagService {
     this.depoHazir = this.loadStore()
   }
 
-  /** Xenova/multilingual-e5-small modelini ihtiyaç anında yükler. */
+  /** Tembel ısıtma sırasında özel becerileri senkronlamak için okuyucu işlevini bağlar. */
+  setCustomSkillProvider(fn: () => Promise<CustomSkill[]>): void {
+    this.customSkillProvider = fn
+  }
+
+  /**
+   * Model yüklemeyi, özel beceri senkronizasyonunu ve kütüphane/örnek indekslemeyi
+   * ilk AI kullanımında arka planda yalnızca bir kez başlatır (arayüzü/aramayı bloklamaz).
+   */
+  warmUp(): void {
+    if (this.warmUpPromise) return
+    this.warmUpPromise = (async () => {
+      try {
+        await this.ensureModelLoaded()
+        if (this.customSkillProvider) {
+          const customSkills = await this.customSkillProvider()
+          await this.syncCustomSkills(customSkills)
+        }
+        if (this.arduinoCliService) {
+          await this.indexInstalledExamples(25)
+          await this.indexLibraryApis(40)
+        }
+      } catch (err) {
+        console.warn('[RagService] Arka plan ısıtma uyarısı:', err instanceof Error ? err.message : err)
+      }
+    })()
+  }
+
+  /** @huggingface/transformers ile Xenova/multilingual-e5-small modelini ihtiyaç anında yükler. */
   async ensureModelLoaded(): Promise<boolean> {
     if (this.extractor) return true
     if (this.initPromise) {
@@ -257,13 +292,14 @@ export class RagService {
     this.initPromise = (async () => {
       try {
         console.log('[RagService] multilingual-e5-small modeli yükleniyor...')
-        const { pipeline, env } = await import('@xenova/transformers')
+        const { pipeline, env } = await import('@huggingface/transformers')
         try {
           env.cacheDir = join(app.getPath('userData'), 'models')
         } catch {
           // varsayılan önbellek
         }
-        this.extractor = await pipeline('feature-extraction', MODEL_ADI, { quantized: true })
+        const loaded = await pipeline('feature-extraction', MODEL_ADI, { dtype: 'q8' })
+        this.extractor = loaded as unknown as FeatureExtractor
         console.log('[RagService] multilingual-e5-small başarıyla yüklendi.')
         void this.eksikVektorleriHesapla()
       } catch (err) {
@@ -278,9 +314,14 @@ export class RagService {
     return !!this.extractor
   }
 
-  /** Normalize edilmiş embedding vektörü üretir; model yoksa null döner. */
-  private async embedText(text: string, type: 'query' | 'passage'): Promise<Float32Array | null> {
-    const ready = await this.ensureModelLoaded()
+  /** Normalize edilmiş embedding vektörü üretir; model yoksa (veya loadModel=false ise) null döner. */
+  private async embedText(
+    text: string,
+    type: 'query' | 'passage',
+    secenekler?: { loadModel?: boolean }
+  ): Promise<Float32Array | null> {
+    if (secenekler?.loadModel === false && !this.extractor) return null
+    const ready = this.extractor ? true : await this.ensureModelLoaded()
     if (!ready || !this.extractor) return null
     try {
       const output = await this.extractor(`${type}: ${text.trim().slice(0, 2000)}`, { pooling: 'mean', normalize: true })
@@ -445,8 +486,13 @@ export class RagService {
     const bm25Idx = enBm >= BM25_MIN_SKOR ? sozcuk.filter((r) => r.skor >= enBm * 0.35).map((r) => r.indeks) : []
     const bm25Kumesi = new Set(bm25Idx)
 
-    // 2) Anlamsal sıra (kesin eşik, ya da sözcük desteğiyle gevşek eşik)
-    const sorguVektoru = await this.embedText(query, 'query')
+    // 2) Anlamsal sıra: model hazırsa hemen hesapla; değilse BM25'i bekletmeden arka planda ısıt
+    let sorguVektoru: Float32Array | null = null
+    if (this.extractor) {
+      sorguVektoru = await this.embedText(query, 'query', { loadModel: false })
+    } else {
+      this.warmUp()
+    }
     let anlamsal: number[] = []
     if (sorguVektoru) {
       const puanlar = this.chunks
@@ -518,7 +564,7 @@ export class RagService {
   }
 
   private async parcaEkle(c: RagChunk): Promise<void> {
-    c.embedding = (await this.embedText(`${c.title}\n${c.content}`, 'passage')) ?? undefined
+    c.embedding = (await this.embedText(`${c.title}\n${c.content}`, 'passage', { loadModel: false })) ?? undefined
     const idx = this.chunks.findIndex((x) => x.id === c.id)
     if (idx >= 0) this.chunks[idx] = c
     else this.chunks.push(c)

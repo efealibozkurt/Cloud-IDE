@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
+import { Alert } from '../ui/Alert'
 
 export type YardimKonuId = 'baslangic' | 'projeler' | 'notlar' | 'kartlar' | 'derleme' | 'seri' | 'pin' | 'gecmis' | 'ai' | 'kisayollar' | 'guncelleme' | 'sorunlar'
 
@@ -15,11 +16,11 @@ export interface YardimKonusu {
 // ───────── küçük yapı taşları ─────────
 
 export function Baslik({ children }: { children: ReactNode }): ReactElement {
-  return <h3 className="mb-1.5 mt-5 text-[13px] font-semibold text-gray-100 first:mt-0">{children}</h3>
+  return <h3 className="mb-1.5 mt-5 text-[13px] font-semibold tracking-[-0.01em] text-ink first:mt-0">{children}</h3>
 }
 
 export function Par({ children }: { children: ReactNode }): ReactElement {
-  return <p className="mb-2 text-[12.5px] leading-relaxed text-gray-400">{children}</p>
+  return <p className="mb-2 text-[12.5px] leading-relaxed text-ink-secondary">{children}</p>
 }
 
 export function Adimlar({ children }: { children: ReactNode }): ReactElement {
@@ -28,23 +29,23 @@ export function Adimlar({ children }: { children: ReactNode }): ReactElement {
 
 export function Adim({ no, children }: { no: number; children: ReactNode }): ReactElement {
   return (
-    <li className="flex gap-3 text-[12.5px] leading-relaxed text-gray-300">
-      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-panel-border font-mono text-[11px] text-gray-400">{no}</span>
+    <li className="flex gap-3 text-[12.5px] leading-relaxed text-ink-secondary">
+      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-hairline bg-elevated font-mono text-[11px] tabular-nums text-ink-muted">{no}</span>
       <span className="min-w-0">{children}</span>
     </li>
   )
 }
 
 export function Liste({ children }: { children: ReactNode }): ReactElement {
-  return <ul className="mb-3 space-y-1.5 text-[12.5px] leading-relaxed text-gray-400">{children}</ul>
+  return <ul className="mb-3 space-y-1.5 text-[12.5px] leading-relaxed text-ink-secondary">{children}</ul>
 }
 
 export function Madde({ baslik, children }: { baslik?: string; children: ReactNode }): ReactElement {
   return (
     <li className="flex gap-2">
-      <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-gray-600" aria-hidden="true" />
+      <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-ink-muted" aria-hidden="true" />
       <span>
-        {baslik && <strong className="font-medium text-gray-200">{baslik}: </strong>}
+        {baslik && <strong className="font-semibold text-ink">{baslik}: </strong>}
         {children}
       </span>
     </li>
@@ -53,18 +54,18 @@ export function Madde({ baslik, children }: { baslik?: string; children: ReactNo
 
 export function Ipucu({ children, tur = 'ipucu' }: { children: ReactNode; tur?: 'ipucu' | 'dikkat' }): ReactElement {
   return (
-    <div className={`mb-3 rounded-[6px] border-l-2 px-3 py-2 text-[12px] leading-relaxed ${tur === 'dikkat' ? 'border-amber-400/70 bg-amber-400/[0.06] text-amber-100/90' : 'border-accent bg-accent/[0.08] text-gray-300'}`}>
+    <Alert tur={tur === 'dikkat' ? 'warn' : 'info'} className="mb-3">
       {children}
-    </div>
+    </Alert>
   )
 }
 
 export function Tus({ children }: { children: ReactNode }): ReactElement {
-  return <kbd className="rounded-[4px] border border-panel-border bg-panel px-1.5 py-px font-mono text-[11px] text-gray-200">{children}</kbd>
+  return <kbd className="rounded-[4px] border border-strong bg-elevated px-1.5 py-px font-mono text-[11px] text-ink">{children}</kbd>
 }
 
 export function Ad({ children }: { children: ReactNode }): ReactElement {
-  return <span className="font-medium text-gray-200">{children}</span>
+  return <span className="font-semibold text-ink">{children}</span>
 }
 
 // ───────── konular ─────────
@@ -367,24 +368,25 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
               [['Ctrl', 'W'], 'Açık sekmeyi kapat'],
               [['Ctrl', 'Shift', 'M'], 'Seri monitörü aç/kapat'],
               [['Ctrl', 'Shift', 'N'], 'Yeni IDE penceresi'],
+              [['Ctrl', 'K'], 'Komut Paleti'],
               [['Ctrl', 'Space'], 'Otomatik tamamlama önerilerini aç'],
               [['Ctrl', 'Shift', 'Space'], 'Parametre ipucunu göster'],
               [['F1'], 'Yardım'],
               [['Enter'], 'Cloud AI: mesajı gönder'],
               [['Esc'], 'Cloud AI: çalışmayı durdur']
             ].map(([tuslar, aciklama]) => (
-              <tr key={aciklama as string} className="border-b border-panel-border/60">
+              <tr key={aciklama as string} className="border-b border-hairline">
                 <td className="w-48 py-2 pr-3">
                   <span className="flex items-center gap-1">
                     {(tuslar as string[]).map((t, i) => (
                       <span key={t} className="flex items-center gap-1">
-                        {i > 0 && <span className="text-gray-600">+</span>}
+                        {i > 0 && <span className="text-ink-muted">+</span>}
                         <Tus>{t}</Tus>
                       </span>
                     ))}
                   </span>
                 </td>
-                <td className="py-2 text-gray-300">{aciklama as string}</td>
+                <td className="py-2 text-ink-secondary">{aciklama as string}</td>
               </tr>
             ))}
           </tbody>

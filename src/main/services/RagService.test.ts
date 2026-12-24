@@ -175,4 +175,32 @@ describe('RagService (yalnızca sözcük araması)', () => {
     expect(sonuc.some((s) => s.chunk.id === 'custom_k1')).toBe(true)
     expect(ikinci.getChunkCount()).toBe(rag.getChunkCount())
   })
+
+  it('model henüz yüklenmemişken search() beklemeden BM25 sonucu döner ve warmUp() yalnızca bir kez tetiklenir', async () => {
+    const tembel = new RagService(undefined)
+    let cagriSayisi = 0
+    let coz!: (v: boolean) => void
+    const bekleyen = new Promise<boolean>((resolve) => {
+      coz = resolve
+    })
+    ;(tembel as unknown as { ensureModelLoaded: () => Promise<boolean> }).ensureModelLoaded = () => {
+      cagriSayisi++
+      return bekleyen
+    }
+
+    const sonuc = await Promise.race([
+      tembel.search('deneyap imu ivmeölçer', undefined, 3),
+      new Promise<'zaman-asimi'>((resolve) => setTimeout(() => resolve('zaman-asimi'), 250))
+    ])
+    expect(sonuc).not.toBe('zaman-asimi')
+    expect((sonuc as Array<{ chunk: { title: string } }>).some((s) => /IMU/.test(s.chunk.title))).toBe(true)
+
+    // İkinci arama ve doğrudan warmUp() yeni bir model yüklemesi başlatmamalı
+    await tembel.search('esp32 wifi', undefined, 2)
+    tembel.warmUp()
+    expect(cagriSayisi).toBe(1)
+
+    coz(false)
+    await bekleyen
+  })
 })

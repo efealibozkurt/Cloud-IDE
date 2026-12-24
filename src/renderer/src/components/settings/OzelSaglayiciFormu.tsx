@@ -11,20 +11,17 @@ import {
 import { useAppState } from '../../state/AppStateContext'
 import { useT } from '../../i18n'
 import { BIRINCIL_DUGME, GIRIS, KUCUK_DUGME, SECICI } from './AyarBilesenleri'
+import { cn } from '../../utils/cn'
 
 interface Props {
-  /** Verilirse var olan sağlayıcı düzenlenir */
   mevcut?: CustomAIProvider
-  /** Sağlayıcı kaydedildiğinde (sınama sürerken de form açık kalır) */
   onKaydedildi: (saglayici: CustomAIProvider) => void
   onKapat: () => void
 }
 
-/** Kullanıcının OpenAI uyumlu bir servisi eklediği ya da düzenlediği form */
 function OzelSaglayiciFormu({ mevcut, onKaydedildi, onKapat }: Props): ReactElement {
   const t = useT()
   const { state, saveCustomProvider, saveApiKey, setSelectedAiModel, setSelectedAiProvider } = useAppState()
-  // Yeni sağlayıcının kimliği form açıkken sabit kalır; ikinci kayıt kopya oluşturmasın
   const [kimlik] = useState(() => mevcut?.id ?? newCustomProviderId())
   const [ad, setAd] = useState(mevcut?.name ?? '')
   const [adres, setAdres] = useState(mevcut?.baseUrl ?? '')
@@ -83,7 +80,7 @@ function OzelSaglayiciFormu({ mevcut, onKaydedildi, onKapat }: Props): ReactElem
 
   const alan = (etiket: string, icerik: ReactElement): ReactElement => (
     <label className="grid grid-cols-[110px_1fr] items-center gap-2">
-      <span className="text-[12px] text-gray-400">{etiket}</span>
+      <span className="text-[12px] text-ink-secondary">{etiket}</span>
       {icerik}
     </label>
   )
@@ -91,17 +88,23 @@ function OzelSaglayiciFormu({ mevcut, onKaydedildi, onKapat }: Props): ReactElem
   return (
     <form
       aria-label={t('Özel sağlayıcı')}
-      className="space-y-2 bg-panel px-3.5 py-3"
+      className="space-y-2.5 bg-inset px-4 py-3.5"
       onSubmit={(e) => {
         e.preventDefault()
         void kaydetVeSina()
       }}
     >
-      <p className="text-[11.5px] leading-relaxed text-gray-500">{t('OpenAI uyumlu bir servis ekleyin. Sunucu adresini ve anahtarı servisin kendi sayfasından alabilirsiniz.')}</p>
+      <p className="text-[11.5px] leading-relaxed text-ink-muted">
+        {t('OpenAI uyumlu bir servis ekleyin. Sunucu adresini ve anahtarı servisin kendi sayfasından alabilirsiniz.')}
+      </p>
       {!mevcut &&
         alan(
           t('Hazır şablon'),
-          <select value={CUSTOM_PROVIDER_TEMPLATES.find((s) => s.baseUrl === adres)?.name ?? ''} onChange={(e) => sablonSec(e.target.value)} className={`${SECICI} w-full`}>
+          <select
+            value={CUSTOM_PROVIDER_TEMPLATES.find((s) => s.baseUrl === adres)?.name ?? ''}
+            onChange={(e) => sablonSec(e.target.value)}
+            className={cn(SECICI, 'w-full')}
+          >
             <option value="">{t('Diğer')}</option>
             {CUSTOM_PROVIDER_TEMPLATES.map((s) => (
               <option key={s.name} value={s.name}>
@@ -110,10 +113,10 @@ function OzelSaglayiciFormu({ mevcut, onKaydedildi, onKapat }: Props): ReactElem
             ))}
           </select>
         )}
-      {alan(t('Ad'), <input value={ad} onChange={(e) => setAd(e.target.value)} maxLength={40} placeholder={t('Örn. OpenRouter')} className={`${GIRIS} w-full`} />)}
+      {alan(t('Ad'), <input value={ad} onChange={(e) => setAd(e.target.value)} maxLength={40} placeholder={t('Örn. OpenRouter')} className={cn(GIRIS, 'w-full')} />)}
       {alan(
         t('Sunucu adresi'),
-        <input value={adres} onChange={(e) => setAdres(e.target.value)} placeholder="https://ornek.com/v1" spellCheck={false} className={`${GIRIS} w-full font-mono`} />
+        <input value={adres} onChange={(e) => setAdres(e.target.value)} placeholder="https://ornek.com/v1" spellCheck={false} className={cn(GIRIS, 'w-full font-mono')} />
       )}
       {alan(
         t('API anahtarı'),
@@ -123,10 +126,10 @@ function OzelSaglayiciFormu({ mevcut, onKaydedildi, onKapat }: Props): ReactElem
           onChange={(e) => setAnahtar(e.target.value)}
           autoComplete="off"
           placeholder={anahtarKayitli ? t('Kayıtlı. Değiştirmeyecekseniz boş bırakın') : anahtarGerekli ? '' : t('Bu bilgisayardaki sunucularda isteğe bağlı')}
-          className={`${GIRIS} w-full`}
+          className={cn(GIRIS, 'w-full')}
         />
       )}
-      {yeniSunucu && <p className="text-[11.5px] text-amber-300">{t('Sunucu değiştiği için anahtarı yeniden girmeniz gerekiyor.')}</p>}
+      {yeniSunucu && <p className="text-[11.5px] text-status-warn">{t('Sunucu değiştiği için anahtarı yeniden girmeniz gerekiyor.')}</p>}
       {alan(
         t('Model'),
         <input
@@ -136,7 +139,7 @@ function OzelSaglayiciFormu({ mevcut, onKaydedildi, onKapat }: Props): ReactElem
           maxLength={200}
           spellCheck={false}
           placeholder={t('Boş bırakırsanız listeden seçilir')}
-          className={`${GIRIS} w-full font-mono`}
+          className={cn(GIRIS, 'w-full font-mono')}
         />
       )}
       <datalist id="ozel-modeller">
@@ -146,14 +149,14 @@ function OzelSaglayiciFormu({ mevcut, onKaydedildi, onKapat }: Props): ReactElem
       </datalist>
 
       {hata && (
-        <p role="alert" className="text-[12px] text-red-300">
+        <p role="alert" className="text-[12px] text-status-err">
           {hata}
         </p>
       )}
       {sonuc && (
-        <div role="status" className={`text-[12px] ${sonuc.ok ? 'text-emerald-400' : 'text-red-300'}`}>
+        <div role="status" className={cn('text-[12px]', sonuc.ok ? 'text-status-ok' : 'text-status-err')}>
           <p>{sonuc.message}</p>
-          {!sonuc.ok && <p className="mt-0.5 text-[11px] text-gray-500">{t('Sağlayıcı kaydedildi; bilgileri düzeltip yeniden sınayabilirsiniz.')}</p>}
+          {!sonuc.ok && <p className="mt-0.5 text-[11px] text-ink-muted">{t('Sağlayıcı kaydedildi; bilgileri düzeltip yeniden sınayabilirsiniz.')}</p>}
         </div>
       )}
 

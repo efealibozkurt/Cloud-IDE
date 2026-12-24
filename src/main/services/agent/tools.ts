@@ -1,11 +1,13 @@
 import { readdir, readFile } from 'fs/promises'
 import { basename, dirname, join, relative, resolve } from 'path'
 import { BAGLANTI_DOSYA_ADI, baglantiKilavuzuDogrula } from '@shared/baglantiKilavuzu'
+import { otaHedefDogrula, varsayilanOtaPortu } from '@shared/otaTespit'
 import { pinleriDenetle, pinOzetiCikar, type PinKaynakDosya } from '@shared/pinCheck'
 import { BOOTLOADER_DESENI, seriCiktiAnalizEt } from '@shared/seriTeshis'
 import type { AgentDiffPreview, AgentEvent, AgentPermissionMode, AgentPlanItem, CompileResult, KutuphaneSembolIndeksi, LineEnding } from '@shared/types'
 import type { ArduinoCliService } from '../ArduinoCliService'
 import type { DeviceLock } from '../DeviceLock'
+import type { OtaService } from '../OtaService'
 import type { RagKind } from '../RagService'
 import type { SerialService } from '../SerialService'
 import type { BoardContext, BoardSkillEngine } from '../BoardSkillEngine'
@@ -319,6 +321,21 @@ export const TOOL_DEFS: ToolDef[] = [
       },
       required: ['ozet', 'baglantilar']
     }
+  },
+  {
+    name: 'ota_upload',
+    description:
+      'Aktif projeyi derleyip yerel ağdaki ESP32/ESP8266 kartına kablosuz (OTA: ArduinoOTA veya HTTP /update) olarak yükler. YALNIZCA kullanıcı kablosuz/OTA yükleme istediyse çağır. Hedef yalnızca yerel IP veya .local olmalıdır.',
+    parameters: {
+      type: 'object',
+      properties: {
+        host: { type: 'string', description: 'Cihazın yerel IP adresi veya .local adı (örn. "192.168.1.42" veya "deneyap.local")' },
+        protocol: { type: 'string', enum: ['arduino-ota', 'http-update'], description: 'OTA protokolü (varsayılan: arduino-ota)' },
+        port: { type: 'integer', description: 'Opsiyonel port (varsayılan: ESP32=3232, ESP8266=8266, HTTP=80)' },
+        sketch: { type: 'string', description: 'Opsiyonel: sketch klasörü yolu/adı (varsayılan: aktif sketch)' }
+      },
+      required: ['host']
+    }
   }
 ]
 
@@ -361,6 +378,7 @@ export interface ToolContext {
   arduino: ArduinoCliService
   kilit: DeviceLock
   serial?: SerialService
+  ota?: OtaService
   boardSkills: BoardSkillEngine
   board?: BoardContext
   permission: AgentPermissionMode
@@ -488,6 +506,8 @@ export async function aracCalistir(ctx: ToolContext, ad: string, args: Record<st
         return await checkPinsTool(ctx, args)
       case 'save_wiring_guide':
         return await saveWiringGuideTool(ctx, args)
+      case 'ota_upload':
+        return await otaUploadTool(ctx, args)
       default:
         return {
           ok: false,
@@ -1139,6 +1159,8 @@ async function installLibrary(ctx: ToolContext, a: Record<string, unknown>): Pro
   } finally {
     ctx.signal.removeEventListener('abort', onAbort)
   }
+  // Kurulan yeni kütüphanenin API imzalarını arka planda bilgi tabanına ekle
+  void ctx.boardSkills.indexInstalledLibraries?.().catch(() => {})
   return { ok: true, label: `Kütüphane kuruldu: ${ad}`, output: `OK: ${ad} kuruldu. Şimdi compile ile doğrulayabilirsin.` }
 }
 
@@ -1456,7 +1478,63 @@ export function aracEtiketi(ad: string, a: Record<string, unknown>): string {
       return 'Pinler denetleniyor'
     case 'save_wiring_guide':
       return 'Bağlantı kılavuzu kaydediliyor'
+    case 'ota_upload':
+      return `OTA ile yükleniyor: ${str(a.host)}`
     default:
       return ad
+  }
+}
+
+async function otaUploadTool(ctx: ToolContext, a: Record<string, unknown>): Promise<ToolOutcome> {
+  if (!ctx.ota) return { ok: false, label: 'OTA kullanılamıyor', output: 'OTA servisi bu oturumda etkin değil.' }
+  const hedef = otaHedefDogrula(str(a.host))
+  if (!hedef.ok) return { ok: false, label: 'Geçersiz OTA hedefi', output: hedef.hata }
+
+  const protocol = a.protocol === 'http-update' ? 'http-update' : 'arduino-ota'
+  const fqbn = ctx.board?.fqbn
+  if (!fqbn) return { ok: false, label: 'Kart seçili değil', output: 'OTA derlemesi için önce bir kart seçmelisin.' }
+
+  const port = typeof a.port === 'number' && Number.isInteger(a.port) && a.port > 0 && a.port <= 65535
+    ? a.port
+    : varsayilanOtaPortu(protocol, fqbn)
+
+  let sketchYol: string | null
+  if (str(a.sketch).trim()) {
+    sketchYol = ctx.ws.yolCoz(str(a.sketch).trim())
+    if (!ctx.ws.sketchMi(sketchYol)) sketchYol = dirname(sketchYol)
+  } else {
+    sketchYol = ctx.ws.getAktifSketch()
+  }
+  if (!sketchYol || !ctx.ws.sketchMi(sketchYol)) {
+    return { ok: false, label: 'Sketch bulunamadı', output: 'Aktif bir sketch bulunamadı.' }
+  }
+
+  if (ctx.permission !== 'full-auto') {
+    const onay = await ctx.istekOnay(
+      'permission',
+      'ota_upload',
+      `${basename(sketchYol)} projesi derlenip ${hedef.host}:${port} (${protocol === 'http-update' ? 'HTTP /update' : 'ArduinoOTA'}) cihazına kablosuz yüklenecek. Devam edilsin mi?`
+    )
+    if (!onay.approved) return { ok: false, label: 'OTA iptal edildi', output: 'Kullanıcı OTA yüklemesini onaylamadı.' }
+  }
+
+  const sonuc = await ctx.ota.start({
+    operationId: `agent-ota-${Date.now().toString(36)}`,
+    host: hedef.host,
+    port,
+    protocol,
+    sketchPath: sketchYol,
+    fqbn,
+    useSavedPassword: true
+  })
+
+  if (!sonuc.success) {
+    return { ok: false, label: `OTA başarısız: ${hedef.host}`, output: sonuc.error ?? 'OTA yüklemesi başarısız oldu.' }
+  }
+  return {
+    ok: true,
+    label: `OTA tamamlandı: ${hedef.host}`,
+    detail: sonuc.bytesSent ? `${Math.round(sonuc.bytesSent / 1024)} KB` : undefined,
+    output: `OK: ${basename(sketchYol)} (${Math.round((sonuc.bytesSent ?? 0) / 1024)} KB) ${hedef.host}:${port} adresine kablosuz yüklendi. Cihaz yeniden başlatılıyor.`
   }
 }

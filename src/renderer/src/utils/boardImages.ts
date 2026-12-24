@@ -19,9 +19,9 @@ import promini from '../assets/boards/promini.jpg'
 import uno from '../assets/boards/uno.jpg'
 
 /**
- * Kart fotoğrafları (Wikimedia Commons, CC lisansları; kaynaklar için
- * assets/boards/CREDITS.md). Yalnızca fotoğrafı gerçekten o karta ait olan
- * eşleşmeler yapılır; emin olunmayan kartlarda görsel gösterilmez.
+ * Kart görselleri: Deneyap dışındaki 12 kart Cloud IDE özgün vektör çizimleri (CC0 1.0, telifsiz);
+ * Deneyap görselleri resmi deneyapkart-arduino-core deposundan (bkz. assets/boards/CREDITS.md).
+ * Yalnızca görseli gerçekten o karta ait olan eşleşmeler yapılır.
  */
 const KURALLAR: Array<{ desen: RegExp; gorsel: string }> = [
   // Deneyap (görseller resmi deneyapkart-arduino-core deposundan; bkz. assets/boards/CREDITS.md)

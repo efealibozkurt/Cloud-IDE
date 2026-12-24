@@ -17,19 +17,19 @@ export function geminiModelleriniSirala(liste: string[]): string[] {
 export const STATIK_MODELLER: Record<BuiltinAIProviderId, string[]> = {
   gemini: [...GEMINI_ONERILEN_MODELLER, 'gemini-3.1-flash-lite'],
   openai: [
+    'gpt-4.1',
+    'gpt-4.1-mini',
+    'o4-mini',
+    'o3',
     'gpt-4o',
-    'gpt-4o-mini',
-    'o1',
-    'o1-mini',
-    'o3-mini',
-    'gpt-4-turbo'
+    'gpt-4o-mini'
   ],
   anthropic: [
+    'claude-sonnet-4-5',
+    'claude-opus-4-1',
+    'claude-haiku-4-5',
     'claude-3-7-sonnet-latest',
-    'claude-3-5-sonnet-latest',
-    'claude-3-5-haiku-latest',
-    'claude-3-opus-latest',
-    'claude-3-5-sonnet-20241022'
+    'claude-3-5-sonnet-latest'
   ],
   deepseek: [
     'deepseek-chat',

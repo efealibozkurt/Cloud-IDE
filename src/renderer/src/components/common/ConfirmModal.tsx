@@ -1,4 +1,5 @@
 import { useEffect, type ReactElement, type ReactNode } from 'react'
+import { motion } from 'motion/react'
 import { Tus } from './Tus'
 import { useT } from '../../i18n'
 
@@ -11,7 +12,7 @@ interface ConfirmModalProps {
   onVazgec: () => void
 }
 
-/** Native window.confirm yerine uygulamanın temasına uyan küçük onay penceresi. */
+/** Native window.confirm yerine uygulamanın temasına uyan onay penceresi. */
 function ConfirmModal({ baslik, children, onayMetni, tehlikeli, onOnay, onVazgec }: ConfirmModalProps): ReactElement {
   const t = useT()
   useEffect(() => {
@@ -24,21 +25,34 @@ function ConfirmModal({ baslik, children, onayMetni, tehlikeli, onOnay, onVazgec
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 px-4"
+      className="cloud-modal-scrim fixed inset-0 z-[70] flex items-center justify-center px-4 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onVazgec()
       }}
     >
-      <div role="alertdialog" aria-modal="true" aria-label={baslik} className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-[8px] border border-panel-border bg-panel-light p-4 shadow-2xl">
-        <h3 className="text-[13px] font-medium text-gray-100 [overflow-wrap:anywhere]">{baslik}</h3>
-        <div className="mt-2 text-xs leading-relaxed text-gray-400 [overflow-wrap:anywhere]">{children}</div>
-        <div className="mt-4 flex justify-end gap-2">
+      <motion.div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={baslik}
+        initial={{ opacity: 0, scale: 0.96, y: 6 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+        className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-modal border border-strong bg-elevated p-5 shadow-modal"
+      >
+        <h3 className="text-[14px] font-semibold tracking-[-0.015em] text-ink [overflow-wrap:anywhere]">{baslik}</h3>
+        <div className="mt-2 text-[12.5px] leading-relaxed text-ink-secondary [overflow-wrap:anywhere]">{children}</div>
+        <div className="mt-5 flex justify-end gap-2">
           <Tus onClick={onVazgec}>{t('Vazgeç')}</Tus>
-          <Tus tur={tehlikeli ? 'tehlike' : 'birincil'} onClick={onOnay} autoFocus>
+          <Tus
+            tur={tehlikeli ? 'tehlike' : 'birincil'}
+            className={tehlikeli ? 'border border-status-err bg-status-err-soft text-status-err hover:enabled:brightness-110' : undefined}
+            onClick={onOnay}
+            autoFocus
+          >
             {onayMetni}
           </Tus>
         </div>
-      </div>
+      </motion.div>
     </div>
   )
 }

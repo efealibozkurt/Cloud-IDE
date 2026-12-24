@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { Check, Info, MessageSquareText, Wand2, X } from 'lucide-react'
 import Editor, { type OnMount } from '@monaco-editor/react'
 // main.tsx'te yüklenen daraltılmış monaco örneğiyle aynı modülü kullanır
 // (bkz. main.tsx'teki not); tekrar tüm dil paketini içe aktarmaz.
@@ -10,6 +11,7 @@ import cloudIcon from '../../assets/icon.png'
 import { normalizeYol } from '../../utils/paths'
 import { useI18n } from '../../i18n'
 import AiYazimOverlay, { type AiYazimOverlayDurum } from './AiYazimOverlay'
+import { monacoTemalariniKur, monacoTemasi } from './monacoThemes'
 import {
   aktifKartFqbnAyarla,
   arduinoIntelliSenseKur,
@@ -247,6 +249,8 @@ function CodeEditor({
   }
 
   const handleMount: OnMount = (editor) => {
+    monacoTemalariniKur()
+    monaco.editor.setTheme(monacoTemasi(theme))
     arduinoIntelliSenseKur()
     editorRef.current = editor
     editor.onDidChangeModel(markerlariUygula)
@@ -930,6 +934,11 @@ function CodeEditor({
   }, [state.editorHighlight])
 
   useEffect(() => {
+    monacoTemalariniKur()
+    monaco.editor.setTheme(monacoTemasi(theme))
+  }, [theme])
+
+  useEffect(() => {
     aktifKartFqbnAyarla(state.arduinoCli.selectedFqbn)
   }, [state.arduinoCli.selectedFqbn])
 
@@ -987,7 +996,8 @@ function CodeEditor({
       <Editor
         path={monacoYolunaCevir(filePath)}
         language="cpp"
-        theme={theme}
+        theme={monacoTemasi(theme)}
+        beforeMount={monacoTemalariniKur}
         value={yazim ? yazim.onceki : value}
         onChange={(v) => {
           if (yazimRef.current) return // efekt sırasındaki ara içerikler duruma yazılmaz
@@ -995,8 +1005,18 @@ function CodeEditor({
         }}
         onMount={handleMount}
         options={{
+          fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace",
+          fontLigatures: false,
           fontSize,
-          minimap: { enabled: true },
+          lineHeight: Math.round(fontSize * 1.62),
+          padding: { top: 14, bottom: 18 },
+          minimap: { enabled: true, scale: 1, showSlider: 'mouseover' },
+          renderLineHighlight: 'all',
+          smoothScrolling: true,
+          cursorBlinking: 'smooth',
+          cursorSmoothCaretAnimation: 'on',
+          bracketPairColorization: { enabled: true },
+          guides: { indentation: true, bracketPairs: 'active' },
           automaticLayout: true,
           tabSize: 2,
           scrollBeyondLastLine: false,
@@ -1025,15 +1045,15 @@ function CodeEditor({
         sayacRef={sayacRef}
       />
 
-      {/* ── AI Değişiklik İnceleme Onay (✓) / Reddet (✕) Yüzen Çubuğu ── */}
+      {/* ── AI Değişiklik İnceleme Onay / Geri Al Yüzen Çubuğu ── */}
       {incelemeGoster && aiReview && (
-        <div className="ai-diff-floating-bar absolute right-6 top-3 z-30 flex items-center gap-3 rounded px-2.5 py-1.5 select-none">
-          <div className="flex items-center gap-2 border-r border-panel-border pr-2.5">
+        <div className="ai-diff-floating-bar absolute right-6 top-3 z-30 flex select-none items-center gap-3 rounded-panel px-3 py-1.5">
+          <div className="flex items-center gap-2 border-r border-hairline pr-2.5">
             <span className="flex h-5 w-5 items-center justify-center p-0.5">
               <img src={cloudIcon} alt="Cloud AI" className="h-full w-full object-contain" />
             </span>
             <div className="flex flex-col">
-              <span className="text-[11.5px] font-medium">
+              <span className="text-[11.5px] font-semibold">
                 {aiReview.isWriting ? t('Cloud AI Kodu Düzenliyor...') : t('Cloud AI Kodu Uygulandı')}
               </span>
               <span className="ai-stream-hud-muted text-[10px]">
@@ -1042,27 +1062,29 @@ function CodeEditor({
             </div>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <button
+              type="button"
               onClick={acceptAiDiff}
               disabled={aiReview.isWriting}
               title={t('Değişiklikleri onayla (Enter)')}
-              className="flex items-center gap-1.5 rounded border border-emerald-500/40 bg-transparent px-2 py-0.5 text-xs font-medium text-emerald-300 transition-colors hover:bg-emerald-500/15 disabled:opacity-40"
+              className="flex items-center gap-1.5 rounded-control border border-status-ok bg-status-ok-soft px-2 py-1 text-[11.5px] font-medium text-status-ok transition-colors hover:brightness-110 disabled:opacity-40"
             >
-              <CheckIcon />
+              <Check className="h-3.5 w-3.5" strokeWidth={2.3} />
               <span>{t('Onayla')}</span>
-              <kbd className="rounded bg-emerald-500/20 px-1 py-0.2 text-[9px] font-mono text-emerald-200">↵</kbd>
+              <kbd className="rounded-[3px] border border-hairline bg-inset px-1 font-mono text-[9px] text-ink-muted">↵</kbd>
             </button>
 
             <button
+              type="button"
               onClick={() => void rejectAiDiff()}
               disabled={aiReview.isWriting}
               title={t('Eski kodu geri getir ve iptal et (Esc)')}
-              className="flex items-center gap-1.5 rounded border border-panel-border bg-transparent px-2 py-0.5 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"
+              className="flex items-center gap-1.5 rounded-control border border-strong bg-surface px-2 py-1 text-[11.5px] font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:opacity-40"
             >
-              <CancelIcon />
+              <X className="h-3.5 w-3.5" strokeWidth={2.2} />
               <span>{t('Geri Al')}</span>
-              <kbd className="rounded bg-white/10 px-1 py-0.2 text-[9px] font-mono text-gray-400">Esc</kbd>
+              <kbd className="rounded-[3px] border border-hairline bg-inset px-1 font-mono text-[9px] text-ink-muted">Esc</kbd>
             </button>
           </div>
         </div>
@@ -1072,85 +1094,43 @@ function CodeEditor({
         <div
           role="toolbar"
           aria-label={t('Seçili kod işlemleri')}
-          className="absolute z-20 animate-in fade-in slide-in-from-bottom-1 duration-150"
-          style={{ top: Math.max(6, secim.top - 52), left: Math.min(Math.max(8, secim.left - 8), window.innerWidth - 300) }}
+          className="absolute z-20"
+          style={{ top: Math.max(6, secim.top - 50), left: Math.min(Math.max(8, secim.left - 8), window.innerWidth - 310) }}
         >
-          <div className="relative flex items-center gap-0.5 rounded border border-panel-border bg-panel-light p-0.5 shadow-md">
+          <div className="relative flex items-center gap-0.5 rounded-panel border border-strong bg-elevated p-1 shadow-popover">
             <img src={cloudIcon} alt="Cloud AI" className="mx-1.5 h-3.5 w-3.5 object-contain" />
             <button
+              type="button"
               onClick={aiIleDuzelt}
               title={t('Seçili kodu Cloud AI ile düzeltmeyi iste')}
-              className="group flex items-center gap-1.5 rounded-sm bg-white/[0.1] py-1 pl-2 pr-2.5 text-[12px] font-medium text-white transition-colors hover:bg-white/[0.16]"
+              className="flex items-center gap-1.5 rounded-control bg-accent-soft px-2.5 py-1 text-[11.5px] font-medium text-accent-text transition-colors hover:bg-accent hover:text-white"
             >
-              <FixIcon />
+              <Wand2 className="h-3.5 w-3.5" strokeWidth={1.85} />
               {t('AI ile Düzelt')}
             </button>
             <button
+              type="button"
               onClick={kodAciklat}
               title={t("Seçili kodun ne yaptığını Cloud AI'a açıklat")}
-              className="flex items-center gap-1.5 rounded-sm py-1 pl-2 pr-2.5 text-[12px] text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="flex items-center gap-1.5 rounded-control px-2.5 py-1 text-[11.5px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
             >
-              <ExplainIcon />
+              <Info className="h-3.5 w-3.5" strokeWidth={1.8} />
               {t('Açıkla')}
             </button>
             <button
+              type="button"
               onClick={promptGir}
               title={t("Seçili kodu Cloud AI'a gönder, kendi isteğini yaz")}
-              className="flex items-center gap-1.5 rounded-sm py-1 pl-2 pr-2.5 text-[12px] text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="flex items-center gap-1.5 rounded-control px-2.5 py-1 text-[11.5px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
             >
-              <PromptIcon />
+              <MessageSquareText className="h-3.5 w-3.5" strokeWidth={1.8} />
               {t('Prompt Gir')}
             </button>
-            {/* Seçime bakan küçük ok */}
-            <span className="pointer-events-none absolute -bottom-1 left-6 h-2 w-2 rotate-45 border-b border-r border-panel-border bg-panel-light" />
+            <span className="pointer-events-none absolute -bottom-1 left-6 h-2 w-2 rotate-45 border-b border-r border-strong bg-elevated" />
           </div>
         </div>
       )}
     </div>
-  )
-}
-
-
-function CheckIcon(): ReactElement {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  )
-}
-
-function CancelIcon(): ReactElement {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  )
-}
-
-function FixIcon(): ReactElement {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none">
-      <path d="M12 2.5c.35 3.32 1.1 5.63 2.25 6.9 1.15 1.28 3.3 2.1 6.25 2.6-2.95.5-5.1 1.32-6.25 2.6-1.15 1.27-1.9 3.58-2.25 6.9-.35-3.32-1.1-5.63-2.25-6.9-1.15-1.28-3.3-2.1-6.25-2.6 2.95-.5 5.1-1.32 6.25-2.6 1.15-1.27 1.9-3.58 2.25-6.9Z" />
-    </svg>
-  )
-}
-
-function ExplainIcon(): ReactElement {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 11v5M12 8h.01" />
-    </svg>
-  )
-}
-
-function PromptIcon(): ReactElement {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9Z" />
-      <path d="M8 9h8M8 12.5h5" />
-    </svg>
   )
 }
 

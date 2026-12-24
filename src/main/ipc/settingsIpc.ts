@@ -3,6 +3,7 @@ import { IPC_CHANNELS, providersLosingKey, type CustomAIProvider } from '@shared
 import type { SecretsService } from '../services/SecretsService'
 import { SettingsService } from '../services/SettingsService'
 import { ayarDegeriniDogrula } from './settingsValidation'
+import { pencereTemasiniUygula } from './pencereTemasi'
 
 /** SettingsService'i (electron-store) IPC'ye bağlayan ince katman */
 export function settingsIpcKaydet(service: SettingsService, secrets: SecretsService): void {
@@ -19,6 +20,7 @@ export function settingsIpcKaydet(service: SettingsService, secrets: SecretsServ
       const eski = service.get('customAiProviders') ?? []
       for (const id of providersLosingKey(eski, value as CustomAIProvider[])) secrets.clearApiKey(id)
     }
+    if (key === 'editorTheme') pencereTemasiniUygula(value as string)
     return service.set(key, value as never)
   })
 }

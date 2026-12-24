@@ -34,15 +34,20 @@ const VARSAYILAN_ADRESLER: Record<BuiltinAIProviderId, string> = {
 }
 
 const VARSAYILAN_MODELLER: Partial<Record<BuiltinAIProviderId, string>> = {
-  openai: 'gpt-4o',
+  openai: 'gpt-4.1',
   deepseek: 'deepseek-chat',
   kimi: 'kimi-k2.5',
   nvidia: 'meta/llama-3.3-70b-instruct',
   // Kod ve ajan görevlerinde güçlü, 1M bağlamlı ve ucuz; amiral glm-5.3 yaklaşık 9 kat pahalı
   evren: 'deepseek-v4.1-flash',
-  anthropic: 'claude-3-5-sonnet-latest',
+  anthropic: 'claude-sonnet-4-5',
   gemini: GEMINI_ONERILEN_MODELLER[0],
   lmstudio: 'local-model'
+}
+
+/** Sabit ve dinamik sistem prompt parçalarını tek metin olarak birleştirir (prefix cache uyumlu). */
+function tamSistem(req: ChatRequest): string {
+  return [req.system, req.systemDynamic].filter((s) => s && s.trim()).join('\n\n')
 }
 
 function sagKesikSil(url: string): string {
@@ -503,12 +508,26 @@ function cagriKimligi(): string {
 
 function openAiMesajlari(req: ChatRequest, p: ResolvedProvider): unknown[] {
   const cikti: unknown[] = []
-  if (req.system) cikti.push({ role: 'system', content: req.system })
+  const sistemMetni = tamSistem(req)
+  if (sistemMetni) cikti.push({ role: 'system', content: sistemMetni })
   // DeepSeek düşünme modu araç turlarında önceki düşünceyi ister; EVREN de DeepSeek modellerini sunar
   const reasoningGeriGonder = p.id === 'deepseek' || p.id === 'kimi' || p.id === 'evren'
   for (const m of req.messages) {
     if (m.role === 'user') {
-      cikti.push({ role: 'user', content: m.content })
+      if (m.images?.length) {
+        cikti.push({
+          role: 'user',
+          content: [
+            { type: 'text', text: m.content },
+            ...m.images.map((img) => ({
+              type: 'image_url',
+              image_url: { url: `data:${img.mimeType};base64,${img.base64}` }
+            }))
+          ]
+        })
+      } else {
+        cikti.push({ role: 'user', content: m.content })
+      }
     } else if (m.role === 'assistant') {
       const o: Record<string, unknown> = { role: 'assistant', content: m.content || (m.toolCalls?.length ? null : '') }
       if (m.toolCalls?.length) {
@@ -681,6 +700,11 @@ function anthropicMesajlari(req: ChatRequest): unknown[] {
   }
   for (const m of req.messages) {
     if (m.role === 'user') {
+      if (m.images?.length) {
+        for (const img of m.images) {
+          ekle('user', { type: 'image', source: { type: 'base64', media_type: img.mimeType, data: img.base64 } })
+        }
+      }
       ekle('user', { type: 'text', text: m.content || '(boş)' })
     } else if (m.role === 'assistant') {
       if (m.content?.trim()) ekle('assistant', { type: 'text', text: m.content })
@@ -699,15 +723,34 @@ function anthropicMaxToken(model: string, istenen: number): number {
   return Math.min(istenen, 32000)
 }
 
-async function* anthropicAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: AbortSignal): AsyncGenerator<StreamEvent> {
-  const zaman = zamanAsimiBelirle(p)
+function anthropicDusunmeDestegi(model: string): boolean {
+  return /claude-(3-7|sonnet-4|opus-4|haiku-4|4)/i.test(model)
+}
+
+/** Anthropic Messages API istek gövdesini oluşturur (iki bloklu prompt caching + extended thinking). */
+export function anthropicIstekGovdesi(p: ResolvedProvider, req: ChatRequest): Record<string, unknown> {
+  const sistemBloklari: Array<Record<string, unknown>> = [
+    { type: 'text', text: req.system, cache_control: { type: 'ephemeral' } }
+  ]
+  if (req.systemDynamic?.trim()) {
+    sistemBloklari.push({ type: 'text', text: req.systemDynamic })
+  }
+
+  const dusunmeAktif =
+    anthropicDusunmeDestegi(p.model) && (req.reasoningEffort === 'medium' || req.reasoningEffort === 'high')
   const govde: Record<string, unknown> = {
     model: p.model,
     max_tokens: anthropicMaxToken(p.model, req.maxTokens),
-    temperature: Math.min(1, req.temperature),
     stream: true,
-    system: [{ type: 'text', text: req.system, cache_control: { type: 'ephemeral' } }],
+    system: sistemBloklari,
     messages: anthropicMesajlari(req)
+  }
+  if (dusunmeAktif) {
+    const butce = req.reasoningEffort === 'high' ? 8192 : 4096
+    govde.max_tokens = Math.max(Number(govde.max_tokens), Math.min(32000, butce + 4096))
+    govde.thinking = { type: 'enabled', budget_tokens: butce }
+  } else {
+    govde.temperature = Math.min(1, req.temperature)
   }
   if (req.tools?.length) {
     govde.tools = req.tools.map((t, i, a) => ({
@@ -718,6 +761,12 @@ async function* anthropicAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Ab
     }))
     govde.tool_choice = { type: 'auto' }
   }
+  return govde
+}
+
+async function* anthropicAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: AbortSignal): AsyncGenerator<StreamEvent> {
+  const zaman = zamanAsimiBelirle(p)
+  const govde = anthropicIstekGovdesi(p, req)
   const { res, kapat, zamanlayiciKur } = await baglan(
     p,
     `${p.baseUrl}/v1/messages`,
@@ -833,6 +882,11 @@ function geminiIcerik(req: ChatRequest): unknown[] {
   }
   for (const m of req.messages) {
     if (m.role === 'user') {
+      if (m.images?.length) {
+        for (const img of m.images) {
+          ekle('user', { inlineData: { mimeType: img.mimeType, data: img.base64 } })
+        }
+      }
       ekle('user', { text: m.content || '(boş)' })
     } else if (m.role === 'assistant') {
       if (m.content?.trim()) ekle('model', { text: m.content })
@@ -850,17 +904,23 @@ function geminiIcerik(req: ChatRequest): unknown[] {
   return cikti
 }
 
-async function* geminiAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: AbortSignal): AsyncGenerator<StreamEvent> {
-  const zaman = zamanAsimiBelirle(p)
+/** Gemini generateContent istek gövdesini oluşturur (2.5 thinkingBudget, 3.x thinkingLevel). */
+export function geminiIstekGovdesi(p: ResolvedProvider, req: ChatRequest): Record<string, unknown> {
   const uretim: Record<string, unknown> = { maxOutputTokens: req.maxTokens, temperature: req.temperature }
-  if (/gemini-(2\.5|3)/i.test(p.model)) {
+  if (/gemini-2\.5/i.test(p.model)) {
     const butce = req.reasoningEffort === 'low' ? 1024 : req.reasoningEffort === 'high' ? 16384 : 6144
-    uretim.thinkingConfig = /gemini-2\.5/i.test(p.model)
-      ? { includeThoughts: true, thinkingBudget: butce }
-      : { includeThoughts: true }
+    uretim.thinkingConfig = { includeThoughts: true, thinkingBudget: butce }
+  } else if (/gemini-3/i.test(p.model)) {
+    uretim.thinkingConfig = {
+      includeThoughts: true,
+      ...(req.reasoningEffort ? { thinkingLevel: req.reasoningEffort.toUpperCase() } : {})
+    }
   }
+  const sistemParcalari = req.systemDynamic?.trim()
+    ? [{ text: req.system }, { text: req.systemDynamic }]
+    : [{ text: req.system }]
   const govde: Record<string, unknown> = {
-    systemInstruction: { parts: [{ text: req.system }] },
+    systemInstruction: { parts: sistemParcalari },
     contents: geminiIcerik(req),
     generationConfig: uretim
   }
@@ -876,6 +936,12 @@ async function* geminiAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Abort
     ]
     govde.toolConfig = { functionCallingConfig: { mode: 'AUTO' } }
   }
+  return govde
+}
+
+async function* geminiAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: AbortSignal): AsyncGenerator<StreamEvent> {
+  const zaman = zamanAsimiBelirle(p)
+  const govde = geminiIstekGovdesi(p, req)
   const { res, kapat, zamanlayiciKur } = await baglan(
     p,
     `${p.baseUrl}/models/${encodeURIComponent(p.model)}:streamGenerateContent?alt=sse`,
@@ -955,10 +1021,14 @@ async function* geminiAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Abort
 
 function ollamaMesajlari(req: ChatRequest): unknown[] {
   const cikti: unknown[] = []
-  if (req.system) cikti.push({ role: 'system', content: req.system })
+  const sistemMetni = tamSistem(req)
+  if (sistemMetni) cikti.push({ role: 'system', content: sistemMetni })
   for (const m of req.messages as LlmMessage[]) {
-    if (m.role === 'user') cikti.push({ role: 'user', content: m.content })
-    else if (m.role === 'assistant') {
+    if (m.role === 'user') {
+      const o: Record<string, unknown> = { role: 'user', content: m.content }
+      if (m.images?.length) o.images = m.images.map((img) => img.base64)
+      cikti.push(o)
+    } else if (m.role === 'assistant') {
       const o: Record<string, unknown> = { role: 'assistant', content: m.content ?? '' }
       if (m.toolCalls?.length) {
         o.tool_calls = m.toolCalls.map((c) => ({ function: { name: c.name, arguments: c.args } }))

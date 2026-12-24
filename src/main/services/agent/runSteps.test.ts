@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest'
-import { ARDISIK_BILGI_SINIRI, TEKRAR_SINIRI, bilgiButcesi, sorguImzasi, tekrarMi } from './runSteps'
+import { describe, expect, it, vi } from 'vitest'
+import * as toolsMod from './tools'
+import {
+  ARDISIK_BILGI_SINIRI,
+  PARALEL_OKUNUR_ARACLAR,
+  TEKRAR_SINIRI,
+  aracCagrilariniCalistir,
+  bilgiButcesi,
+  sorguImzasi,
+  tekrarMi
+} from './runSteps'
 
 describe('tekrarMi', () => {
   const cagri = (name: string, args: Record<string, unknown>) => ({ id: 'x', name, args })
@@ -61,5 +70,59 @@ describe('bilgiButcesi', () => {
   it('bilgi aracı olmayanlar hiçbir zaman reddedilmez', () => {
     const d = { ardisikBilgi: 99, aramalar: new Set<string>() }
     for (const ad of ['compile', 'edit_file', 'read_file', 'ask_user', 'update_plan']) expect(bilgiButcesi(d, cagri(ad))).toBeNull()
+  })
+})
+
+describe('aracCagrilariniCalistir paralellik', () => {
+  it('ardışık salt okunur araçları paralel çalıştırır ve sonuç sırasını korur', async () => {
+    expect(PARALEL_OKUNUR_ARACLAR.has('read_file')).toBe(true)
+    expect(PARALEL_OKUNUR_ARACLAR.has('write_file')).toBe(false)
+
+    const olaylar: string[] = []
+    let aktifEsZamanli = 0
+    let tepeEsZamanli = 0
+
+    const spy = vi.spyOn(toolsMod, 'aracCalistir').mockImplementation(async (_ctx, name, args) => {
+      olaylar.push(`start:${name}:${String(args.id)}`)
+      aktifEsZamanli++
+      tepeEsZamanli = Math.max(tepeEsZamanli, aktifEsZamanli)
+      await new Promise((resolve) => setTimeout(resolve, name === 'read_file' && args.id === '1' ? 40 : 10))
+      aktifEsZamanli--
+      olaylar.push(`end:${name}:${String(args.id)}`)
+      return { ok: true, label: `${name}:${String(args.id)}`, output: `out:${String(args.id)}` }
+    })
+
+    const sahteCtx = {
+      emit: () => {},
+      durum: { derlenmemis: new Set<string>(), derlemeSayaci: 0, ardisikBilgi: 0, aramalar: new Set<string>(), atlananBilgi: 0 }
+    } as unknown as toolsMod.ToolContext
+    const sahteWs = { degisiklikler: [] } as unknown as Parameters<typeof aracCagrilariniCalistir>[1]['ws']
+    const adimlar: Parameters<typeof aracCagrilariniCalistir>[1]['adimlar'] = []
+
+    const sonuclar = await aracCagrilariniCalistir(
+      [
+        { id: 'c1', name: 'read_file', args: { id: '1' } },
+        { id: 'c2', name: 'search_docs', args: { id: '2' } },
+        { id: 'c3', name: 'write_file', args: { id: '3' } }
+      ],
+      {
+        ctx: sahteCtx,
+        ws: sahteWs,
+        runId: 'r1',
+        sinyal: new AbortController().signal,
+        izinliAraclar: new Set(['read_file', 'search_docs', 'write_file']),
+        cagriSayac: new Map(),
+        adimlar
+      }
+    )
+
+    spy.mockRestore()
+    expect(tepeEsZamanli).toBe(2)
+    expect(sonuclar.map((s) => s.cikti)).toEqual(['out:1', 'out:2', 'out:3'])
+    expect(adimlar.map((a) => a.callId)).toEqual(['c1', 'c2', 'c3'])
+    // write_file önceki okuma grubu tamamen bitmeden başlamamalı
+    const writeStart = olaylar.indexOf('start:write_file:3')
+    expect(writeStart).toBeGreaterThan(olaylar.indexOf('end:read_file:1'))
+    expect(writeStart).toBeGreaterThan(olaylar.indexOf('end:search_docs:2'))
   })
 })
