@@ -78,6 +78,10 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
   const [yeniMakroAcik, setYeniMakroAcik] = useState(false)
   const [yeniMakroMetin, setYeniMakroMetin] = useState('')
   const [mesaj, setMesaj] = useOturumDurumu('seri.mesaj', '')
+  const [gonderilenler, setGonderilenler] = useOturumDurumu<string[]>('seri.gonderilenler', [])
+  const [suzgec, setSuzgec] = useOturumDurumu('seri.suzgec', '')
+  /** Yukarı okla geçmişte gezinirken konum; null: geçmişte değil */
+  const gecmisKonumu = useRef<number | null>(null)
   const [sekme, setSekme] = useOturumDurumu<string>('seri.sekme', 'hepsi')
   const [gorunum, setGorunum] = useOturumDurumu<'metin' | 'grafik' | 'ikisi'>('seri.gorunum', 'metin')
   const etkinGorunum = gorunum === 'ikisi' && konum !== 'tam' ? 'metin' : gorunum
@@ -97,13 +101,18 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
   const kisaAd = (port: string): string => port.replace(/^\/dev\//, '')
   const eklenebilirPortlar = state.arduinoCli.ports.filter((p) => !portlar.some((a) => a.port === p.address))
 
-  const gorunurSatirlar = useMemo(
-    () =>
-      serialLines.filter(
-        (s) => (aktifSekme === 'hepsi' || s.port === aktifSekme) && !(bootloaderGizle && BOOTLOADER_DESENI.test(s.text))
-      ),
-    [serialLines, bootloaderGizle, aktifSekme]
+  const sekmeSatirlari = useMemo(
+    () => serialLines.filter((s) => aktifSekme === 'hepsi' || s.port === aktifSekme),
+    [serialLines, aktifSekme]
   )
+  const gorunurSatirlar = useMemo(() => {
+    const aranan = suzgec.toLocaleLowerCase('en')
+    return sekmeSatirlari.filter(
+      (s) => !(bootloaderGizle && BOOTLOADER_DESENI.test(s.text)) && (!aranan || s.text.toLocaleLowerCase('en').includes(aranan))
+    )
+  }, [sekmeSatirlari, bootloaderGizle, suzgec])
+  // Çökme şeridi süzgeçten etkilenmez
+  const sekmeMetinleri = useMemo(() => sekmeSatirlari.map((s) => s.text), [sekmeSatirlari])
 
   const gorunurSatirlarMetin = useMemo(() => gorunurSatirlar.map((s) => s.text), [gorunurSatirlar])
 
@@ -149,7 +158,22 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
   const gonder = (): void => {
     if (!mesaj) return
     void writeSerial(mesaj, satirSonu, hedefPort ?? undefined)
+    setGonderilenler([...gonderilenler.filter((g) => g !== mesaj), mesaj].slice(-50))
+    gecmisKonumu.current = null
     setMesaj('')
+  }
+
+  /** Arduino IDE'deki gibi yukarı/aşağı okla önceki komutları geri getirir */
+  const gecmisteGez = (yon: -1 | 1): void => {
+    if (!gonderilenler.length || (gecmisKonumu.current === null && yon === 1)) return
+    const yeni = Math.max(0, (gecmisKonumu.current ?? gonderilenler.length) + yon)
+    if (yeni >= gonderilenler.length) {
+      gecmisKonumu.current = null
+      setMesaj('')
+      return
+    }
+    gecmisKonumu.current = yeni
+    setMesaj(gonderilenler[yeni])
   }
 
   const makroKaydet = (liste: string[]): void => {
@@ -493,7 +517,7 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
         )}
       </div>
 
-      <CokmeSeridi satirlar={gorunurSatirlarMetin} />
+      <CokmeSeridi satirlar={sekmeMetinleri} />
 
       <div className="flex shrink-0 flex-wrap items-center gap-1 border-t border-hairline bg-surface px-2 py-1">
         {makrolar.map((m) => (
@@ -552,6 +576,15 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
           )
         )}
         <div className="flex-1" />
+        <input
+          value={suzgec}
+          onChange={(e) => setSuzgec(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && setSuzgec('')}
+          placeholder={t('Süz…')}
+          aria-label={t('Seri çıktıyı süz')}
+          title={t('Yalnızca bu metni içeren satırları göster')}
+          className={cn(GIRDI_SINIFI, 'h-5 w-28 px-1.5 font-mono text-[10.5px]', suzgec && 'border-accent-border')}
+        />
         <button
           type="button"
           disabled={gorunurSatirlar.length === 0}
@@ -566,8 +599,17 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
         <input
           ref={gondermeRef}
           value={mesaj}
-          onChange={(e) => setMesaj(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && gonder()}
+          onChange={(e) => {
+            gecmisKonumu.current = null
+            setMesaj(e.target.value)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') gonder()
+            else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+              e.preventDefault()
+              gecmisteGez(e.key === 'ArrowUp' ? -1 : 1)
+            }
+          }}
           disabled={!durum.open}
           placeholder={durum.open ? t('Gönderilecek veri...') : t('Bağlanmadan veri gönderilemez')}
           className={cn(GIRDI_SINIFI, 'min-w-0 flex-1 font-mono')}
