@@ -275,11 +275,11 @@ export const YARDIM_KONULARI_EN: YardimKonusu[] = [
           <Madde baslik="Semi-automatic">Writes files itself; still asks for things like deleting, renaming and installing libraries.</Madde>
           <Madde baslik="Fully automatic">Asks nothing. Changes can still be undone.</Madde>
         </Liste>
-        <Par>When the assistant finishes, the <Ad>Undo changes</Ad> link under the reply restores all file changes in that reply with one click. A snapshot of your project is also taken in <Ad>Version history</Ad> before the assistant works.</Par>
+        <Par>When the assistant finishes, the result card under the reply shows the changed files and whether the code compiled; its <Ad>Undo</Ad> button restores all file changes in that reply with one click. A snapshot of your project is also taken in <Ad>Version history</Ad> before the assistant works.</Par>
         <Baslik>Working with selected code</Baslik>
         <Par>When you select code with the mouse in the editor, a small toolbar appears above it: <Ad>Fix with AI</Ad> asks it to fix the selected code, <Ad>Explain</Ad> has it explain line by line what the code does, in beginner-friendly language (it doesn't change the code), and <Ad>Enter prompt</Ad> adds the selected code to the panel and lets you write your own request. In all three the prompt is prepared in the panel; you press <Tus>Enter</Tus> to send it.</Par>
         <Baslik>Knowledge base and hardware tools</Baslik>
-        <Par><Ad>Hardware and knowledge base</Ad> at the bottom of the panel shows the board information, library documentation and custom notes you can add that the assistant uses. The assistant can also read the open <Ad>Serial Monitor</Ad> output when needed (and send commands with your approval), check pin rules, and create and update the <Ad>Wiring Guide</Ad>.</Par>
+        <Par>The <Ad>Knowledge base</Ad> button above the message box shows the board information, library documentation and custom notes you can add that the assistant uses. The assistant can also read the open <Ad>Serial Monitor</Ad> output when needed (and send commands with your approval), check pin rules, and create and update the <Ad>Wiring Guide</Ad>.</Par>
         <Baslik>Context meter</Baslik>
         <Par>As the chat grows, the amount the model can remember fills up. The thin <Ad>Context</Ad> meter under the input box shows how full it is; if it nears full, you can shorten old messages with <Ad>Summarize history</Ad> or start a new chat.</Par>
         <Ipucu tur="dikkat">AI can make mistakes. Especially for board connections and power, read the code it produces before uploading; the pin check and the build give you extra assurance.</Ipucu>

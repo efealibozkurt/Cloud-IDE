@@ -4,6 +4,8 @@ import {
   ArrowUp,
   ChevronRight,
   Database,
+  FileCode2,
+  FileSearch,
   FolderOpen,
   History,
   ImagePlus,
@@ -40,6 +42,8 @@ import { RagSkillsModal } from './RagSkillsModal'
 import { BorderBeam } from '../ui/BorderBeam'
 import { Tus } from '../common/Tus'
 import cloudIcon from '../../assets/icon.png'
+import BoardThumb from '../common/BoardThumb'
+import { kartGorseli, kartRengi } from '../../utils/boardImages'
 import { useI18n, type TFonksiyonu } from '../../i18n'
 import { cn } from '../../utils/cn'
 
@@ -60,11 +64,21 @@ function dosyaBase64Oku(file: File): Promise<string> {
   })
 }
 
-const ORNEK_ISTEMLER: Array<{ metin: string; alt: string; ikon: 'simsek' | 'hata' | 'wifi' }> = [
-  { metin: 'Blink LED örneği oluştur', alt: 'Seçili kartın LED piniyle temel kod yaz', ikon: 'simsek' },
-  { metin: 'Bu derleme hatasını açıkla', alt: 'Hata nedenini bul ve düzeltme öner', ikon: 'hata' },
-  { metin: 'WiFi ile veri gönderen kod yaz', alt: 'Ağ bağlantısı ve veri gönderimi kur', ikon: 'wifi' }
-]
+type OneriTuru = 'simsek' | 'hata' | 'wifi' | 'kod'
+
+/** Boş sohbetteki öneriler: derleme hatası ve kartın Wi-Fi'li olup olmadığına göre değişir */
+function onerileriSec(hataVar: boolean, fqbn: string): Array<{ metin: string; ikon: OneriTuru }> {
+  const oneriler: Array<{ metin: string; ikon: OneriTuru }> = []
+  if (hataVar) oneriler.push({ metin: 'Derleme hatalarını düzelt', ikon: 'hata' })
+  oneriler.push({ metin: 'Bu kodun ne yaptığını açıkla', ikon: 'kod' })
+  oneriler.push({ metin: 'Dahili LED’i yarım saniyede bir yakıp söndür', ikon: 'simsek' })
+  oneriler.push(
+    /esp|deneyap/i.test(fqbn)
+      ? { metin: 'Wi-Fi’ye bağlanıp IP adresini seri porta yaz', ikon: 'wifi' }
+      : { metin: 'Bir butonla LED’i açıp kapat', ikon: 'simsek' }
+  )
+  return oneriler.slice(0, 3)
+}
 
 const IZIN_SECENEKLERI: Array<{ id: AgentPermissionMode; ad: string; aciklama: string }> = [
   { id: 'ask', ad: 'Onaylı', aciklama: 'Dosya yazmadan önce farkı gösterir ve onayınızı bekler' },
@@ -247,8 +261,13 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
   }
 
   const dosyaAc = (yol: string): void => {
+    // Onay kartı tam yol, sonuç kartı "sketch/dosya.ino" (ya da yalnızca sketch adı) verir
+    const son = '/' + yol.replace(/\\/g, '/').toLowerCase()
     for (const s of state.sketch.workspaceSketches) {
-      const f = s.files.find((x) => ayniDosyaMi(x.path, yol))
+      const f = s.files.find((x) => {
+        const tam = x.path.replace(/\\/g, '/').toLowerCase()
+        return ayniDosyaMi(x.path, yol) || tam.endsWith(son) || tam.endsWith(`${son}${son}.ino`)
+      })
       if (f) {
         void openFileInTab(f.path, f.name, f.isMainFile, s.folderPath)
         return
@@ -258,6 +277,11 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
 
   const geriAlinabilir = !agent.calisiyor
   const bos = agent.mesajlar.length === 0 && !agent.calisma
+  const oneriler = onerileriSec(
+    state.build.errors.some((e) => e.tur === 'error'),
+    state.arduinoCli.selectedFqbn ?? ''
+  )
+  const kartFoto = kartGorseli(kart, true)
 
   return (
     <aside className="flex h-full w-full flex-col overflow-hidden bg-surface" aria-label={t('Yapay zekâ asistanı')}>
@@ -289,20 +313,6 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
         <BaslikButonu baslik={t('Paneli kapat')} onClick={onClose}>
           <X className="h-3.5 w-3.5" strokeWidth={1.85} />
         </BaslikButonu>
-      </div>
-
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline bg-surface px-3 py-1.5 text-[11.5px] text-ink-muted">
-        <span className="truncate" title={kart?.fqbn}>
-          {kart ? kart.name : state.arduinoCli.selectedFqbn ?? t('Kart seçilmedi')}
-        </span>
-        <button
-          type="button"
-          onClick={() => setBeceriModaliAcik(true)}
-          className="inline-flex shrink-0 items-center gap-1 rounded-control px-1.5 py-0.5 text-[11px] font-medium text-accent-text transition-colors hover:bg-accent-soft"
-        >
-          <Database className="h-3 w-3" strokeWidth={1.8} />
-          <span>{t('Donanım ve bilgi tabanı')}</span>
-        </button>
       </div>
 
       {gecmisAcik ? (
@@ -375,58 +385,59 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
               </div>
             </div>
           ) : bos ? (
-            <div className="flex min-h-full flex-col items-center justify-center px-1 py-4 text-center">
-              <div className="relative mb-3 flex h-12 w-12 items-center justify-center">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-full blur-xl"
-                  style={{
-                    background:
-                      'radial-gradient(circle at 30% 50%, rgba(255, 138, 61, 0.24), transparent 58%), radial-gradient(circle at 72% 50%, rgba(14, 127, 196, 0.34), transparent 60%)'
-                  }}
-                />
-                <img src={cloudIcon} alt="" className="relative h-9 w-9 object-contain" draggable={false} />
+            <div className="flex min-h-full flex-col">
+              <div className="flex flex-1 flex-col items-center justify-center px-2 py-4 text-center">
+                {kartFoto ? (
+                  <BoardThumb src={kartFoto} genislik={156} alt={kart?.name ?? ''} />
+                ) : (
+                  <img src={cloudIcon} alt="" className="h-9 w-9 object-contain" draggable={false} />
+                )}
+                <h3 className="mt-3.5 font-display text-[18px] font-semibold leading-tight tracking-[-0.025em] text-ink">
+                  {t('Ne geliştirelim?')}
+                </h3>
+                <p className="mt-1.5 max-w-[270px] text-[12px] leading-relaxed text-ink-muted">
+                  {kart
+                    ? t('{kart} için kod yazar, derler ve hataları düzeltirim.', { kart: kart.name })
+                    : t('Dosyalarını okuyabilir, kodu düzenleyebilir, derleyip hataları düzeltebilirim.')}
+                </p>
               </div>
 
-              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-hairline bg-surface px-2.5 py-0.5 font-mono text-[11px] text-ink-muted">
-                <FolderOpen className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span className="truncate">{sketch.name}</span>
-              </span>
-
-              <h3 className="mt-2.5 font-display text-[19px] font-semibold leading-tight tracking-[-0.025em] text-ink">
-                {t('Ne geliştirelim?')}
-              </h3>
-              <p className="mt-1.5 max-w-[270px] text-[12px] leading-relaxed text-ink-muted">
-                {t('Dosyalarını okuyabilir, kodu düzenleyebilir, derleyip hataları düzeltebilirim.')}
-              </p>
-
-              <div className="mt-5 flex w-full flex-col gap-2">
-                {ORNEK_ISTEMLER.map((o) => (
-                  <button
-                    key={o.metin}
-                    type="button"
-                    onClick={() => {
-                      setGirdi(t(o.metin))
-                      requestAnimationFrame(() => girdiRef.current?.focus())
-                    }}
-                    className="group flex w-full items-center gap-3 rounded-panel border border-hairline bg-surface px-3 py-2.5 text-left transition-[border-color,background-color,transform] duration-150 hover:-translate-y-0.5 hover:border-strong hover:bg-elevated active:translate-y-0"
-                  >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-hairline bg-elevated text-accent-text transition-colors group-hover:border-accent-border group-hover:bg-accent-soft">
-                      <OneriIkon tur={o.ikon} />
-                    </span>
-                    <span className="min-w-0 flex-1 text-left">
-                      <span className="block truncate text-[12.5px] font-medium text-ink">{t(o.metin)}</span>
-                      <span className="mt-0.5 block truncate text-[11px] text-ink-muted">{t(o.alt)}</span>
-                    </span>
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-muted opacity-50 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:opacity-100" />
-                  </button>
+              <ul className="shrink-0 divide-y divide-hairline overflow-hidden rounded-panel border border-hairline">
+                {oneriler.map((o) => (
+                  <li key={o.metin}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGirdi(t(o.metin))
+                        requestAnimationFrame(() => girdiRef.current?.focus())
+                      }}
+                      className="group flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[12px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+                    >
+                      <span className={cn('shrink-0', o.ikon === 'hata' ? 'text-status-err' : 'text-accent-text')}>
+                        <OneriIkon tur={o.ikon} />
+                      </span>
+                      <span className="min-w-0 flex-1">{t(o.metin)}</span>
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-muted opacity-0 transition-opacity group-hover:opacity-100" />
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           ) : (
             <div className="flex min-w-0 flex-col gap-4">
-              {agent.mesajlar.map((m) => (
-                <MesajBaloncugu key={m.id} mesaj={m} onGeriAl={(id) => void agent.geriAl(id)} geriAlinabilir={geriAlinabilir} />
+              {agent.mesajlar.map((m, i) => (
+                <MesajBaloncugu
+                  key={m.id}
+                  mesaj={m}
+                  onGeriAl={(id) => void agent.geriAl(id)}
+                  geriAlinabilir={geriAlinabilir}
+                  onDosyaAc={dosyaAc}
+                  onDuzelt={
+                    i === agent.mesajlar.length - 1 && !agent.calisiyor
+                      ? () => void agent.gonder(t('Derleme hatasını düzelt'), null, [])
+                      : undefined
+                  }
+                />
               ))}
               {agent.calisma && <CanliGorunum calisma={agent.calisma} />}
               {agent.calisma?.onay && <ApprovalCard onay={agent.calisma.onay} onCevap={agent.onayCevapla} onDosyaAc={dosyaAc} />}
@@ -458,6 +469,28 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
         >
           <BorderBeam active={agent.calisiyor} duration={3} borderWidth={1.5} />
           <div className="relative z-10 rounded-[inherit]">
+            {/* Asistanın neyin üzerinde çalışacağı: kart, açık dosya, bilgi tabanı */}
+            <div className="flex min-w-0 items-center gap-2 border-b border-hairline py-1 pl-2.5 pr-1.5 text-[11px] text-ink-muted">
+              <span className="flex min-w-0 items-center gap-1.5" title={kart?.fqbn}>
+                <BoardThumb src={kartGorseli(kart)} renk={kartRengi(kart)} genislik={22} />
+                <span className={cn('truncate', kart && 'text-ink-secondary')}>{kart?.name ?? t('Kart seçilmedi')}</span>
+              </span>
+              {baglam.aktifDosyaAdi && (
+                <span className="flex min-w-0 items-center gap-1 border-l border-hairline pl-2">
+                  <FileCode2 className="h-3 w-3 shrink-0" strokeWidth={1.8} />
+                  <span className="truncate font-mono">{baglam.aktifDosyaAdi}</span>
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setBeceriModaliAcik(true)}
+                title={t('Donanım ve bilgi tabanı')}
+                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-control px-1.5 py-0.5 font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+              >
+                <Database className="h-3 w-3" strokeWidth={1.8} />
+                {t('Bilgi tabanı')}
+              </button>
+            </div>
             {(ek || gorseller.length > 0) && (
               <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-2.5">
                 {ek && (
@@ -529,15 +562,15 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
                   gonder()
                 }
               }}
-              rows={3}
+              rows={2}
               placeholder={
                 !sketch
                   ? t('Ne yapmak istediğini yaz, proje senin için oluşturulsun')
                   : ek
                     ? t('Bu kodla ne yapılsın?')
-                    : t('Ne yapmak istiyorsun? Örn. LED’i 500 ms aralıkla yakıp söndür')
+                    : t('Ne yapmak istiyorsun?')
               }
-              className="max-h-44 min-h-[68px] w-full resize-none bg-transparent px-3 pb-1 pt-2.5 text-[12.5px] leading-relaxed text-ink outline-none placeholder:text-ink-muted"
+              className="max-h-44 min-h-[52px] w-full resize-none bg-transparent px-3 pb-1 pt-2.5 text-[12.5px] leading-relaxed text-ink outline-none placeholder:text-ink-muted"
             />
 
             <div className="flex items-center justify-end gap-1 px-2 pb-2">
@@ -621,13 +654,8 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
             </div>
           </div>
         </div>
-        {agent.calisiyor && (
-          <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[11px] text-ink-muted">
-            <span>{t('Esc ile durdurabilirsin')}</span>
-          </div>
-        )}
         <p className="mt-1.5 px-1 text-center text-[11px] text-ink-muted">
-          {t('Yapay zekâ hata yapabilir. Kodu ve bağlantıları kontrol edin.')}
+          {agent.calisiyor ? t('Esc ile durdurabilirsin') : t('Yapay zekâ hata yapabilir. Kodu ve bağlantıları kontrol edin.')}
         </p>
       </div>
 
@@ -646,7 +674,8 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
   )
 }
 
-function OneriIkon({ tur }: { tur: 'simsek' | 'hata' | 'wifi' }): ReactElement {
+function OneriIkon({ tur }: { tur: OneriTuru }): ReactElement {
+  if (tur === 'kod') return <FileSearch className="h-3.5 w-3.5" strokeWidth={1.85} />
   if (tur === 'simsek') return <Zap className="h-3.5 w-3.5" strokeWidth={1.85} />
   if (tur === 'hata') return <AlertCircle className="h-3.5 w-3.5" strokeWidth={1.85} />
   return <Wifi className="h-3.5 w-3.5" strokeWidth={1.85} />

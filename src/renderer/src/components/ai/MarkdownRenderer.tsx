@@ -2,6 +2,7 @@ import { useState, useMemo, type ReactElement } from 'react'
 import { Check, Copy } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { useT } from '../../i18n'
 
 interface MarkdownRendererProps {
   content: string
@@ -44,7 +45,7 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps): ReactEleme
             </h1>
           ),
           h2: ({ children }) => (
-            <h2 className="mb-1 mt-2.5 text-[13px] font-semibold text-accent-text">{children}</h2>
+            <h2 className="mb-1 mt-2.5 text-[13px] font-semibold text-ink">{children}</h2>
           ),
           h3: ({ children }) => (
             <h3 className="mb-1 mt-2 text-[12px] font-semibold text-ink">{children}</h3>
@@ -101,7 +102,7 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps): ReactEleme
             if (inline) {
               return (
                 <code
-                  className="rounded-[4px] border border-accent-border bg-accent-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-accent-text"
+                  className="rounded-[4px] bg-hover px-1 py-px font-mono text-[11.5px] text-ink"
                   {...props}
                 >
                   {children}
@@ -119,7 +120,19 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps): ReactEleme
   )
 }
 
+const DIL_ADLARI: Record<string, string> = {
+  cpp: 'C++',
+  c: 'C',
+  ino: 'Arduino',
+  arduino: 'Arduino',
+  json: 'JSON',
+  python: 'Python',
+  bash: 'Terminal',
+  sh: 'Terminal'
+}
+
 function ChatCodeBlock({ language, code }: { language: string; code: string }): ReactElement {
+  const t = useT()
   const [kopyalandi, setKopyalandi] = useState(false)
 
   const kopyala = async (): Promise<void> => {
@@ -135,23 +148,24 @@ function ChatCodeBlock({ language, code }: { language: string; code: string }): 
   return (
     <div className="my-2.5 overflow-hidden rounded-panel border border-hairline bg-codeblock">
       <div className="flex items-center justify-between border-b border-hairline bg-chrome px-2.5 py-1 text-[11px] text-ink-muted">
-        <span className="font-mono font-medium uppercase tracking-wider tabular-nums">
-          {language} · {code.split('\n').length}
+        <span className="flex items-baseline gap-2 tabular-nums">
+          <span className="font-medium text-ink-secondary">{DIL_ADLARI[language] ?? language}</span>
+          {t('{n} satır', { n: code.split('\n').length })}
         </span>
         <button
           type="button"
           onClick={() => void kopyala()}
-          className="inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-surface px-1.5 py-0.5 text-[11px] font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+          className="inline-flex items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-[11px] font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
         >
           {kopyalandi ? (
             <>
               <Check className="h-3 w-3 text-status-ok" strokeWidth={2.4} />
-              <span className="text-status-ok">Kopyalandı</span>
+              <span className="text-status-ok">{t('Kopyalandı')}</span>
             </>
           ) : (
             <>
               <Copy className="h-3 w-3" strokeWidth={1.75} />
-              <span>Kopyala</span>
+              <span>{t('Kopyala')}</span>
             </>
           )}
         </button>

@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from 'react'
-import { Check, ChevronDown, ChevronRight, Circle, Loader2, RotateCcw } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Circle, FileCode2, Loader2, RotateCcw, Wrench, X } from 'lucide-react'
 import type { AgentToolStep, ChatMessage } from '@shared/types'
 import type { CanliAdim, CanliCalisma } from '../../state/AgentContext'
 import { MarkdownRenderer } from './MarkdownRenderer'
@@ -20,17 +20,29 @@ function Nokta({ durum }: { durum: 'calisiyor' | 'tamam' | 'hata' }): ReactEleme
   if (durum === 'calisiyor') {
     return <Loader2 className="h-3 w-3 shrink-0 animate-spin text-accent-text" />
   }
-  return <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', durum === 'tamam' ? 'bg-status-ok' : 'bg-status-err')} />
+  return durum === 'tamam' ? (
+    <Check className="h-3 w-3 shrink-0 text-status-ok" strokeWidth={2.6} />
+  ) : (
+    <X className="h-3 w-3 shrink-0 text-status-err" strokeWidth={2.6} />
+  )
+}
+
+/** "Düzenlendi: demo/demo.ino" etiketini eylem ve hedef olarak ayırır */
+function etiketAyir(label: string): [string, string | null] {
+  const i = label.indexOf(': ')
+  return i > 0 ? [label.slice(0, i), label.slice(i + 2)] : [label, null]
 }
 
 function AdimSatiri({ label, durum, detail }: { label: string; durum: 'calisiyor' | 'tamam' | 'hata'; detail?: string }): ReactElement {
+  const [eylem, hedef] = etiketAyir(label)
   return (
     <li className="flex min-w-0 items-center gap-2 py-0.5 text-[11.5px] text-ink-muted">
       <span className="flex w-3.5 justify-center">
         <Nokta durum={durum} />
       </span>
-      <span className={cn('min-w-0 flex-1 truncate', durum === 'hata' ? 'text-status-err' : 'text-ink-secondary')} title={label}>
-        {label}
+      <span className={cn('min-w-0 flex-1 truncate', durum === 'hata' ? 'text-status-err' : 'text-ink-muted')} title={label}>
+        {eylem}
+        {hedef && <span className={cn('ml-1.5 font-mono text-[11px]', durum !== 'hata' && 'text-ink-secondary')}>{hedef}</span>}
       </span>
       {detail && <span className="shrink-0 font-mono text-[11px] text-ink-muted">{detail}</span>}
     </li>
@@ -41,11 +53,6 @@ function AdimOzeti({ adimlar }: { adimlar: AgentToolStep[] }): ReactElement | nu
   const t = useT()
   const [acik, setAcik] = useState(false)
   if (adimlar.length === 0) return null
-  const yazma = adimlar.filter((a) => YAZMA_ARACLARI.has(a.name) && a.ok).length
-  const hata = adimlar.filter((a) => !a.ok).length
-  const ozet = [t('{n} adım', { n: adimlar.length }), yazma ? t('{n} dosya değişti', { n: yazma }) : null, hata ? t('{n} hata', { n: hata }) : null]
-    .filter(Boolean)
-    .join(' · ')
   return (
     <div className="mb-2 text-[11.5px]">
       <button
@@ -55,7 +62,7 @@ function AdimOzeti({ adimlar }: { adimlar: AgentToolStep[] }): ReactElement | nu
         aria-expanded={acik}
       >
         {acik ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-        <span>{acik ? t('Adımları gizle') : ozet}</span>
+        <span>{acik ? t('Adımları gizle') : t('{n} adım', { n: adimlar.length })}</span>
       </button>
       {acik && (
         <ul className="mt-1.5 border-l border-hairline pl-2.5">
@@ -68,17 +75,108 @@ function AdimOzeti({ adimlar }: { adimlar: AgentToolStep[] }): ReactElement | nu
   )
 }
 
+/** Bir yanıtın projede bıraktığı iz: değişen dosyalar ve son derleme/yükleme sonucu */
+function sonucCikar(adimlar: AgentToolStep[]): { dosyalar: Array<[string, string]>; derleme: { ok: boolean; yukleme: boolean } | null } {
+  const dosyalar = new Map<string, string>()
+  let derleme: { ok: boolean; yukleme: boolean } | null = null
+  for (const a of adimlar) {
+    if (YAZMA_ARACLARI.has(a.name) && a.ok) {
+      const [eylem, hedef] = etiketAyir(a.label)
+      if (hedef) dosyalar.set(hedef, eylem)
+      derleme = null // sonradan değişen kod için eski sonuç geçersiz
+    } else if (a.name === 'compile') {
+      derleme = { ok: a.ok, yukleme: false }
+    } else if (a.name === 'upload' || a.name === 'ota_upload') {
+      derleme = { ok: a.ok, yukleme: true }
+    }
+  }
+  return { dosyalar: [...dosyalar], derleme }
+}
+
+const KART_DUGMESI =
+  'inline-flex items-center gap-1 rounded-control px-1.5 py-0.5 font-medium text-ink-secondary transition-colors hover:enabled:bg-hover hover:enabled:text-ink disabled:cursor-not-allowed disabled:opacity-45'
+
+function SonucKarti({ mesaj, onGeriAl, geriAlinabilir, onDosyaAc, onDuzelt }: MesajProps): ReactElement | null {
+  const t = useT()
+  const { dosyalar, derleme } = sonucCikar(mesaj.toolSteps ?? [])
+  if (dosyalar.length === 0 && !derleme && !mesaj.checkpointId) return null
+  const sonuc = mesaj.undone ? null : derleme
+  const altSatir = sonuc || mesaj.checkpointId
+
+  return (
+    <div className="mt-2.5 divide-y divide-hairline overflow-hidden rounded-panel border border-hairline bg-elevated text-[11.5px]">
+      {dosyalar.map(([yol, eylem]) => (
+        <button
+          key={yol}
+          type="button"
+          onClick={() => onDosyaAc(yol)}
+          title={t('{ad} dosyasını aç', { ad: yol })}
+          className="flex w-full min-w-0 items-center gap-2 px-2.5 py-1.5 text-left transition-colors hover:bg-hover"
+        >
+          <FileCode2 className="h-3.5 w-3.5 shrink-0 text-ink-muted" strokeWidth={1.8} />
+          <span className={cn('min-w-0 flex-1 truncate font-mono text-[11px] text-ink', mesaj.undone && 'line-through opacity-60')}>
+            {yol.slice(yol.lastIndexOf('/') + 1)}
+          </span>
+          <span className="shrink-0 text-ink-muted">{eylem}</span>
+        </button>
+      ))}
+      {altSatir && (
+        <div
+          className={cn(
+            'flex min-h-[30px] flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1',
+            sonuc && (sonuc.ok ? 'bg-status-ok-soft' : 'bg-status-err-soft')
+          )}
+        >
+          {sonuc && (
+            <span className={cn('inline-flex items-center gap-1.5 font-semibold', sonuc.ok ? 'text-status-ok' : 'text-status-err')}>
+              <Nokta durum={sonuc.ok ? 'tamam' : 'hata'} />
+              {sonuc.yukleme ? (sonuc.ok ? t('Karta yüklendi') : t('Yüklenemedi')) : sonuc.ok ? t('Derlendi') : t('Derlenemedi')}
+            </span>
+          )}
+          <span className="ml-auto inline-flex items-center gap-0.5">
+            {sonuc && !sonuc.ok && onDuzelt && (
+              <button type="button" onClick={onDuzelt} className={KART_DUGMESI}>
+                <Wrench className="h-3 w-3" />
+                {t('Hatayı düzelt')}
+              </button>
+            )}
+            {mesaj.checkpointId &&
+              (mesaj.undone ? (
+                <span className="text-ink-muted">{t('Değişiklikler geri alındı')}</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onGeriAl(mesaj.id)}
+                  disabled={!geriAlinabilir}
+                  className={KART_DUGMESI}
+                  title={t('Bu yanıttaki tüm dosya değişikliklerini geri al')}
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  {t('Geri al')}
+                </button>
+              ))}
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 interface MesajProps {
   mesaj: ChatMessage
   onGeriAl: (mesajId: string) => void
   geriAlinabilir: boolean
+  onDosyaAc: (yol: string) => void
+  /** Yalnızca son yanıtta verilir: başarısız derlemeyi asistana düzelttirir */
+  onDuzelt?: () => void
 }
 
-export function MesajBaloncugu({ mesaj, onGeriAl, geriAlinabilir }: MesajProps): ReactElement {
+export function MesajBaloncugu(props: MesajProps): ReactElement {
+  const { mesaj } = props
   const t = useT()
   if (mesaj.rol === 'kullanici') {
     return (
-      <div className="ml-6 min-w-0 rounded-panel border border-hairline bg-elevated px-3 py-2 text-[12.5px] leading-relaxed text-ink [overflow-wrap:anywhere]">
+      <div className="ml-auto w-fit min-w-0 max-w-[88%] rounded-[10px] rounded-br-[3px] border border-accent-border bg-accent-soft px-3 py-2 text-[12.5px] leading-relaxed text-ink [overflow-wrap:anywhere] [&_p]:text-ink">
         {mesaj.images && mesaj.images.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5">
             {mesaj.images.map((img, i) => (
@@ -103,24 +201,7 @@ export function MesajBaloncugu({ mesaj, onGeriAl, geriAlinabilir }: MesajProps):
       <div className={mesaj.isError ? 'rounded-control border border-status-err bg-status-err-soft px-3 py-2' : ''}>
         <MarkdownRenderer content={mesaj.metin} />
       </div>
-      {mesaj.checkpointId && (
-        <div className="mt-2 text-[11.5px]">
-          {mesaj.undone ? (
-            <span className="text-ink-muted">{t('Değişiklikler geri alındı')}</span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onGeriAl(mesaj.id)}
-              disabled={!geriAlinabilir}
-              className="inline-flex items-center gap-1 font-medium text-ink-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
-              title={t('Bu yanıttaki tüm dosya değişikliklerini geri al')}
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>{t('Değişiklikleri geri al')}</span>
-            </button>
-          )}
-        </div>
-      )}
+      <SonucKarti {...props} />
     </div>
   )
 }
@@ -171,7 +252,7 @@ export function CanliGorunum({ calisma }: { calisma: CanliCalisma }): ReactEleme
             aria-expanded={dusunceAcik}
           >
             {dusunceAcik ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-            <span>{dusunceAcik ? t('Düşünceyi gizle') : t('Düşünüyor…')}</span>
+            <span>{dusunceAcik ? t('Düşünceyi gizle') : calisma.metin ? t('Düşünceyi göster') : t('Düşünüyor…')}</span>
           </button>
           {dusunceAcik && (
             <p className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap border-l-2 border-hairline pl-3 text-[11px] leading-relaxed text-ink-muted">
@@ -181,7 +262,10 @@ export function CanliGorunum({ calisma }: { calisma: CanliCalisma }): ReactEleme
         </div>
       )}
       {calisma.metin && <MarkdownRenderer content={calisma.metin} />}
-      <p className={cn('mt-1.5 text-[11px]', calisma.uyari ? 'text-status-warn' : 'text-ink-muted')}>{calisma.durum}</p>
+      <p className={cn('mt-2 flex items-center gap-2 text-[11px]', calisma.uyari ? 'text-status-warn' : 'text-ink-muted')}>
+        <span className={cn('h-1.5 w-1.5 shrink-0 animate-pulse rounded-full', calisma.uyari ? 'bg-status-warn' : 'bg-accent-text')} aria-hidden="true" />
+        {calisma.durum}
+      </p>
     </div>
   )
 }

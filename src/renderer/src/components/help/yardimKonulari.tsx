@@ -342,11 +342,11 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
           <Madde baslik="Yarı otomatik">Dosyaları kendi yazar; silme, yeniden adlandırma ve kütüphane kurma gibi işleri yine sorar.</Madde>
           <Madde baslik="Tam otomatik">Hiçbir şey sormaz. Yine de değişiklikler geri alınabilir.</Madde>
         </Liste>
-        <Par>Asistan işini bitirince yanıtın altındaki <Ad>Değişiklikleri geri al</Ad> bağlantısıyla o yanıttaki tüm dosya değişikliklerini tek tıkla eski haline döndürebilirsiniz. Ayrıca asistan çalışmadan önce projenizin anlık görüntüsü <Ad>Sürüm geçmişi</Ad>ne de alınır.</Par>
+        <Par>Asistan işini bitirince yanıtın altındaki sonuç kartında değişen dosyaları ve kodun derlenip derlenmediğini görürsünüz; karttaki <Ad>Geri al</Ad> düğmesiyle o yanıttaki tüm dosya değişikliklerini tek tıkla eski haline döndürebilirsiniz. Ayrıca asistan çalışmadan önce projenizin anlık görüntüsü <Ad>Sürüm geçmişi</Ad>ne de alınır.</Par>
         <Baslik>Seçili kodla çalışma</Baslik>
         <Par>Editörde bir kodu fare ile seçince üstünde küçük bir araç çubuğu çıkar: <Ad>AI ile Düzelt</Ad> seçili kodu düzeltmesini ister, <Ad>Açıkla</Ad> ne yaptığını satır satır, yeni başlayanlara uygun Türkçe anlattırır (kodu değiştirmez), <Ad>Prompt Gir</Ad> seçili kodu panele ekleyip kendi isteğinizi yazmanızı sağlar. Üçünde de istem panele hazırlanır; göndermek için <Tus>Enter</Tus>'a basarsınız.</Par>
         <Baslik>Bilgi tabanı ve donanım araçları</Baslik>
-        <Par>Panel altındaki <Ad>Donanım ve bilgi tabanı</Ad>, asistanın kullandığı kart bilgilerini, kütüphane belgelerini ve sizin ekleyebileceğiniz özel notları gösterir. Ayrıca asistan gerektiğinde açık <Ad>Seri Monitör</Ad> çıktısını okuyabilir (onayınızla komut gönderebilir), pin kurallarını denetleyebilir ve <Ad>Bağlantı Kılavuzu</Ad>nu oluşturup güncelleyebilir.</Par>
+        <Par>Yazı kutusunun üstündeki <Ad>Bilgi tabanı</Ad> düğmesi, asistanın kullandığı kart bilgilerini, kütüphane belgelerini ve sizin ekleyebileceğiniz özel notları gösterir. Ayrıca asistan gerektiğinde açık <Ad>Seri Monitör</Ad> çıktısını okuyabilir (onayınızla komut gönderebilir), pin kurallarını denetleyebilir ve <Ad>Bağlantı Kılavuzu</Ad>nu oluşturup güncelleyebilir.</Par>
         <Baslik>Bağlam göstergesi</Baslik>
         <Par>Sohbet uzadıkça modelin hatırlayabildiği miktar dolar. Giriş kutusu altındaki ince <Ad>Bağlam</Ad> göstergesi doluluğu gösterir; dolmaya yaklaşırsa <Ad>Geçmişi özetle</Ad> ile eski mesajları kısaltabilir veya yeni sohbet başlatabilirsiniz.</Par>
         <Ipucu tur="dikkat">Yapay zekâ hata yapabilir. Özellikle kart bağlantıları ve güç konusunda ürettiği kodu yüklemeden önce okuyun; pin denetimi ve derleme size ek güvence sağlar.</Ipucu>
