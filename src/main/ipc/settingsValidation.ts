@@ -70,6 +70,7 @@ const DOGRULAYICILAR: { [K in keyof AppSettings]?: Dogrulayici } = {
   customAiProviders: ozelSaglayicilarGecerli,
   agentPermissionMode: (v) => v === 'ask' || v === 'auto-edit' || v === 'full-auto',
   agentAutoCompile: (v) => typeof v === 'boolean',
+  gizliBilgiKorumasi: (v) => typeof v === 'boolean',
   localToolMode: (v) => v === 'auto' || v === 'native' || v === 'text',
   historyAutoSnapshot: (v) => typeof v === 'boolean',
   historyMaxAuto: (v) => sayiMi(v, 10, 500),

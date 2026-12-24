@@ -43,6 +43,8 @@ export interface ResolvedProvider {
   apiKey: string
   model: string
   isLocal: boolean
+  /** true ise parola ve anahtarlar istekte yer tutucuya çevrilir, yanıtta geri açılır */
+  gizliKoruma?: boolean
 }
 
 export interface ChatRequest {

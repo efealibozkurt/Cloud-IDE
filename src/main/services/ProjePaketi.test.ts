@@ -66,6 +66,24 @@ describe('proje paketi', () => {
     expect(readFileSync(join(hedef, 'Led.ino'), 'utf8')).toContain('setup')
   })
 
+  it('paylaşılan pakette Wi-Fi şifresi kalmaz: güncel dosyada da geçmişteki halinde de', async () => {
+    const p = join(kok, 'kaynak', 'Wifi')
+    mkdirSync(p, { recursive: true })
+    writeFileSync(join(p, 'Wifi.ino'), 'const char* password = "eskiSifre99";\n')
+    const h = new HistoryService()
+    await h.commit(p, 'ilk')
+    writeFileSync(join(p, 'Wifi.ino'), 'const char* password = "yeniSifre99";\n')
+    await h.commit(p, 'ikinci')
+
+    const hedef = projePaketiniAc(projeyiPaketle(p), join(kok, 'hedef'))
+    expect(readFileSync(join(hedef, 'Wifi.ino'), 'utf8')).toBe('const char* password = "GIZLI_BILGI";\n')
+    const l = await new HistoryService().list(hedef)
+    await new HistoryService().restore(hedef, l.surumler[1].id)
+    expect(readFileSync(join(hedef, 'Wifi.ino'), 'utf8')).toBe('const char* password = "GIZLI_BILGI";\n')
+    // kaynak projeye dokunulmaz
+    expect(readFileSync(join(p, 'Wifi.ino'), 'utf8')).toContain('yeniSifre99')
+  })
+
   it('aynı adlı proje varsa yeni klasör açar ve ana .ino ile geçmişi yeniden adlandırır', async () => {
     const p = await projeKur('Led')
     const paket = projeyiPaketle(p)

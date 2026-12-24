@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'fs'
 import { basename, extname, join, resolve, sep } from 'path'
-import { deflateRawSync, inflateRawSync } from 'zlib'
+import { createHash } from 'crypto'
+import { deflateRawSync, gunzipSync, gzipSync, inflateRawSync } from 'zlib'
+import { disaAktarimTemizleyici } from '@shared/gizliBilgi'
 
 /**
  * Proje paketi: bir sketch klasörünü (kaynak dosyalar + `.history` sürüm geçmişi) tek bir .zip'e
@@ -200,7 +202,39 @@ export function projeyiPaketle(projeKlasoru: string): Buffer {
     }
   }
   if (!girdiler.some((g) => g.ad.toLowerCase().endsWith('.ino'))) throw new Error('Pakete eklenecek bir .ino dosyası bulunamadı')
-  return zipYaz(girdiler)
+  return zipYaz(gizliBilgileriCikar(girdiler))
+}
+
+/**
+ * Paylaşılan pakette Wi-Fi şifresi ve anahtar kalmasın: kaynak dosyalar ve geçmişteki eski halleri
+ * temizlenir. Geçmiş içerikleri adını özetinden aldığı için değişenlerin kayıtları da güncellenir.
+ */
+function gizliBilgileriCikar(girdiler: ZipGirdisi[]): ZipGirdisi[] {
+  const nesneMi = (ad: string): boolean => ad.includes('/.history/objects/')
+  const kaydiMi = (ad: string): boolean => ad.includes('/.history/')
+  const ac = (g: ZipGirdisi): string => (nesneMi(g.ad) ? gunzipSync(g.veri) : g.veri).toString('utf8')
+  const temizle = disaAktarimTemizleyici(girdiler.filter((g) => nesneMi(g.ad) || !kaydiMi(g.ad)).map(ac))
+
+  const yeniKimlik = new Map<string, string>()
+  const sonuc = girdiler.map((g) => {
+    if (kaydiMi(g.ad) && !nesneMi(g.ad)) return g
+    const eski = ac(g)
+    const yeni = temizle(eski)
+    if (yeni === eski) return g
+    if (!nesneMi(g.ad)) return { ad: g.ad, veri: Buffer.from(yeni, 'utf8') }
+    const icerik = Buffer.from(yeni, 'utf8')
+    const sha = createHash('sha256').update(icerik).digest('hex')
+    yeniKimlik.set(basename(g.ad), sha)
+    return { ad: g.ad.replace(/[^/]+$/, sha), veri: gzipSync(icerik) }
+  })
+  if (yeniKimlik.size === 0) return sonuc
+  return sonuc.map((g) => {
+    if (!g.ad.includes('/.history/commits/')) return g
+    const kayit = JSON.parse(g.veri.toString('utf8')) as { dosyalar?: Record<string, string> }
+    if (!kayit.dosyalar) return g
+    kayit.dosyalar = Object.fromEntries(Object.entries(kayit.dosyalar).map(([ad, sha]) => [ad, yeniKimlik.get(sha) ?? sha]))
+    return { ad: g.ad, veri: Buffer.from(JSON.stringify(kayit)) }
+  })
 }
 
 function benzersizKlasor(ust: string, ad: string): string {

@@ -18,6 +18,7 @@ import SablonSihirbazi from './components/sketch/SablonSihirbazi'
 import BellekHaritasiModal from './components/build/BellekHaritasiModal'
 import ModulEkleModal from './components/build/ModulEkleModal'
 import OtaModal from './components/ota/OtaModal'
+import AraclarKatmani from './components/tools/AraclarKatmani'
 import { TurOtomatikBaslat, YardimProvider } from './state/HelpContext'
 import DilSecimi from './components/common/DilSecimi'
 import { dilSecilmisMi, cevir } from './i18n'
@@ -354,6 +355,7 @@ function AppShell(): ReactElement {
           />
         )}
         {templatesOpen && <SablonSihirbazi onKapat={() => setTemplatesOpen(false)} />}
+        <AraclarKatmani />
         {bellekOpen && <BellekHaritasiModal onClose={() => setBellekOpen(false)} />}
         {modulOpen && <ModulEkleModal kullanilanPinler={[]} onClose={() => setModulOpen(false)} />}
         {otaOpen && (

@@ -1,3 +1,4 @@
+import { akisAcici, gizliMaskeOlustur, gizliyiGeriAc } from '@shared/gizliBilgi'
 import type { AIProviderId, BuiltinAIProviderId, CustomAIProviderId } from '@shared/types'
 import { isCustomProvider, isLocalProvider, isLoopbackUrl } from '@shared/types'
 import type { SecretsService } from '../SecretsService'
@@ -82,6 +83,11 @@ export function saglayiciTuru(id: AIProviderId): ProviderKind {
   return 'openai'
 }
 
+/** Ayar hiç yazılmadıysa koruma açıktır */
+function gizliKorumaAcik(settings: SettingsService): boolean {
+  return settings.get('gizliBilgiKorumasi') !== false
+}
+
 export function resolveProvider(
   id: AIProviderId,
   model: string | undefined,
@@ -123,7 +129,7 @@ export function resolveProvider(
     )
   }
 
-  return { id, kind, baseUrl, apiKey: apiKey.trim(), model: secilenModel, isLocal: yerel }
+  return { id, kind, baseUrl, apiKey: apiKey.trim(), model: secilenModel, isLocal: yerel, gizliKoruma: !yerel && gizliKorumaAcik(settings) }
 }
 
 /** Kullanıcının eklediği sağlayıcı: her zaman OpenAI uyumlu; adres tanımından gelir */
@@ -148,7 +154,15 @@ function ozelSaglayiciyiCozumle(
   if (!secilenModel) {
     throw new ProviderError(`${tanim.name} için model seçilmedi.`, { kind: 'bad_request' })
   }
-  return { id, kind: 'openai', baseUrl: openAiTabanAdresiniDuzelt(tanim.baseUrl), apiKey, model: secilenModel, isLocal: yerel }
+  return {
+    id,
+    kind: 'openai',
+    baseUrl: openAiTabanAdresiniDuzelt(tanim.baseUrl),
+    apiKey,
+    model: secilenModel,
+    isLocal: yerel,
+    gizliKoruma: !yerel && gizliKorumaAcik(settings)
+  }
 }
 
 // ────────────────────────────────────────────────────────────────────────
@@ -1119,6 +1133,83 @@ async function* ollamaAkisi(p: ResolvedProvider, req: ChatRequest, sinyal: Abort
 // ────────────────────────────────────────────────────────────────────────
 
 export function streamChat(p: ResolvedProvider, req: ChatRequest, sinyal: AbortSignal): AsyncGenerator<StreamEvent> {
+  return p.gizliKoruma ? gizliAkis(p, req, sinyal) : hamAkis(p, req, sinyal)
+}
+
+const GIZLI_NOTU =
+  '\n\nMetindeki <GIZLI_…> yer tutucuları kullanıcının gizlenmiş parola/anahtarlarıdır: koda aynen yaz, değiştirme ve değerini sorma.'
+
+/** Nesne/dizi içindeki tüm metinlere uygular */
+function metinleriDonustur<T>(deger: T, f: (s: string) => string): T {
+  if (typeof deger === 'string') return f(deger) as T
+  if (Array.isArray(deger)) return deger.map((d) => metinleriDonustur(d, f)) as T
+  if (deger && typeof deger === 'object') {
+    return Object.fromEntries(Object.entries(deger).map(([k, v]) => [k, metinleriDonustur(v, f)])) as T
+  }
+  return deger
+}
+
+function istekMetinleri(req: ChatRequest): string[] {
+  const metinler = [req.system, req.systemDynamic ?? '']
+  const topla = (s: string): string => {
+    metinler.push(s)
+    return s
+  }
+  for (const m of req.messages) {
+    topla(m.content)
+    if (m.role === 'assistant') {
+      if (m.reasoning) topla(m.reasoning)
+      for (const c of m.toolCalls ?? []) metinleriDonustur(c.args, topla)
+    }
+  }
+  return metinler
+}
+
+/** Parola ve anahtarlar sağlayıcıya gitmez: istekte maskelenir, yanıtta (araç argümanları dahil) geri açılır */
+async function* gizliAkis(p: ResolvedProvider, req: ChatRequest, sinyal: AbortSignal): AsyncGenerator<StreamEvent> {
+  const maske = gizliMaskeOlustur(istekMetinleri(req))
+  const f = maske.maskele
+  const temiz: ChatRequest = maske.sayi
+    ? {
+        ...req,
+        system: f(req.system) + GIZLI_NOTU,
+        systemDynamic: req.systemDynamic && f(req.systemDynamic),
+        messages: req.messages.map((m) =>
+          m.role === 'assistant'
+            ? {
+                ...m,
+                content: f(m.content),
+                reasoning: m.reasoning && f(m.reasoning),
+                toolCalls: m.toolCalls?.map((c) => ({ ...c, args: metinleriDonustur(c.args, f) }))
+              }
+            : { ...m, content: f(m.content) }
+        )
+      }
+    : req
+  const metin = akisAcici()
+  const dusunce = akisAcici()
+  const kalanlar = function* (): Generator<StreamEvent> {
+    const d = dusunce.bosalt()
+    if (d) yield { type: 'reasoning', delta: d }
+    const m = metin.bosalt()
+    if (m) yield { type: 'text', delta: m }
+  }
+  for await (const ev of hamAkis(p, temiz, sinyal)) {
+    if (ev.type === 'text' || ev.type === 'reasoning') {
+      const delta = (ev.type === 'text' ? metin : dusunce).isle(ev.delta)
+      if (delta) yield { type: ev.type, delta }
+    } else if (ev.type === 'tool_calls') {
+      yield* kalanlar()
+      yield { type: 'tool_calls', calls: ev.calls.map((c) => ({ ...c, args: metinleriDonustur(c.args, gizliyiGeriAc) })) }
+    } else {
+      yield* kalanlar()
+      yield ev
+    }
+  }
+  yield* kalanlar()
+}
+
+function hamAkis(p: ResolvedProvider, req: ChatRequest, sinyal: AbortSignal): AsyncGenerator<StreamEvent> {
   switch (p.kind) {
     case 'anthropic':
       return anthropicAkisi(p, req, sinyal)

@@ -1,3 +1,4 @@
+import AracMenusu from '../tools/AracMenusu'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
@@ -283,6 +284,7 @@ function TopBar({
         <div data-tur="kart" className="flex min-w-[100px] max-w-[220px] shrink items-center gap-0.5">
           <BoardPicker boards={kartlar} value={selectedFqbn} disabled={busy || !status?.found} onChange={selectFqbn} />
           <KartAyarlari />
+          <AracMenusu />
         </div>
 
         <span role="separator" aria-orientation="vertical" className="mx-0.5 h-4 w-px shrink-0 bg-hairline" />

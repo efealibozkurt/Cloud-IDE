@@ -111,6 +111,7 @@ function SettingsModal({ onClose }: SettingsModalProps): ReactElement {
   const [gecmisLimit, setGecmisLimit] = useState(ayarlar?.historyMaxAuto ?? 50)
   const [guncellemeDenetimi, setGuncellemeDenetimi] = useState(ayarlar?.autoUpdateCheck ?? true)
   const [otoDerleme, setOtoDerleme] = useState(ayarlar?.agentAutoCompile ?? true)
+  const [gizliKoruma, setGizliKoruma] = useState(ayarlar?.gizliBilgiKorumasi ?? true)
   const [aracModu, setAracModu] = useState<LocalToolMode>(ayarlar?.localToolMode ?? 'auto')
   const [adresler, setAdresler] = useState<Partial<Record<AIProviderId, string>>>(ayarlar?.aiBaseUrls ?? {})
 
@@ -218,7 +219,7 @@ function SettingsModal({ onClose }: SettingsModalProps): ReactElement {
     }
   }
 
-  const ayarYaz = <K extends 'historyAutoSnapshot' | 'historyMaxAuto' | 'autoUpdateCheck' | 'agentAutoCompile' | 'localToolMode'>(
+  const ayarYaz = <K extends 'historyAutoSnapshot' | 'historyMaxAuto' | 'autoUpdateCheck' | 'agentAutoCompile' | 'gizliBilgiKorumasi' | 'localToolMode'>(
     anahtar: K,
     deger: NonNullable<typeof ayarlar[K]>
   ): void => {
@@ -603,6 +604,16 @@ function SettingsModal({ onClose }: SettingsModalProps): ReactElement {
                       onDegis={(v) => {
                         setOtoDerleme(v)
                         ayarYaz('agentAutoCompile', v)
+                      }}
+                    />
+                  </AyarSatiri>
+                  <AyarSatiri baslik={t('Şifreleri AI sağlayıcısından gizle')} aciklama={t('Koddaki Wi-Fi şifresi ve API anahtarları bulut modele yer tutucu olarak gider; dosyanızda gerçek değer kalır.')}>
+                    <Anahtar
+                      acik={gizliKoruma}
+                      etiket={t('Şifreleri gizle')}
+                      onDegis={(v) => {
+                        setGizliKoruma(v)
+                        ayarYaz('gizliBilgiKorumasi', v)
                       }}
                     />
                   </AyarSatiri>

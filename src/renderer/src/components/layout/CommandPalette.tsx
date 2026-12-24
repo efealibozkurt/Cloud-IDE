@@ -29,6 +29,7 @@ import {
 } from 'lucide-react'
 import { EDITOR_TEMALARI, type EditorTemasi } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
+import { ARACLAR, araciCalistir } from '../tools/araclar'
 import { useYardim } from '../../state/HelpContext'
 import { useT } from '../../i18n'
 import { Kbd } from '../common/Tus'
@@ -192,6 +193,12 @@ function CommandPalette({
                 <Zap className="h-4 w-4 shrink-0 text-ink-muted" />
                 <span className="flex-1">{t('Flash / RAM Bellek Haritası')}</span>
               </Command.Item>
+              {ARACLAR.map((a) => (
+                <Command.Item key={a.id} value={`${a.ad} ${a.arama}`} onSelect={() => calistir(() => araciCalistir(a.id))} className={itemClass}>
+                  <a.ikon className="h-4 w-4 text-ink-muted" />
+                  <span className="flex-1">{t(a.ad)}</span>
+                </Command.Item>
+              ))}
               <Command.Item value="yeni pencere new window" onSelect={() => calistir(openInNewWindow)} className={itemClass}>
                 <AppWindow className="h-4 w-4 shrink-0 text-ink-muted" />
                 <span className="flex-1">{t('Yeni Pencere')}</span>

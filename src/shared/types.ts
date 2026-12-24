@@ -664,6 +664,8 @@ export interface AppSettings {
   agentPermissionMode?: AgentPermissionMode
   /** Agent dosya değiştirdikten sonra derleyip hataları otomatik düzeltsin mi (varsayılan: açık) */
   agentAutoCompile?: boolean
+  /** Parola ve anahtarlar bulut AI sağlayıcısına yer tutucu olarak gider (varsayılan açık) */
+  gizliBilgiKorumasi?: boolean
   /** Yerel modeller için araç çağırma modu (varsayılan: auto) */
   localToolMode?: LocalToolMode
   /** Kaydederken ve yapay zekâ çalışmasından önce otomatik anlık görüntü al (varsayılan: açık) */
