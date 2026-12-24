@@ -73,7 +73,8 @@ function AppShell(): ReactElement {
   const [appVersion, setAppVersion] = useState('0.0.0')
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('dosyalar')
   const [sidebarAcikIstek, setSidebarAcikIstek] = useState(0)
-  const [bottomPanelOpen, setBottomPanelOpen] = useState(true)
+  // Kapalı başlar: derleme/yükleme başlayınca ya da durum çubuğundan açılır
+  const [bottomPanelOpen, setBottomPanelOpen] = useState(false)
   const [bottomPanelTab, setBottomPanelTab] = useState<BottomPanelTab>('cikti')
   const [aiModeOrigin, setAiModeOrigin] = useState<AIModeOrigin | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
