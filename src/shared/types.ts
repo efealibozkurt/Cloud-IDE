@@ -397,8 +397,10 @@ export interface BoardConfigOption {
   option: string
   label: string
   values: Array<{ value: string; label: string }>
-  /** Kart paketinin varsayılan değeri */
+  /** Seçim yapılmadığında uygulanan değer (kart paketinin varsayılanı; bilinen bir paket hatasında IDE değiştirir) */
   varsayilan: string
+  /** Varsayılanı IDE değiştirdiyse nedeni (arayüzde gösterilir) */
+  uyari?: string
 }
 
 /** Güncellenebilir bir kütüphane: kurulu sürüm ve en son sürüm */
@@ -1009,6 +1011,8 @@ export type AgentEvent =
     }
   | { runId: string; type: 'changes'; changes: AgentChangeItem[] }
   | { runId: string; type: 'compile_result'; result: CompileResult }
+  /** Ajan bir kart seçeneğini değiştirdi (value null: varsayılana döndü) */
+  | { runId: string; type: 'board_option'; temel: string; option: string; value: string | null }
   | {
       runId: string
       type: 'done'

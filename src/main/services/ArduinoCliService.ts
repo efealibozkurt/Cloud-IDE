@@ -18,6 +18,7 @@ import {
   PlatformSummary,
   UploadResult
 } from '@shared/types'
+import { kartKimligiOku, psramGuvenliFqbn } from './kartKimligi'
 import { resolveArduinoCliPath } from '../utils/cliPath'
 import { seriIzinIpucu } from '../utils/seriPortIzni'
 import { ArduinoCliOrtami, arduinoCliOrtamiHazirla } from '../utils/arduinoCliConfig'
@@ -567,12 +568,18 @@ export class ArduinoCliService {
     if (onbellek) return onbellek
     try {
       const veri = await this.runJson<any>(['board', 'details', '-b', temel])
-      const liste: BoardConfigOption[] = (veri?.config_options ?? []).map((o: any) => ({
+      let liste: BoardConfigOption[] = (veri?.config_options ?? []).map((o: any) => ({
         option: String(o.option),
         label: String(o.option_label ?? o.option),
         values: (o.values ?? []).map((v: any) => ({ value: String(v.value), label: String(v.value_label ?? v.value) })),
         varsayilan: String((o.values ?? []).find((v: any) => v.selected)?.value ?? o.values?.[0]?.value ?? '')
       }))
+      // Derlemede uygulanan varsayılan (bkz. psramGuvenliFqbn) menüde de görünsün
+      if (this.ortam && (await kartKimligiOku(this.ortam.dataDir, temel))?.psramCakismasi) {
+        liste = liste.map((o) =>
+          o.option === 'PSRAM' ? { ...o, varsayilan: 'disabled', uyari: PSRAM_UYARISI } : o
+        )
+      }
       this.kartSecenekOnbellegi.set(temel, liste)
       return liste
     } catch {
@@ -764,6 +771,24 @@ export class ArduinoCliService {
     onLog?: (satir: string) => void,
     outputDir?: string
   ): Promise<CompileResult> {
+    const etkin = await this.etkinFqbn(fqbn)
+    if (etkin.not) onLog?.(etkin.not)
+    const sonuc = await this.compileOnarimli(sketchPath, etkin.fqbn, operationId, onLog, outputDir)
+    return etkin.not ? { ...sonuc, log: `${etkin.not}\n${sonuc.log}` } : sonuc
+  }
+
+  /** Kart paketindeki bilinen bir hataya karşı gerekiyorsa seçenek ekler; derleme ve yükleme aynısını kullanır */
+  private async etkinFqbn(fqbn: string): Promise<{ fqbn: string; not?: string }> {
+    return this.ortam ? psramGuvenliFqbn(this.ortam.dataDir, fqbn) : { fqbn }
+  }
+
+  private async compileOnarimli(
+    sketchPath: string,
+    fqbn: string,
+    operationId: string,
+    onLog?: (satir: string) => void,
+    outputDir?: string
+  ): Promise<CompileResult> {
     const ilkSonuc = await this.compileBirKez(sketchPath, fqbn, operationId, onLog, outputDir)
     // Bilinen "hedefe-özel bits/ başlığı bulunamadı" toolchain sorununa
     // (bkz. toolchainHeaderFix.ts) rastlanırsa: otomatik onar ve derlemeyi
@@ -828,8 +853,9 @@ export class ArduinoCliService {
     operationId: string,
     onLog?: (satir: string) => void
   ): Promise<UploadResult> {
+    const etkin = await this.etkinFqbn(fqbn)
     const { stdout, stderr, kod } = await this.calistirVeIzle(
-      ['upload', '-p', port, '--fqbn', fqbn, sketchPath, '--verbose'],
+      ['upload', '-p', port, '--fqbn', etkin.fqbn, sketchPath, '--verbose'],
       operationId,
       onLog && ((satir) => {
         const temiz = canliGunlukIcinSuz(satir)
@@ -849,6 +875,9 @@ export class ArduinoCliService {
     }
   }
 }
+
+const PSRAM_UYARISI =
+  'Bu kart paketinde PSRAM açıkken Wi-Fi bağlanmıyor ve kart kararsız çalışabiliyor; bu yüzden varsayılan olarak kapalıdır.'
 
 /** JSON.parse'ı hata fırlatmadan dener; başarısız olursa null döner */
 function bunuJsonYap<T>(metin: string): T | null {

@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs'
 import { join } from 'path'
+import { fqbnSecenekleriniAyir, fqbnSecenekleriyle } from '@shared/boardFqbn'
 
 /**
  * Kart kimlik kartı: seçili kartın GERÇEK pin adlarını, dahili donanımını ve çekirdek
@@ -42,7 +43,21 @@ export interface KartKimligi {
   kutuphaneler: KutuphaneOzeti[]
   /** Ayrıntı verilmeyen diğer gömülü kütüphane adları */
   digerKutuphaneler: string[]
+  /** Çekirdeğin setup()'tan önce OUTPUT yaptığı pin adları (varyantın initVariant() fonksiyonu) */
+  acilisPinleri?: string[]
+  /** initVariant PSRAM hattını sürüyor ve PSRAM menüden kapatılabiliyor: açıkken bellek bozulur, Wi-Fi bağlanamaz */
+  psramCakismasi?: PsramCakismasi
 }
+
+export interface PsramCakismasi {
+  pin: string
+  gpio: number
+  /** Kart paketinde seçim yapılmazsa PSRAM açık mı (menünün ilk değeri) */
+  varsayilanAcik: boolean
+}
+
+/** Çip ailesine göre PSRAM'in CS ve CLK pinleri (ESP-IDF varsayılanları) */
+const PSRAM_PINLERI: Record<string, number[]> = { esp32: [16, 17], esp32s2: [26, 30], esp32s3: [26, 30] }
 
 /** Çekirdekte varlığı denetlenen, modellerin sık karıştırdığı fonksiyonlar */
 const DENETLENEN_API = [
@@ -117,7 +132,35 @@ export function pinCoz(ad: string, tanimlar: Map<string, string>, derinlik = 0):
   return null
 }
 
-const GURULTU = /^(USB_|ARDUINO_|NUM_|EXTERNAL_|SOC_|Pins_Arduino|digitalPin|analogInput|portOutput|portInput|portMode|NOT_|PIN_WIRE|PIN_SPI|PIN_A\d|RGB_BRIGHTNESS|LED_BUILTIN_RX|LED_BUILTIN_TX|SERIAL_PORT|PIN_SERIAL|WIRE_|SPI_INTERFACES|TOUCH_)/
+/**
+ * Varyant .cpp kaynağındaki initVariant() fonksiyonunun OUTPUT yaptığı pinleri bulur: doğrudan
+ * `pinMode(AD, OUTPUT)` ya da bir pin dizisi üzerinde döngüyle `pinMode(DIZI[i], OUTPUT)`.
+ */
+export function acilistaSurulenPinAdlari(kaynak: string): string[] {
+  const temiz = yorumlariSil(kaynak)
+  const bas = /\binitVariant\s*\([^)]*\)\s*\{/.exec(temiz)
+  if (!bas) return []
+  let derinlik = 1
+  let i = bas.index + bas[0].length
+  const govdeBasi = i
+  for (; i < temiz.length && derinlik > 0; i++) {
+    if (temiz[i] === '{') derinlik++
+    else if (temiz[i] === '}') derinlik--
+  }
+  const govde = temiz.slice(govdeBasi, i)
+  const adlar = new Set<string>()
+  for (const m of govde.matchAll(/\bpinMode\s*\(\s*(\w+)\s*(\[[^\]]*\])?\s*,\s*OUTPUT\s*\)/g)) {
+    if (!m[2]) {
+      adlar.add(m[1])
+      continue
+    }
+    const dizi = temiz.match(new RegExp(`\\b${m[1]}\\s*\\[[^\\]]*\\]\\s*=\\s*\\{([^}]*)\\}`))
+    for (const oge of dizi?.[1].split(',') ?? []) if (oge.trim()) adlar.add(oge.trim())
+  }
+  return [...adlar]
+}
+
+const GURULTU =/^(USB_|ARDUINO_|NUM_|EXTERNAL_|SOC_|Pins_Arduino|digitalPin|analogInput|portOutput|portInput|portMode|NOT_|PIN_WIRE|PIN_SPI|PIN_A\d|RGB_BRIGHTNESS|LED_BUILTIN_RX|LED_BUILTIN_TX|SERIAL_PORT|PIN_SERIAL|WIRE_|SPI_INTERFACES|TOUCH_)/
 
 export function pinleriAyikla(tanimlar: Map<string, string>): { pinler: Map<string, PinDegeri>; takmaAdlar: Map<string, string> } {
   const pinler = new Map<string, PinDegeri>()
@@ -305,7 +348,9 @@ async function kimligiOlustur(
   if (!varyant) return null
   const pinBasligi = await oku(join(platformKlasoru, 'variants', varyant, 'pins_arduino.h'))
   if (!pinBasligi) return null
-  const { pinler, takmaAdlar } = pinleriAyikla(pinTanimlariniTopla(pinBasligi))
+  const tanimlar = pinTanimlariniTopla(pinBasligi)
+  const { pinler, takmaAdlar } = pinleriAyikla(tanimlar)
+  const { acilisPinleri, psramCakismasi } = await acilisPinleriniOku(join(platformKlasoru, 'variants', varyant), tanimlar, ozellik)
   const api = await cekirdekApisiniDenetle(join(platformKlasoru, 'cores', ozellik.get('build.core') || 'arduino'))
   const kut = await kutuphaneleriOku(join(platformKlasoru, 'libraries'), saglayici)
   return {
@@ -320,8 +365,55 @@ async function kimligiOlustur(
     apiVar: api.var,
     apiYok: api.yok,
     kutuphaneler: kut.ayrintili,
-    digerKutuphaneler: kut.diger
+    digerKutuphaneler: kut.diger,
+    acilisPinleri,
+    psramCakismasi
   }
+}
+
+/** Varyantın initVariant()'ta sürdüğü pinleri ve bunların PSRAM hattıyla çakışıp çakışmadığını okur */
+async function acilisPinleriniOku(
+  varyantKlasoru: string,
+  tanimlar: Map<string, string>,
+  ozellik: Map<string, string>
+): Promise<{ acilisPinleri?: string[]; psramCakismasi?: PsramCakismasi }> {
+  const dosyalar = await fs.readdir(varyantKlasoru).catch(() => [] as string[])
+  const adlar: string[] = []
+  for (const d of dosyalar.filter((x) => /\.(cpp|c)$/i.test(x))) {
+    adlar.push(...acilistaSurulenPinAdlari((await oku(join(varyantKlasoru, d))) ?? ''))
+  }
+  if (adlar.length === 0) return {}
+  // PSRAM'i menüden kapatılamayan kartta yapılacak bir şey yok
+  if (!ozellik.has('menu.PSRAM.disabled')) return { acilisPinleri: adlar }
+  const psram = PSRAM_PINLERI[ozellik.get('build.mcu') ?? ''] ?? []
+  for (const ad of adlar) {
+    const g = /^\d+$/.test(ad) ? Number(ad) : (pinCoz(ad, tanimlar)?.gpio ?? null)
+    if (g !== null && psram.includes(g)) {
+      const ilkSecenek = [...ozellik.keys()].find((a) => /^menu\.PSRAM\.[^.]+$/.test(a))
+      return { acilisPinleri: adlar, psramCakismasi: { pin: ad, gpio: g, varsayilanAcik: ilkSecenek !== 'menu.PSRAM.disabled' } }
+    }
+  }
+  return { acilisPinleri: adlar }
+}
+
+/**
+ * PSRAM çakışması olan kartta derleme/yükleme FQBN'si. Seçenek verilmemiş ve paket PSRAM'i açık getiriyorsa `PSRAM=disabled` eklenir;
+ * kullanıcının açık seçimi korunur, yalnızca uyarılır. `not` derleme günlüğüne yazılır.
+ */
+export async function psramGuvenliFqbn(dataDir: string, fqbn: string): Promise<{ fqbn: string; not?: string }> {
+  const k = await kartKimligiOku(dataDir, fqbn)
+  if (!k?.psramCakismasi) return { fqbn }
+  const secenekler = fqbnSecenekleriniAyir(fqbn)
+  const neden = `${k.kartAdi} (çekirdek ${k.surum}) açılışta PSRAM hattını (GPIO ${k.psramCakismasi.gpio}) sürüyor; PSRAM açıkken Wi-Fi bağlanmaz`
+  if (!secenekler.PSRAM) {
+    if (!k.psramCakismasi.varsayilanAcik) return { fqbn }
+    return {
+      fqbn: fqbnSecenekleriyle(fqbn, { ...secenekler, PSRAM: 'disabled' }),
+      not: `Not: ${neden}. Bu yüzden PSRAM kapalı derleniyor (Kart ayarlarından değiştirilebilir).`
+    }
+  }
+  if (secenekler.PSRAM === 'disabled') return { fqbn }
+  return { fqbn, not: `UYARI: ${neden}. Kart ayarlarından PSRAM'i "Disabled" yapın.` }
 }
 
 // ── metne dökme ──
@@ -544,6 +636,15 @@ export function kartKimligiMetni(k: KartKimligi, secenek: { kisa?: boolean } = {
       'Burada geçmeyen bir pin/LED/buton makrosu bu kartta TANIMLI DEĞİLDİR; uydurma (ör. D_RGB yoktur).'
   )
 
+  // En başta: kırpılan profilde de kalsın
+  if (k.psramCakismasi) {
+    const { pin, gpio: no } = k.psramCakismasi
+    s.push(
+      `- ⚠ PSRAM: bu çekirdek sürümü açılışta PSRAM hattını (${pin}, GPIO ${no}) sürüyor. PSRAM AÇIKKEN Wi-Fi bağlanmaz (kopma sebebi 15) ve bellek bozulabilir. ` +
+        'IDE bu kartı varsayılan olarak PSRAM=disabled derler: açma, ps_malloc/psramFound kullanma. Aynı belirtide sorun kodda değil bu ayardadır.'
+    )
+  }
+
   // Dahili LED
   const led = k.pinler.get('LED_BUILTIN')
   const ayrikRgb = tum.has('LEDR') && tum.has('LEDG') && tum.has('LEDB')
@@ -619,6 +720,12 @@ export function kartKimligiMetni(k: KartKimligi, secenek: { kisa?: boolean } = {
   const analog = grup(/^A\d+$/)
   if (dijital && !kisa) s.push(`- Dijital pin adları (ad=GPIO): ${dijital}`)
   if (analog && !kisa) s.push(`- Analog pin adları: ${analog}`)
+
+  if (k.acilisPinleri?.length && !kisa) {
+    s.push(
+      `- Açılışta çekirdek (initVariant) setup()'tan önce şu pinleri OUTPUT LOW yapar: ${k.acilisPinleri.join(' ')}. Bunlardan birine sensör/buton bağlıysa setup()'ta pinMode ile yeniden ayarla.`
+    )
+  }
 
   // Dahili çevre birimleri (pin adlarından)
   const onekli = (on: string): string[] => [...k.pinler.keys()].filter((a) => a.startsWith(on))

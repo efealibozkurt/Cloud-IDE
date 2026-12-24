@@ -408,6 +408,15 @@ export class AgentService {
         yuklemeyiKaydet: this.d.history
           ? (klasor) => this.d.history!.yuklemeIsaretle(klasor).catch((h) => console.warn('[geçmiş] yükleme işareti yazılamadı:', h instanceof Error ? h.message : h))
           : undefined,
+        kartAyariKaydet: (temel, secenek, deger) => {
+          const tumu = { ...(this.d.settings.get('boardOptions') ?? {}) }
+          const kart = { ...(tumu[temel] ?? {}) }
+          if (deger === null) delete kart[secenek]
+          else kart[secenek] = deger
+          if (Object.keys(kart).length === 0) delete tumu[temel]
+          else tumu[temel] = kart
+          this.d.settings.set('boardOptions', tumu)
+        },
         port: params.port ?? undefined,
         boardSkills: this.d.boardSkills,
         board,

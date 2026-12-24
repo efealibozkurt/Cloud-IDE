@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'fs/promises'
 import { basename, dirname, join, relative, resolve } from 'path'
+import { fqbnSecenekleriniAyir, fqbnSecenekleriyle, temelFqbn } from '@shared/boardFqbn'
 import { BAGLANTI_DOSYA_ADI, baglantiKilavuzuDogrula } from '@shared/baglantiKilavuzu'
 import { otaHedefDogrula, varsayilanOtaPortu } from '@shared/otaTespit'
 import { pinleriDenetle, pinOzetiCikar, type PinKaynakDosya } from '@shared/pinCheck'
@@ -144,13 +145,13 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'upload',
     description:
-      'Sketch\'i derleyip seçili porttaki KARTA YÜKLER, ardından seri portu dinleyip kartın çıktısını ve çökme teşhisini döner (kod gerçekten çalışıyor mu?). YALNIZCA kullanıcı karta yüklemeyi/denemeyi istediyse çağır. Kullanıcı onayı istenebilir.',
+      'Sketch\'i derleyip seçili porttaki KARTA YÜKLER, ardından seri portu dinleyip kartın çıktısını ve çökme teşhisini döner (kod gerçekten çalışıyor mu?). Kullanıcı karta yüklemeyi/denemeyi istediyse ya da kartta bir şeyin çalışmadığını bildirdiyse (tanı ve doğrulama) çağır. Kullanıcı onayı istenebilir.',
     parameters: {
       type: 'object',
       properties: {
         sketch: { type: 'string', description: 'Opsiyonel: sketch klasörü yolu/adı (varsayılan: aktif sketch)' },
         port: { type: 'string', description: 'Opsiyonel: seri port (varsayılan: üst çubukta seçili port)' },
-        listen_ms: { type: 'integer', description: 'Yüklemeden sonra seri çıktıyı dinleme süresi (0–8000 ms, varsayılan 4000)' }
+        listen_ms: { type: 'integer', description: 'Yüklemeden sonra seri çıktıyı dinleme süresi (0–15000 ms, varsayılan 4000; Wi-Fi gibi geç sonuç veren işlerde 12000)' }
       }
     }
   },
@@ -173,8 +174,21 @@ export const TOOL_DEFS: ToolDef[] = [
   },
   {
     name: 'get_board_info',
-    description: 'Seçili kartın kimliğini (pinler, dahili LED/buton, çekirdek API), voltajını ve kurallarını döner. Bu bilgi sistem mesajında zaten var; yalnızca kart değiştiyse çağır.',
+    description: 'Seçili kartın kimliğini (pinler, dahili LED/buton, çekirdek API), voltajını, kurallarını ve ayarlanabilir kart seçeneklerini (PSRAM, USB CDC, bölüm şeması…) güncel değerleriyle döner. Kimlik sistem mesajında zaten var; yalnızca kart değiştiyse ya da kart ayarlarını görmek gerektiğinde çağır.',
     parameters: { type: 'object', properties: {} }
+  },
+  {
+    name: 'set_board_option',
+    description:
+      'Seçili kartın bir derleme/yükleme seçeneğini değiştirir (ör. PSRAM, CDCOnBoot, PartitionScheme, UploadSpeed). Ad ve değerleri get_board_info listeler. Ayar kalıcıdır ve kullanıcının menüsünde de görünür; etkisi için yeniden upload gerekir. Kullanıcı onayı istenebilir.',
+    parameters: {
+      type: 'object',
+      properties: {
+        option: { type: 'string', description: 'Seçenek adı (örn. "PSRAM")' },
+        value: { type: 'string', description: 'Yeni değer (örn. "disabled")' }
+      },
+      required: ['option', 'value']
+    }
   },
   {
     name: 'search_libraries',
@@ -414,6 +428,8 @@ export interface ToolContext {
   port?: string
   /** Başarılı yüklemeyi sürüm geçmişine işaretler (varsa) */
   yuklemeyiKaydet?: (klasor: string) => Promise<void>
+  /** Kart seçeneğini ayarlara kalıcı yazar (null: varsayılana dön); verilmezse değişiklik bu çalışmayla sınırlı */
+  kartAyariKaydet?: (temelFqbn: string, secenek: string, deger: string | null) => void
   /** Kurulu kütüphanelerin sınıf/metot imzaları (kütüphane kimliği); verilmezse kütüphane ipucu yok */
   kutuphaneSembolleri?: { sembolleriGetir: () => Promise<KutuphaneSembolIndeksi> }
 }
@@ -490,6 +506,8 @@ export async function aracCalistir(ctx: ToolContext, ad: string, args: Record<st
         return await searchDocs(ctx, args)
       case 'get_board_info':
         return await boardInfo(ctx)
+      case 'set_board_option':
+        return await setBoardOption(ctx, args)
       case 'search_libraries':
         return await searchLibraries(ctx, args)
       case 'install_library':
@@ -1071,7 +1089,7 @@ async function uploadTool(ctx: ToolContext, a: Record<string, unknown>): Promise
   // 3) Doğrulama: kartın seri çıktısını dinle
   const satirlar: string[] = [`YÜKLEME BAŞARILI: ${ad} → ${port} (${ctx.board?.name || fqbn}).`]
   const baud = baudBul(await sketchKaynagi(klasor).catch(() => ''))
-  const dinle = Math.min(8000, Math.max(0, Math.floor(Number(a.listen_ms ?? 4000) || 0)))
+  const dinle = Math.min(15000, Math.max(0, Math.floor(Number(a.listen_ms ?? 4000) || 0)))
   if (!ctx.serial) {
     satirlar.push('Seri port servisi yok; çalışma doğrulanamadı.')
   } else if (baud === null) {
@@ -1124,8 +1142,59 @@ async function searchDocs(ctx: ToolContext, a: Record<string, unknown>): Promise
 }
 
 async function boardInfo(ctx: ToolContext): Promise<ToolOutcome> {
-  const metin = await ctx.boardSkills.getBoardSkillProfile(ctx.board)
-  return { ok: true, label: 'Kart bilgisi alındı', output: kisalt(metin, ctx.maksSonucKarakter) }
+  const profil = await ctx.boardSkills.getBoardSkillProfile(ctx.board)
+  const secenekler = await kartSecenekMetni(ctx).catch(() => '')
+  return { ok: true, label: 'Kart bilgisi alındı', output: kisalt([secenekler, profil].filter(Boolean).join('\n\n'), ctx.maksSonucKarakter) }
+}
+
+// ── kart ayarları ──
+
+async function kartSecenekMetni(ctx: ToolContext): Promise<string> {
+  const fqbn = (ctx.board?.fqbn ?? '').trim()
+  if (!fqbn) return ''
+  const liste = await ctx.arduino.kartSecenekleri(temelFqbn(fqbn))
+  if (!liste.length) return ''
+  const secili = fqbnSecenekleriniAyir(fqbn)
+  return [
+    'AYARLANABİLİR KART SEÇENEKLERİ (set_board_option ile değiştirilir):',
+    ...liste.map(
+      (o) => `- ${o.option} = ${secili[o.option] ?? o.varsayilan} [${o.values.map((v) => v.value).join(' | ')}]${o.uyari ? ` — ${o.uyari}` : ''}`
+    )
+  ].join('\n')
+}
+
+async function setBoardOption(ctx: ToolContext, a: Record<string, unknown>): Promise<ToolOutcome> {
+  const hata = (output: string): ToolOutcome => ({ ok: false, label: 'Kart ayarı değiştirilemedi', output })
+  const fqbn = (ctx.board?.fqbn ?? '').trim()
+  if (!fqbn) return hata('HATA: Kart seçili değil. Kullanıcıdan üst çubuktan kartı seçmesini iste.')
+  const temel = temelFqbn(fqbn)
+  const liste = await ctx.arduino.kartSecenekleri(temel)
+  const ad = str(a.option).trim().toLowerCase()
+  const secenek = liste.find((o) => o.option.toLowerCase() === ad)
+  const istenen = str(a.value).trim().toLowerCase()
+  const deger = secenek?.values.find((v) => v.value.toLowerCase() === istenen)?.value
+  if (!secenek || deger === undefined) {
+    return hata(`HATA: Geçersiz seçenek ya da değer.\n${(await kartSecenekMetni(ctx)) || 'Bu kartın ayarlanabilir seçeneği yok.'}`)
+  }
+  const secili = fqbnSecenekleriniAyir(fqbn)
+  const onceki = secili[secenek.option] ?? secenek.varsayilan
+  const etiket = `Kart ayarı: ${secenek.option} = ${deger}`
+  if (onceki === deger) return { ok: true, label: etiket, output: `${secenek.option} zaten ${deger}; değişiklik yapılmadı.` }
+
+  const ret = await onayAl(ctx, 'yikici', 'set_board_option', `"${secenek.label}" kart ayarı "${onceki}" → "${deger}" olarak değiştirilecek.`)
+  if (ret) return { ok: false, label: `Reddedildi: ${etiket}`, output: ret }
+
+  const kalici = deger === secenek.varsayilan ? null : deger
+  if (kalici === null) delete secili[secenek.option]
+  else secili[secenek.option] = kalici
+  ctx.board = { ...ctx.board, fqbn: fqbnSecenekleriyle(temel, secili) }
+  ctx.kartAyariKaydet?.(temel, secenek.option, kalici)
+  ctx.emit({ runId: ctx.runId, type: 'board_option', temel, option: secenek.option, value: kalici })
+  return {
+    ok: true,
+    label: etiket,
+    output: `${secenek.option}: ${onceki} → ${deger}. Ayar kaydedildi. Kartta etkili olması için upload ile yeniden yükle.`
+  }
 }
 
 async function searchLibraries(ctx: ToolContext, a: Record<string, unknown>): Promise<ToolOutcome> {
@@ -1462,6 +1531,8 @@ export function aracEtiketi(ad: string, a: Record<string, unknown>): string {
       return `Belgelerde aranıyor: ${str(a.query).slice(0, 40)}`
     case 'get_board_info':
       return 'Kart bilgisi alınıyor'
+    case 'set_board_option':
+      return `Kart ayarı değiştiriliyor: ${str(a.option)} = ${str(a.value)}`
     case 'search_libraries':
       return `Kütüphane aranıyor: ${str(a.query)}`
     case 'install_library':

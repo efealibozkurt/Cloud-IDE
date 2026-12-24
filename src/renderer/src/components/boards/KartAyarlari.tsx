@@ -58,7 +58,7 @@ function KartAyarlari(): ReactElement | null {
   if (!temel || secenekler.length === 0) return null
 
   const secili = state.settings?.boardOptions?.[temel] ?? {}
-  const degisenSayisi = Object.keys(secili).filter((k) => secenekler.some((o) => o.option === k)).length
+  const degisenSayisi = secenekler.filter((o) => (secili[o.option] ?? o.varsayilan) !== o.varsayilan).length
 
   return (
     <div ref={kapRef} className="relative shrink-0">
@@ -129,6 +129,7 @@ function KartAyarlari(): ReactElement | null {
                       ))}
                     </select>
                     {ipucu && <span className="mt-1 block text-[11px] font-normal leading-snug text-ink-muted">{t(ipucu)}</span>}
+                    {o.uyari && <span className="mt-1 block text-[11px] font-normal leading-snug text-accent-text">{t(o.uyari)}</span>}
                   </label>
                 )
               })}

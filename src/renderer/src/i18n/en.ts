@@ -835,6 +835,8 @@ export const EN: Record<string, string> = {
   'Kart ayarları': 'Board settings',
   'Varsayılandan farklı ayar var': 'A setting differs from the default',
   'Varsayılana dön': 'Reset to default',
+  'Bu kart paketinde PSRAM açıkken Wi-Fi bağlanmıyor ve kart kararsız çalışabiliyor; bu yüzden varsayılan olarak kapalıdır.':
+    'With this board package, Wi-Fi cannot connect and the board may be unstable while PSRAM is on, so it is off by default.',
   'varsayılan': 'default',
   'Ayarlar bu kart için hatırlanır ve Derle/Yükle ile Cloud AI’ın derlemelerinde kullanılır.': 'Settings are remembered for this board and used by Build/Upload and in Cloud AI\'s builds.',
   '{port} portunda {kart} bulundu.': 'Found {kart} on {port}.',

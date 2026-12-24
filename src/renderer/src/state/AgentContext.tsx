@@ -101,7 +101,7 @@ function gecicibaslik(metin: string): string {
  * editöre yansıtılır.
  */
 export function AgentProvider({ children }: { children: ReactNode }): ReactElement {
-  const { state, newSketch, syncAgentChanges, reloadSketchFolders } = useAppState()
+  const { state, newSketch, syncAgentChanges, reloadSketchFolders, setBoardOption } = useAppState()
   const { toastGoster } = useToast()
 
   const [oturumlar, setOturumlar] = useState<ChatSessionSummary[]>([])
@@ -194,6 +194,10 @@ export function AgentProvider({ children }: { children: ReactNode }): ReactEleme
         case 'status':
           setCalisma((c) => (c ? { ...c, durum: e.message, uyari: Boolean(e.warning) } : c))
           break
+        case 'board_option':
+          // Ajan kart ayarını değiştirdi: menü ve Derle/Yükle aynı değeri kullansın
+          void setBoardOption(e.temel, e.option, e.value)
+          break
         case 'tool_start':
           setCalisma((c) =>
             c
@@ -283,7 +287,7 @@ export function AgentProvider({ children }: { children: ReactNode }): ReactEleme
         }
       }
     },
-    [listeyiYenile, oturumKaydet]
+    [listeyiYenile, oturumKaydet, setBoardOption]
   )
 
   useEffect(() => window.api.agent.onEvent(olayIsle), [olayIsle])
