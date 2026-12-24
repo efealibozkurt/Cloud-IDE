@@ -58,6 +58,7 @@ export const IPC_CHANNELS = {
     listUpdatableLibraries: 'arduinoCli:listUpdatableLibraries',
     getBoardOptions: 'arduinoCli:getBoardOptions',
     decodeCrash: 'arduinoCli:decodeCrash',
+    prepareBoardTest: 'arduinoCli:prepareBoardTest',
     uninstallLibrary: 'arduinoCli:uninstallLibrary',
     listExamples: 'arduinoCli:listExamples',
     compile: 'arduinoCli:compile',
@@ -707,6 +708,8 @@ export interface ArduinoCliAPI {
   getBoardOptions: (fqbn: string) => Promise<BoardConfigOption[]>
   /** Seri satırlardaki çökme adreslerini son derlemeye göre dosya ve satıra çevirir */
   decodeCrash: (lines: string[]) => Promise<CokmeCozumu>
+  /** Kart testi programını hazırlar; dönen sketch klasörü derlenip yüklenir */
+  prepareBoardTest: (fqbn: string) => Promise<string>
   /** Kurulu olup daha yeni sürümü çıkmış kütüphaneler (ağ yoksa boş liste) */
   listUpdatableLibraries: (force?: boolean) => Promise<LibraryUpdateInfo[]>
   /** Eksik bir başlık dosyası (ör. Servo.h) için kurulabilecek kütüphane önerileri */

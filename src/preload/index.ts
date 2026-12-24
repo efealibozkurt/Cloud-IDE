@@ -54,6 +54,7 @@ const arduinoCli: ArduinoCliAPI = {
   searchLibraries: (query) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.searchLibraries, query),
   getBoardOptions: (fqbn) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.getBoardOptions, fqbn),
   decodeCrash: (lines) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.decodeCrash, lines),
+  prepareBoardTest: (fqbn) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.prepareBoardTest, fqbn),
   listUpdatableLibraries: (force) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listUpdatableLibraries, force),
   suggestLibrary: (header) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.suggestLibrary, header),
   installLibrary: (name, version, operationId) =>

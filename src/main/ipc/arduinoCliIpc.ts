@@ -152,6 +152,7 @@ export function arduinoCliIpcKaydet(
     }
     return service.cokmeCoz(lines as string[])
   })
+  ipcMain.handle(C.prepareBoardTest, (_e, fqbn: unknown) => service.kartTestiHazirla(bayraksizMetin(fqbn, 'Kart kimliği')))
   ipcMain.handle(C.getBoardOptions, (_e, fqbn: unknown) => service.kartSecenekleri(bayraksizMetin(fqbn, 'Kart kimliği')))
   ipcMain.handle(C.listUpdatableLibraries, (_e, force?: boolean) => service.guncellenebilirKutuphaneler(force === true))
   ipcMain.handle(C.suggestLibrary, (_e, header: unknown) => service.kutuphaneOner(bayraksizMetin(header, 'Başlık')))

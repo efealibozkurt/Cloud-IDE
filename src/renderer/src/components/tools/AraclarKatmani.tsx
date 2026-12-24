@@ -1,4 +1,5 @@
-import { useCallback, useEffect, type ReactElement } from 'react'
+import { useCallback, useEffect, useState, type ReactElement } from 'react'
+import KartTestiModal from './KartTestiModal'
 import { GIZLI_BASLIK_ADI, gizliBasligaTasi } from '@shared/gizliBilgi'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
@@ -10,6 +11,7 @@ function AraclarKatmani(): ReactElement | null {
   const t = useT()
   const { toastGoster } = useToast()
   const { state, saveAllTabs, reloadSketchFolders } = useAppState()
+  const [kartTesti, setKartTesti] = useState(false)
 
   const gizliyeTasi = useCallback(async (): Promise<void> => {
     const { info, workspaceSketches, activeSketchPath } = state.sketch
@@ -35,12 +37,13 @@ function AraclarKatmani(): ReactElement | null {
       const id = (e as CustomEvent<AracId>).detail
       const hata = (h: unknown): void => toastGoster(h instanceof Error ? h.message : String(h), 'hata')
       if (id === 'gizliye-tasi') void gizliyeTasi().catch(hata)
+      else if (id === 'kart-testi') setKartTesti(true)
     }
     window.addEventListener(ARAC_OLAYI, dinle)
     return () => window.removeEventListener(ARAC_OLAYI, dinle)
   }, [gizliyeTasi, toastGoster])
 
-  return null
+  return <>{kartTesti && <KartTestiModal onClose={() => setKartTesti(false)} />}</>
 }
 
 export default AraclarKatmani

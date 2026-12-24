@@ -1,6 +1,6 @@
-import { KeyRound, type LucideIcon } from 'lucide-react'
+import { KeyRound, Stethoscope, type LucideIcon } from 'lucide-react'
 
-export type AracId = 'gizliye-tasi'
+export type AracId = 'gizliye-tasi' | 'kart-testi'
 
 export interface Arac {
   id: AracId
@@ -14,6 +14,7 @@ export interface Arac {
 
 /** Üst çubuktaki "Araçlar" menüsü ve komut paleti aynı listeyi gösterir */
 export const ARACLAR: Arac[] = [
+  { id: 'kart-testi', ad: 'Kartımı test et', arama: 'test donanim wifi i2c led', ikon: Stethoscope },
   { id: 'gizliye-tasi', ad: 'Şifreleri gizli.h dosyasına taşı', arama: 'wifi sifre parola secrets gizli', ikon: KeyRound }
 ]
 

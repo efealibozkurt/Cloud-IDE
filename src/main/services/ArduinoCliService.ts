@@ -1,6 +1,6 @@
 import { ChildProcess, execFile, spawn } from 'child_process'
 import type { Dirent } from 'fs'
-import { access, readdir } from 'fs/promises'
+import { access, readdir, mkdir, writeFile } from 'fs/promises'
 import { basename, join } from 'path'
 import {
   ArduinoCliStatus,
@@ -19,6 +19,7 @@ import {
   UploadResult
 } from '@shared/types'
 import { kartKimligiOku, psramGuvenliFqbn } from './kartKimligi'
+import { kartTestiKodu } from '@shared/kartTesti'
 import { addr2lineCiktisi, cokmeAdresleri, derlemeAraclari, type CokmeCozumu } from '@shared/cokme'
 import { resolveArduinoCliPath } from '../utils/cliPath'
 import { seriIzinIpucu } from '../utils/seriPortIzni'
@@ -779,6 +780,14 @@ export class ArduinoCliService {
     const sonuc = await this.compileOnarimli(sketchPath, etkin.fqbn, operationId, onLog, outputDir)
     if (sonuc.success) this.sonDerleme = derlemeAraclari(sonuc.log)
     return etkin.not ? { ...sonuc, log: `${etkin.not}\n${sonuc.log}` } : sonuc
+  }
+
+  /** Test programını uygulama verisi altında bir sketch olarak yazar ve klasörünü döndürür */
+  async kartTestiHazirla(fqbn: string): Promise<string> {
+    const klasor = join(this.userDataDir, 'kart-testi', 'kart_testi')
+    await mkdir(klasor, { recursive: true })
+    await writeFile(join(klasor, 'kart_testi.ino'), kartTestiKodu(fqbn), 'utf8')
+    return klasor
   }
 
   /** Seri çıktıdaki çökme adreslerini son derlemeye göre dosya ve satıra çevirir */
