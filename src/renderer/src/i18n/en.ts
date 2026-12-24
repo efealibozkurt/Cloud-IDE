@@ -1171,4 +1171,5 @@ export const EN: Record<string, string> = {
   'AI ile Geliştir (Önizleme)': 'Improve with AI (Preview)',
   'Port seçici': 'Port selector',
   'Kurulu değil: seçince paketi indirilir': 'Not installed: selecting downloads the package',
+  'Arayüz turunu istediğinizde F1 ile açılan Yardım penceresinden başlatabilirsiniz.': 'You can start the interface tour any time from the Help window (F1).',
 }

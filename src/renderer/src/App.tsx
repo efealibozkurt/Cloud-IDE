@@ -22,7 +22,7 @@ import AraclarKatmani from './components/tools/AraclarKatmani'
 import { TurOtomatikBaslat, YardimProvider } from './state/HelpContext'
 import DilSecimi from './components/common/DilSecimi'
 import { dilSecilmisMi, cevir } from './i18n'
-import DeveloperMessageModal, { DEVELOPER_MESSAGE_STORAGE_KEY } from './components/common/DeveloperMessageModal'
+import DeveloperMessageModal from './components/common/DeveloperMessageModal'
 import { ToastProvider } from './state/ToastContext'
 import { AppStateProvider, useAppState } from './state/AppStateContext'
 import { SerialProvider } from './state/SerialContext'
@@ -126,10 +126,6 @@ function AppShell(): ReactElement {
 
   const handleSplashTamamlandi = (): void => {
     setSplashGorunur(false)
-    const gizle = localStorage.getItem(DEVELOPER_MESSAGE_STORAGE_KEY) === 'true'
-    if (!gizle) {
-      setDeveloperMessageOpen(true)
-    }
   }
 
   const toggleSerialMonitor = (): void => {

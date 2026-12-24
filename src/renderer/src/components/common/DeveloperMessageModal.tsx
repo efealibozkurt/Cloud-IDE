@@ -27,48 +27,33 @@ const SOSYAL_MEDYA_BAGLANTILARI: SocialLink[] = [
   { id: 'website', name: 'Web sitesi', url: 'https://efealibozkurt.com.tr', label: 'efealibozkurt.com.tr', icon: WebsiteIcon }
 ]
 
-export const DEVELOPER_MESSAGE_STORAGE_KEY = 'cloud_ide_hide_developer_modal'
-
 const MEKTUP_YAZISI: CSSProperties = { fontFamily: "Georgia, 'Palatino Linotype', 'Book Antiqua', Cambria, serif" }
 
 /**
- * Açılışta gösterilen geliştirici notu. Orijinal Türkçe mektup ve imza korunur;
+ * Menüden ve komut paletinden açılan geliştirici notu. Orijinal Türkçe mektup ve imza korunur;
  * renk paleti Cloud IDE tasarım sistemiyle (`--bg-chrome`, `--bg-surface`, Cloud mavisi) uyumludur.
  */
 function DeveloperMessageModal({ onClose }: DeveloperMessageModalProps): ReactElement {
   const t = useT()
-  const [birDahaGosterme, setBirDahaGosterme] = useState(false)
   const [surum, setSurum] = useState('0.1.8')
 
   useEffect(() => {
     window.api.app.getVersion().then(setSurum).catch(() => undefined)
   }, [])
 
-  const kapat = (): void => {
-    if (birDahaGosterme) {
-      try {
-        localStorage.setItem(DEVELOPER_MESSAGE_STORAGE_KEY, 'true')
-      } catch {
-        // depolama kapalıysa yine kapanır
-      }
-    }
-    onClose()
-  }
-
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') kapat()
+      if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [birDahaGosterme])
+  }, [onClose])
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-5"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) kapat()
+        if (e.target === e.currentTarget) onClose()
       }}
     >
       <motion.div
@@ -91,7 +76,7 @@ function DeveloperMessageModal({ onClose }: DeveloperMessageModalProps): ReactEl
       >
         <button
           type="button"
-          onClick={kapat}
+          onClick={onClose}
           title={t('Kapat (Esc)')}
           aria-label={t('Kapat')}
           className="absolute right-3.5 top-3.5 z-10 flex h-8 w-8 items-center justify-center rounded-control text-ink-muted transition-colors hover:bg-hover hover:text-ink"
@@ -203,17 +188,8 @@ function DeveloperMessageModal({ onClose }: DeveloperMessageModalProps): ReactEl
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-hairline bg-chrome px-6 py-3">
-          <label className="flex cursor-pointer items-center gap-2 text-[12px] text-ink-muted transition-colors hover:text-ink">
-            <input
-              type="checkbox"
-              checked={birDahaGosterme}
-              onChange={(e) => setBirDahaGosterme(e.target.checked)}
-              className="h-3.5 w-3.5 cursor-pointer accent-accent"
-            />
-            {t('Açılışta bir daha gösterme')}
-          </label>
-          <Tus tur="birincil" onClick={kapat} className="h-8 px-5 text-[12.5px]">
+        <div className="flex shrink-0 items-center justify-end gap-3 border-t border-hairline bg-chrome px-6 py-3">
+          <Tus tur="birincil" onClick={onClose} className="h-8 px-5 text-[12.5px]">
             {t('Başlayalım')}
           </Tus>
         </div>

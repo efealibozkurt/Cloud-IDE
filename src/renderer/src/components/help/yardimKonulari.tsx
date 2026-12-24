@@ -96,7 +96,7 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
             <Ad>Yükleyin.</Ad> <Ad>Yükle</Ad> düğmesi (<Tus>Ctrl</Tus>+<Tus>U</Tus>) önce derler, sonra karta gönderir. Sonucu <Ad>Seri Monitör</Ad>de izleyebilirsiniz.
           </Adim>
         </Adimlar>
-        <Par>İlk açılışta kısa bir tur yapılır; sonradan izlemek için bu pencerenin sol altındaki <Ad>Başlangıç turunu yeniden izle</Ad> düğmesini kullanın.</Par>
+        <Par>Arayüzü tanıtan kısa turu bu pencerenin sol altındaki <Ad>Başlangıç turunu yeniden izle</Ad> düğmesiyle başlatabilirsiniz.</Par>
         <Ipucu>Takıldığınız her yerde bölüm başlıklarındaki <Ad>?</Ad> düğmesi o bölümün yardımını açar. Bu pencereye her zaman <Tus>F1</Tus> ile ulaşabilirsiniz.</Ipucu>
       </>
     )

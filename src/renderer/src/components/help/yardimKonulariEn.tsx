@@ -30,7 +30,7 @@ export const YARDIM_KONULARI_EN: YardimKonusu[] = [
             <Ad>Upload.</Ad> The <Ad>Upload</Ad> button (<Tus>Ctrl</Tus>+<Tus>U</Tus>) builds first, then sends the program to the board. You can watch the result in the <Ad>Serial Monitor</Ad>.
           </Adim>
         </Adimlar>
-        <Par>A short tour runs on first launch; to watch it again, use the <Ad>Watch the getting-started tour again</Ad> button at the bottom left of this window.</Par>
+        <Par>You can start the short interface tour with the <Ad>Watch the getting-started tour again</Ad> button at the bottom left of this window.</Par>
         <Ipucu>Wherever you get stuck, the <Ad>?</Ad> button in a section header opens help for that section. You can always reach this window with <Tus>F1</Tus>.</Ipucu>
       </>
     )

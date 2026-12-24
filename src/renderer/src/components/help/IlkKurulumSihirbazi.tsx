@@ -21,7 +21,7 @@ const BULUT_SAGLAYICILAR = AI_PROVIDERS.filter((p) => !isLocalProvider(p.id))
 const YEREL_SAGLAYICILAR = AI_PROVIDERS.filter((p) => isLocalProvider(p.id))
 
 interface Props {
-  onBitti: (turuBaslat: boolean) => void
+  onBitti: () => void
   ilkAcilis: boolean
   /** Kart seçiciden gelindiyse kurulumu hemen başlatılacak öneri */
   ilkKart?: string
@@ -84,18 +84,18 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
     void window.api.arduinoCli.cancelOperation(operasyonRef.current)
   }
 
-  const kapat = (turuBaslat: boolean): void => {
+  const kapat = (): void => {
     try {
       localStorage.setItem(KURULUM_TAMAM_ANAHTARI, '1')
     } catch {
       // oturum içi
     }
-    onBitti(turuBaslat)
+    onBitti()
   }
 
   useEffect(() => {
     const tus = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !kuruluyor && !deniyor) kapat(ilkAcilis)
+      if (e.key === 'Escape' && !kuruluyor && !deniyor) kapat()
     }
     window.addEventListener('keydown', tus)
     return () => window.removeEventListener('keydown', tus)
@@ -219,7 +219,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
           </div>
           <button
             type="button"
-            onClick={() => !mesgul && kapat(ilkAcilis)}
+            onClick={() => !mesgul && kapat()}
             disabled={mesgul}
             aria-label={t('Sihirbazı kapat')}
             className="flex h-7 w-7 items-center justify-center rounded-control text-ink-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-40"
@@ -531,7 +531,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
                 </li>
               </ul>
               <p className="mt-4 flex flex-wrap items-center gap-1 leading-relaxed text-ink-secondary">
-                {ilkAcilis ? `${t('Şimdi kısa bir tur arayüzü tanıtacak.')} ` : ''}
+                {ilkAcilis ? `${t('Arayüz turunu istediğinizde F1 ile açılan Yardım penceresinden başlatabilirsiniz.')} ` : ''}
                 {t('Takıldığınız yerde')} <Kbd>F1</Kbd> {t('ile yardımı açabilirsiniz; bir sorun olursa Yardım › Sorun bildir ile rapor hazırlayabilirsiniz.')}
               </p>
             </div>
@@ -539,7 +539,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
         </div>
 
         <div className="flex shrink-0 items-center justify-between gap-2 border-t border-hairline bg-chrome px-5 py-3">
-          <Tus onClick={() => kapat(ilkAcilis)} disabled={mesgul}>
+          <Tus onClick={() => kapat()} disabled={mesgul}>
             {t('Sihirbazı kapat')}
           </Tus>
           <div className="flex items-center gap-2">
@@ -549,7 +549,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
               </Tus>
             )}
             {sonAdim ? (
-              <Tus tur="birincil" onClick={() => kapat(ilkAcilis)}>
+              <Tus tur="birincil" onClick={() => kapat()}>
                 {ilkAcilis ? t('Turu başlat') : t('Bitir')}
               </Tus>
             ) : (

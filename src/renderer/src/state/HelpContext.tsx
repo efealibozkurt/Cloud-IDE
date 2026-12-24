@@ -67,10 +67,7 @@ export function YardimProvider({ children, surum }: { children: ReactNode; surum
         <IlkKurulumSihirbazi
           ilkAcilis={kurulum.ilkAcilis}
           ilkKart={kurulum.kartId}
-          onBitti={(tur) => {
-            setKurulum(null)
-            if (tur) setTurAcik(true)
-          }}
+          onBitti={() => setKurulum(null)}
         />
       )}
     </Baglam.Provider>
@@ -84,12 +81,12 @@ export function useYardim(): YardimBaglami {
 }
 
 /**
- * Turu hiç görmemiş kullanıcılar için, uygulama hazır olunca (açılış ekranı ve karşılama notu kapandıktan sonra)
- * önce ilk kurulum sihirbazını (kart + yapay zekâ), o bitince turu bir kez başlatır.
- * Turu daha önce görmüş (mevcut) kullanıcılara sihirbaz kendiliğinden çıkmaz.
+ * Yeni kullanıcılara, uygulama hazır olunca ilk kurulum sihirbazını (kart + yapay zekâ) bir kez gösterir.
+ * Arayüz turu kendiliğinden başlamaz; Yardım penceresinden açılır. Turu daha önce görmüş
+ * (mevcut) kullanıcılara sihirbaz çıkmaz.
  */
 export function TurOtomatikBaslat({ hazir }: { hazir: boolean }): null {
-  const { turuBaslat, kurulumAc } = useYardim()
+  const { kurulumAc } = useYardim()
   useEffect(() => {
     if (!hazir) return
     let goruldu = false
@@ -100,9 +97,9 @@ export function TurOtomatikBaslat({ hazir }: { hazir: boolean }): null {
     } catch {
       goruldu = true // depolama yoksa her açılışta rahatsız etme
     }
-    if (goruldu) return
-    const z = setTimeout(() => (kurulumTamam ? turuBaslat() : kurulumAc(true)), 700)
+    if (goruldu || kurulumTamam) return
+    const z = setTimeout(() => kurulumAc(true), 700)
     return () => clearTimeout(z)
-  }, [hazir, turuBaslat, kurulumAc])
+  }, [hazir, kurulumAc])
   return null
 }
