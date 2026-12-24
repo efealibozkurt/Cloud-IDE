@@ -18,7 +18,7 @@ export const YARDIM_KONULARI_EN: YardimKonusu[] = [
             <Ad>Open a new project.</Ad> <Tus>Ctrl</Tus>+<Tus>N</Tus> creates an empty project. To start from a ready-made example, use the <Ad>Examples</Ad> menu in the top bar.
           </Adim>
           <Adim no={2}>
-            <Ad>Select your board.</Ad> Click the board selector in the top bar. If your board is not listed, install its package from the <Ad>Board manager</Ad> on the left (see the <Ad>Boards and libraries</Ad> topic).
+            <Ad>Select your board.</Ad> Click the board selector in the top bar. Common boards such as Arduino Uno, ESP32 and Deneyap Mini v2 are listed even before their package is installed; selecting one downloads it. For any other board, install its package from the <Ad>Board manager</Ad> on the left (see the <Ad>Boards and libraries</Ad> topic).
           </Adim>
           <Adim no={3}>
             <Ad>Connect the board and select the port.</Ad> When you plug it in over USB, a new port (e.g. COM3) appears in the port selector. The port list refreshes by itself every 3 seconds.

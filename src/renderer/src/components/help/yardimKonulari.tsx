@@ -84,7 +84,7 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
             <Ad>Yeni proje açın.</Ad> <Tus>Ctrl</Tus>+<Tus>N</Tus> ile boş bir proje oluşur. Hazır bir örnekle başlamak için üst çubuktaki <Ad>Örnekler</Ad> menüsünü kullanın.
           </Adim>
           <Adim no={2}>
-            <Ad>Kartınızı seçin.</Ad> Üst çubukta kart seçiciye tıklayın. Listede kartınız yoksa soldaki <Ad>Kart yöneticisi</Ad>nden kartınızın paketini kurun (<Ad>Kartlar ve kütüphaneler</Ad> konusuna bakın).
+            <Ad>Kartınızı seçin.</Ad> Üst çubukta kart seçiciye tıklayın. Arduino Uno, ESP32 ve Deneyap Mini v2 gibi sık kullanılan kartlar paketi kurulu olmasa da listede görünür; seçince indirilir. Başka bir kart için soldaki <Ad>Kart yöneticisi</Ad>nden kartınızın paketini kurun (<Ad>Kartlar ve kütüphaneler</Ad> konusuna bakın).
           </Adim>
           <Adim no={3}>
             <Ad>Kartı bağlayıp portu seçin.</Ad> USB kabloyla bağladığınızda port seçicide yeni bir port (ör. COM3) belirir. Port listesi 3 saniyede bir kendiliğinden yenilenir.
