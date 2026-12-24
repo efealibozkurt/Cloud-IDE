@@ -1172,4 +1172,6 @@ export const EN: Record<string, string> = {
   'Port seçici': 'Port selector',
   'Kurulu değil: seçince paketi indirilir': 'Not installed: selecting downloads the package',
   'Arayüz turunu istediğinizde F1 ile açılan Yardım penceresinden başlatabilirsiniz.': 'You can start the interface tour any time from the Help window (F1).',
+  'Dışa aktar': 'Export',
+  'Görünür satırları dosyaya kaydet': 'Save the visible lines to a file',
 }

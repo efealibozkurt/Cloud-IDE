@@ -1,6 +1,6 @@
 import { KUTUPHANE_OLAYI, araciCalistir } from '../tools/araclar'
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { ChevronDown, ChevronUp, Library, Loader2, RefreshCw, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Library, Loader2, RefreshCw, Search, X, PackagePlus } from 'lucide-react'
 import type { LibraryInfo, LibrarySearchResult } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
@@ -406,13 +406,10 @@ function LibraryManager(): ReactElement {
             }
           }}
         />
-        <button
-          type="button"
-          onClick={() => araciCalistir('zip-kutuphane')}
-          className="mt-1.5 text-[11px] text-ink-muted transition-colors hover:text-ink"
-        >
+        <Tus onClick={() => araciCalistir('zip-kutuphane')} className="mt-2 w-full justify-center">
+          <PackagePlus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           {t('ZIP dosyasından kütüphane kur')}
-        </button>
+        </Tus>
       </div>
 
       <GuncellemeBandi onBitti={() => void kurululariYukle(true)} etkin={cliHazir} />

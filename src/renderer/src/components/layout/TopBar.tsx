@@ -257,6 +257,8 @@ function TopBar({
           <AnimatePresence>{ornekMenuAcik && <ExamplesMenu onClose={() => setOrnekMenuAcik(false)} />}</AnimatePresence>
         </div>
 
+        <AracMenusu />
+
         {/* Çoklu proje seçici */}
         {state.sketch.workspaceSketches.length > 1 && (
           <select
@@ -284,7 +286,6 @@ function TopBar({
         <div data-tur="kart" className="flex min-w-[100px] max-w-[220px] shrink items-center gap-0.5">
           <BoardPicker boards={kartlar} value={selectedFqbn} disabled={busy || !status?.found} onChange={selectFqbn} />
           <KartAyarlari />
-          <AracMenusu />
         </div>
 
         <span role="separator" aria-orientation="vertical" className="mx-0.5 h-4 w-px shrink-0 bg-hairline" />

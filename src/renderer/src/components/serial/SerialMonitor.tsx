@@ -88,6 +88,8 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
   const gondermeRef = useRef<HTMLInputElement>(null)
   const [portSecimiAcik, setPortSecimiAcik] = useState(false)
   const [secenekAcik, setSecenekAcik] = useState(false)
+  const [aktarAcik, setAktarAcik] = useState(false)
+  const aktarRef = useRef<HTMLDivElement>(null)
   const secenekRef = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
   const [containerYuksekligi, setContainerYuksekligi] = useState(240)
@@ -138,6 +140,15 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     gondermeRef.current?.focus()
   }, [konum])
+
+  useEffect(() => {
+    if (!aktarAcik) return
+    const disTik = (e: MouseEvent): void => {
+      if (!aktarRef.current?.contains(e.target as Node)) setAktarAcik(false)
+    }
+    document.addEventListener('mousedown', disTik)
+    return () => document.removeEventListener('mousedown', disTik)
+  }, [aktarAcik])
 
   useEffect(() => {
     if (!secenekAcik) return
@@ -399,14 +410,34 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
         >
           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
         </SimgeDugmesi>
-        <SimgeDugmesi
-          ad={t('CSV indir')}
-          ipucu={t('Görünür satırları CSV olarak dışa aktar')}
-          disabled={gorunurSatirlar.length === 0}
-          onClick={() => disaAktar('csv')}
-        >
-          <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-        </SimgeDugmesi>
+        <div ref={aktarRef} className="relative">
+          <SimgeDugmesi
+            ad={t('Dışa aktar')}
+            ipucu={t('Görünür satırları dosyaya kaydet')}
+            disabled={gorunurSatirlar.length === 0}
+            onClick={() => setAktarAcik((a) => !a)}
+            etkin={aktarAcik}
+          >
+            <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </SimgeDugmesi>
+          {aktarAcik && (
+            <div className="absolute right-0 top-full z-30 mt-1.5 w-36 rounded-panel border border-strong bg-elevated p-1 shadow-popover">
+              {(['txt', 'csv'] as const).map((tur) => (
+                <button
+                  key={tur}
+                  type="button"
+                  onClick={() => {
+                    setAktarAcik(false)
+                    disaAktar(tur)
+                  }}
+                  className="block w-full rounded-[4px] px-2.5 py-1.5 text-left text-[12px] text-ink-secondary hover:bg-hover hover:text-ink"
+                >
+                  {tur === 'txt' ? t('TXT indir') : t('CSV indir')}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => setHexModu(!hexModu)}
@@ -585,14 +616,6 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
           title={t('Yalnızca bu metni içeren satırları göster')}
           className={cn(GIRDI_SINIFI, 'h-5 w-20 px-1.5 font-mono text-[10.5px]', suzgec && 'border-accent-border')}
         />
-        <button
-          type="button"
-          disabled={gorunurSatirlar.length === 0}
-          onClick={() => disaAktar('txt')}
-          className="text-[10.5px] text-ink-muted transition-colors hover:enabled:text-ink disabled:opacity-40"
-        >
-          {t('TXT indir')}
-        </button>
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 border-t border-hairline bg-chrome p-2">
