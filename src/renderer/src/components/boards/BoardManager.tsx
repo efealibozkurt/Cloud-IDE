@@ -205,7 +205,7 @@ function BoardManager(): ReactElement {
                 value={sorgu}
                 onChange={(e) => setSorgu(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && void aramaYap(sorgu)}
-                placeholder={t('Kart veya çekirdek ara (Uno, ESP32...)')}
+                placeholder={t('Kart ara…')}
                 className={cn(GIRDI_SINIFI, 'w-full pl-8 pr-7')}
               />
               {sorgu && (

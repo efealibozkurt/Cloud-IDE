@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertTriangle, CheckCircle2, Cloud, Command, Cpu, Loader2, Usb, XCircle, Circle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Cloud, Cpu, Loader2, Usb, XCircle, Circle, Search } from 'lucide-react'
 import type { BuildSizeItem } from '@shared/types'
 import { surumAdiBul } from '@shared/surumAdlari'
 import { tumKartlariDuzlestir, useAppState } from '../../state/AppStateContext'
@@ -164,7 +164,7 @@ function StatusBar({ appVersion, onOpenBottomTab, onToggleSerial, onOpenCommandP
             className="hidden items-center gap-1 rounded-[4px] px-1 py-0.5 font-mono text-[10.5px] transition-colors hover:bg-hover hover:text-ink min-[640px]:inline-flex"
             title={t('Komut Paleti (Ctrl+K)')}
           >
-            <Command className="h-3 w-3" aria-hidden="true" />
+            <Search className="h-3 w-3" aria-hidden="true" />
             <span>Ctrl+K</span>
           </button>
 

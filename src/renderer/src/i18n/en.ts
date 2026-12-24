@@ -211,7 +211,6 @@ export const EN: Record<string, string> = {
   'URL eklenemedi': 'Could not add the URL',
   'URL kaldırılamadı': 'Could not remove the URL',
   'arduino-cli hazır olmadan Kart Yöneticisi kullanılamaz.': 'The Board Manager is unavailable until arduino-cli is ready.',
-  'Kart veya çekirdek ara (Uno, ESP32...)': 'Search boards or cores (Uno, ESP32...)',
   'İndeks güncelleniyor...': 'Updating index...',
   'İndeksi Güncelle': 'Update Index',
   "Ek URL'ler": 'Additional URLs',
@@ -253,7 +252,6 @@ export const EN: Record<string, string> = {
   'arduino-cli hazır olmadan Kütüphane Yöneticisi kullanılamaz.': 'The Library Manager is unavailable until arduino-cli is ready.',
   'Katalog': 'Catalog',
   'Kurulu': 'Installed',
-  'Kütüphane veya yazar ara...': 'Search libraries or authors...',
   'Aramayı Temizle': 'Clear search',
   'Ara': 'Search',
   'Kurulu kütüphanelerde süz (isim, yazar)...': 'Filter installed libraries (name, author)...',
@@ -1174,4 +1172,6 @@ export const EN: Record<string, string> = {
   'Arayüz turunu istediğinizde F1 ile açılan Yardım penceresinden başlatabilirsiniz.': 'You can start the interface tour any time from the Help window (F1).',
   'Dışa aktar': 'Export',
   'Görünür satırları dosyaya kaydet': 'Save the visible lines to a file',
+  'Kart ara…': 'Search boards…',
+  'Kütüphane ara…': 'Search libraries…',
 }

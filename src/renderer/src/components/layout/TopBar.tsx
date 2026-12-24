@@ -1,24 +1,7 @@
 import AracMenusu from '../tools/AracMenusu'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import {
-  AppWindow,
-  ArrowUp,
-  BookOpen,
-  Check,
-  ChevronDown,
-  CircleHelp,
-  Command,
-  Compass,
-  MessageSquareText,
-  Moon,
-  MoreHorizontal,
-  RefreshCw,
-  Settings,
-  Sun,
-  TerminalSquare,
-  Wifi
-} from 'lucide-react'
+import { AppWindow, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, Compass, MessageSquareText, Moon, MoreHorizontal, RefreshCw, Settings, Sun, TerminalSquare, Wifi, Search } from 'lucide-react'
 import { BAUD_RATES, type BaudRate } from '@shared/types'
 import { tumKartlariDuzlestir, useAppState } from '../../state/AppStateContext'
 import { useYardim } from '../../state/HelpContext'
@@ -380,7 +363,7 @@ function TopBar({
           aria-label={t('Komut Paleti')}
           className="hidden h-[30px] shrink-0 items-center gap-2 rounded-[7px] border border-hairline bg-surface px-2 text-[11.5px] text-ink-muted transition-colors duration-150 hover:border-strong hover:bg-hover hover:text-ink min-[1080px]:inline-flex"
         >
-          <Command className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <Search className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           <span className="hidden min-[1560px]:inline">{t('Komutlar')}</span>
           <Kbd>Ctrl K</Kbd>
         </button>
@@ -447,7 +430,7 @@ function TopBar({
                 }}
                 className="flex w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-left text-[12px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink min-[1080px]:hidden"
               >
-                <Command className="h-3.5 w-3.5 text-ink-muted" />
+                <Search className="h-3.5 w-3.5 text-ink-muted" />
                 <span className="flex-1">{t('Komut Paleti')}</span>
                 <Kbd>Ctrl K</Kbd>
               </button>

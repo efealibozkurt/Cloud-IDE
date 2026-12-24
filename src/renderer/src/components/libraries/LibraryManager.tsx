@@ -422,7 +422,7 @@ function LibraryManager(): ReactElement {
               value={sorgu}
               onChange={(e) => handleSorguDegisti(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleHemenAra()}
-              placeholder={t('Kütüphane veya yazar ara...')}
+              placeholder={t('Kütüphane ara…')}
               className={cn(GIRDI_SINIFI, 'w-full pl-8 pr-7')}
             />
             {sorgu && !yukleniyor && (

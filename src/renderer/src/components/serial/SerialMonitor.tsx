@@ -29,7 +29,8 @@ const SATIR_YUKSEKLIGI = 19
 const ASIRI_RENDER = 15
 const PORT_RENKLERI = ['text-accent-text', 'text-status-warn', 'text-status-ok', 'text-pink-400', 'text-orange-400', 'text-teal-400']
 const MAKRO_DEPO_ANAHTARI = 'cloud_ide_seri_makrolar'
-const VARSAYILAN_MAKROLAR = ['AT', 'STATUS', 'HELP', 'RESET']
+// Hazır komut yok: kartın neyi anladığı koda bağlı, kullanıcı kendisi ekler
+const VARSAYILAN_MAKROLAR: string[] = []
 const textEncoder = new TextEncoder()
 
 function hexBicimi(metin: string): string {
