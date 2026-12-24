@@ -1,3 +1,4 @@
+import type { CokmeCozumu } from './cokme'
 import { isCustomProvider, type CustomAIProvider, type CustomAIProviderId } from './ozelSaglayici'
 
 export * from './ozelSaglayici'
@@ -56,6 +57,7 @@ export const IPC_CHANNELS = {
     suggestLibrary: 'arduinoCli:suggestLibrary',
     listUpdatableLibraries: 'arduinoCli:listUpdatableLibraries',
     getBoardOptions: 'arduinoCli:getBoardOptions',
+    decodeCrash: 'arduinoCli:decodeCrash',
     uninstallLibrary: 'arduinoCli:uninstallLibrary',
     listExamples: 'arduinoCli:listExamples',
     compile: 'arduinoCli:compile',
@@ -703,6 +705,8 @@ export interface ArduinoCliAPI {
   installLibrary: (name: string, version: string | undefined, operationId: string) => Promise<void>
   /** Kartın ayarlanabilir seçenekleri (işlemci, bölüm şeması, yükleme hızı…); kart paketi kuruluysa dolu döner */
   getBoardOptions: (fqbn: string) => Promise<BoardConfigOption[]>
+  /** Seri satırlardaki çökme adreslerini son derlemeye göre dosya ve satıra çevirir */
+  decodeCrash: (lines: string[]) => Promise<CokmeCozumu>
   /** Kurulu olup daha yeni sürümü çıkmış kütüphaneler (ağ yoksa boş liste) */
   listUpdatableLibraries: (force?: boolean) => Promise<LibraryUpdateInfo[]>
   /** Eksik bir başlık dosyası (ör. Servo.h) için kurulabilecek kütüphane önerileri */

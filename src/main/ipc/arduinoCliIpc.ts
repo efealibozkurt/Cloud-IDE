@@ -146,6 +146,12 @@ export function arduinoCliIpcKaydet(
       gecmis?.kutuphaneSembolleri?.onbellegiTemizle()
     })
   )
+  ipcMain.handle(C.decodeCrash, (_e, lines: unknown) => {
+    if (!Array.isArray(lines) || lines.length > 500 || lines.some((l) => typeof l !== 'string' || l.length > 4000)) {
+      throw new Error('Geçersiz seri satırları')
+    }
+    return service.cokmeCoz(lines as string[])
+  })
   ipcMain.handle(C.getBoardOptions, (_e, fqbn: unknown) => service.kartSecenekleri(bayraksizMetin(fqbn, 'Kart kimliği')))
   ipcMain.handle(C.listUpdatableLibraries, (_e, force?: boolean) => service.guncellenebilirKutuphaneler(force === true))
   ipcMain.handle(C.suggestLibrary, (_e, header: unknown) => service.kutuphaneOner(bayraksizMetin(header, 'Başlık')))

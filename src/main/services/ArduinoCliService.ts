@@ -1,4 +1,4 @@
-import { ChildProcess, spawn } from 'child_process'
+import { ChildProcess, execFile, spawn } from 'child_process'
 import type { Dirent } from 'fs'
 import { access, readdir } from 'fs/promises'
 import { basename, join } from 'path'
@@ -19,6 +19,7 @@ import {
   UploadResult
 } from '@shared/types'
 import { kartKimligiOku, psramGuvenliFqbn } from './kartKimligi'
+import { addr2lineCiktisi, cokmeAdresleri, derlemeAraclari, type CokmeCozumu } from '@shared/cokme'
 import { resolveArduinoCliPath } from '../utils/cliPath'
 import { seriIzinIpucu } from '../utils/seriPortIzni'
 import { ArduinoCliOrtami, arduinoCliOrtamiHazirla } from '../utils/arduinoCliConfig'
@@ -234,6 +235,8 @@ export class ArduinoCliService {
   private ortam: ArduinoCliOrtami | null = null
   /** İptal edilebilmesi için çalışan süreçlerin operationId -> ChildProcess eşlemesi */
   private surecler = new Map<string, ChildProcess>()
+  /** Çökme adreslerini çözmek için son başarılı derlemenin ELF dosyası ve aracı */
+  private sonDerleme: { elf: string; addr2line: string } | null = null
 
   constructor(
     private readonly userDataDir: string,
@@ -774,7 +777,25 @@ export class ArduinoCliService {
     const etkin = await this.etkinFqbn(fqbn)
     if (etkin.not) onLog?.(etkin.not)
     const sonuc = await this.compileOnarimli(sketchPath, etkin.fqbn, operationId, onLog, outputDir)
+    if (sonuc.success) this.sonDerleme = derlemeAraclari(sonuc.log)
     return etkin.not ? { ...sonuc, log: `${etkin.not}\n${sonuc.log}` } : sonuc
+  }
+
+  /** Seri çıktıdaki çökme adreslerini son derlemeye göre dosya ve satıra çevirir */
+  async cokmeCoz(satirlar: string[]): Promise<CokmeCozumu> {
+    const adresler = cokmeAdresleri(satirlar)
+    if (!adresler.length) return { kareler: [], neden: 'Seri çıktıda çözülecek bir çökme adresi yok.' }
+    const d = this.sonDerleme
+    if (!d) return { kareler: [], neden: 'Önce projeyi derleyin ya da yükleyin; adresler o derlemeye göre çözülür.' }
+    const cikti = await new Promise<string>((resolve) => {
+      execFile(d.addr2line, ['-pfiaC', '-e', d.elf, ...adresler], { timeout: 20_000, windowsHide: true }, (hata, stdout) =>
+        resolve(hata ? '' : stdout)
+      )
+    })
+    const kareler = addr2lineCiktisi(cikti)
+    return kareler.length
+      ? { kareler }
+      : { kareler, neden: 'Adresler bu derlemeyle eşleşmedi. Karttaki program farklı olabilir; yeniden yükleyin.' }
   }
 
   /** Kart paketindeki bilinen bir hataya karşı gerekiyorsa seçenek ekler; derleme ve yükleme aynısını kullanır */

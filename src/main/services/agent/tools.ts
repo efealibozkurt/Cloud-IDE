@@ -5,6 +5,7 @@ import { BAGLANTI_DOSYA_ADI, baglantiKilavuzuDogrula } from '@shared/baglantiKil
 import { otaHedefDogrula, varsayilanOtaPortu } from '@shared/otaTespit'
 import { pinleriDenetle, pinOzetiCikar, type PinKaynakDosya } from '@shared/pinCheck'
 import { BOOTLOADER_DESENI, seriCiktiAnalizEt } from '@shared/seriTeshis'
+import { cokmeAdresleri } from '@shared/cokme'
 import type { AgentDiffPreview, AgentEvent, AgentPermissionMode, AgentPlanItem, CompileResult, KutuphaneSembolIndeksi, LineEnding } from '@shared/types'
 import type { ArduinoCliService } from '../ArduinoCliService'
 import type { DeviceLock } from '../DeviceLock'
@@ -1111,6 +1112,7 @@ async function uploadTool(ctx: ToolContext, a: Record<string, unknown>): Promise
         satirlar.push(...(anlamli.length ? anlamli : ham).slice(-40).map((s) => `  ${s}`))
         const teshis = seriCiktiAnalizEt(ham)
         if (teshis.length) satirlar.push('\nOTOMATİK TEŞHİS (kart çalışırken sorun var, düzelt):', ...teshis.map((t) => `- ${t}`))
+        satirlar.push(...(await cokmeMetni(ctx, ham)))
       }
     }
   }
@@ -1120,6 +1122,15 @@ async function uploadTool(ctx: ToolContext, a: Record<string, unknown>): Promise
     detail: port,
     output: kisalt(satirlar.join('\n'), ctx.maksSonucKarakter)
   }
+}
+
+/** Çökme varsa adreslerin karşılık geldiği dosya ve satırlar (model tahmin etmesin) */
+async function cokmeMetni(ctx: ToolContext, satirlar: string[]): Promise<string[]> {
+  if (!cokmeAdresleri(satirlar).length) return []
+  const c = await ctx.arduino.cokmeCoz(satirlar).catch(() => null)
+  if (!c) return []
+  if (!c.kareler.length) return c.neden ? ['', `ÇÖKME ADRESLERİ ÇÖZÜLEMEDİ: ${c.neden}`] : []
+  return ['', 'ÇÖKME YERİ (en üstteki hatanın oluştuğu yer):', ...c.kareler.slice(0, 10).map((k) => `- ${k.islev} — ${basename(k.dosya)}:${k.satir}`)]
 }
 
 // ── bilgi araçları ──
@@ -1342,6 +1353,7 @@ async function readSerialTool(ctx: ToolContext, a: Record<string, unknown>): Pro
       satirlar.push('\nOTOMATİK TEŞHİS İPUÇLARI:')
       for (const ip of ipuclari) satirlar.push(`- ${ip}`)
     }
+    satirlar.push(...(await cokmeMetni(ctx, kayitlar.map((k) => k.satir))))
   }
 
   return {

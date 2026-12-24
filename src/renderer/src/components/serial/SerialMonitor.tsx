@@ -15,6 +15,7 @@ import { BOOTLOADER_DESENI, hataSatiriMi } from '@shared/seriTeshis'
 import type { LineEnding } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
 import { useSerialLines, useSerialStatus } from '../../state/SerialContext'
+import CokmeSeridi from './CokmeSeridi'
 import SerialPlotter from './SerialPlotter'
 import { YardimDugmesi } from '../common/YardimDugmesi'
 import { useOturumDurumu } from '../../hooks/useOturumDurumu'
@@ -491,6 +492,8 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
           </div>
         )}
       </div>
+
+      <CokmeSeridi satirlar={gorunurSatirlarMetin} />
 
       <div className="flex shrink-0 flex-wrap items-center gap-1 border-t border-hairline bg-surface px-2 py-1">
         {makrolar.map((m) => (
