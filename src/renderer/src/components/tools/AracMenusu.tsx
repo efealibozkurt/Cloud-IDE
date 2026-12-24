@@ -42,7 +42,7 @@ function AracMenusu(): ReactElement {
         )}
       >
         <Wrench className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-        <span className="hidden min-[1320px]:inline">{t('Araçlar')}</span>
+        <span className="hidden min-[1500px]:inline">{t('Araçlar')}</span>
       </button>
       <AnimatePresence>
         {acik && (

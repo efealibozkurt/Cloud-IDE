@@ -121,13 +121,13 @@ function StatusBar({ appVersion, onOpenBottomTab, onToggleSerial, onOpenCommandP
             >
               {pinSorun > 0 ? (
                 <AlertTriangle className="h-3 w-3 text-status-warn" aria-hidden="true" />
-              ) : !state.arduinoCli.selectedFqbn ? (
+              ) : !seciliKart ? (
                 <Circle className="h-3 w-3 text-ink-muted" aria-hidden="true" />
               ) : (
                 <CheckCircle2 className="h-3 w-3 text-status-ok" aria-hidden="true" />
               )}
               <span className="tabular-nums">
-                {pinSorun > 0 ? t('{n} bulgu', { n: pinSorun }) : state.arduinoCli.selectedFqbn ? t('Pinler uygun') : t('Kart seçilmedi')}
+                {pinSorun > 0 ? t('{n} bulgu', { n: pinSorun }) : seciliKart ? t('Pinler uygun') : t('Kart seçilmedi')}
               </span>
             </button>
           )}
