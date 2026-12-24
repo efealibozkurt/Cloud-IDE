@@ -875,7 +875,6 @@ export const EN: Record<string, string> = {
   'satır': 'lines',
   'Cloud AI Kodu Düzenliyor...': 'Cloud AI is editing the code...',
   'Cloud AI Kodu Uygulandı': 'Cloud AI applied the code',
-  'Ritmik akışla yazılıyor': 'Writing in a steady flow',
   'Kodu onayla veya eski haline dön': 'Accept the code or go back to the old one',
   'Değişiklikleri onayla (Enter)': 'Accept the changes (Enter)',
   'Onayla': 'Accept',
@@ -1191,4 +1190,5 @@ export const EN: Record<string, string> = {
   '{kart} için kod yazar, derler ve hataları düzeltirim.': 'I write, compile and fix code for {kart}.',
   'Derleme hatasını düzelt': 'Fix the build error',
   'Ne yapmak istiyorsun?': 'What do you want to do?',
+  'Bitince onaylayabilirsiniz': 'You can approve it when it finishes',
 }

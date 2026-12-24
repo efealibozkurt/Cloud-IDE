@@ -963,12 +963,6 @@ select optgroup {
   }
 }
 
-@keyframes ai-hud-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .ai-stream-hud {
   background: var(--ai-hud-bg);
   border: 1px solid var(--ai-hud-border);
@@ -987,21 +981,6 @@ select optgroup {
 
 .ai-stream-hud-muted {
   color: var(--ai-hud-muted);
-}
-
-.ai-stream-hud-btn {
-  background: var(--ai-hud-btn-bg);
-  color: var(--ai-hud-text);
-}
-
-.ai-stream-hud-btn:hover {
-  background: var(--ai-hud-btn-hover);
-}
-
-.ai-stream-hud-ring {
-  border: 1.5px solid rgba(56, 189, 248, 0.24);
-  border-top-color: var(--ai-beam-mid);
-  animation: ai-hud-spin 1.05s linear infinite;
 }
 
 .ai-diff-floating-bar {
@@ -1023,7 +1002,6 @@ select optgroup {
   .ai-rail-done::after,
   .ai-stream-done-fade,
   .ai-stream-hud,
-  .ai-stream-hud-ring,
   .bulut-suru,
   .cloud-ai-aura::before,
   .cloud-ai-rim::before {

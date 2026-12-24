@@ -1069,7 +1069,7 @@ function CodeEditor({
                 {aiReview.isWriting ? t('Cloud AI Kodu Düzenliyor...') : t('Cloud AI Kodu Uygulandı')}
               </span>
               <span className="ai-stream-hud-muted text-[11px]">
-                {aiReview.isWriting ? t('Ritmik akışla yazılıyor') : t('Kodu onayla veya eski haline dön')}
+                {aiReview.isWriting ? t('Bitince onaylayabilirsiniz') : t('Kodu onayla veya eski haline dön')}
               </span>
             </div>
           </div>

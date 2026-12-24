@@ -54,33 +54,35 @@ function AiYazimOverlay({
         </>
       )}
 
+      {/* Yazım kartı, ardından gelen onay kartıyla aynı yerde ve aynı düzende: yalnızca içerik değişir */}
       {hudGoster && (
         <div
           data-durum={durum}
           role="status"
           aria-live="polite"
-          className="ai-stream-hud absolute right-6 top-3 z-30 flex select-none items-center gap-2 rounded-panel px-2.5 py-1.5"
+          className="ai-stream-hud absolute right-6 top-3 z-30 flex select-none items-center gap-3 rounded-panel px-3 py-1.5"
         >
           {durum === 'yaziyor' ? (
             <>
-              <span className="relative flex h-5 w-5 shrink-0 items-center justify-center rounded-sm">
-                <span className="ai-stream-hud-ring absolute inset-0 rounded-sm" aria-hidden="true" />
-                <img src={cloudIcon} alt="" className="h-3.5 w-3.5 object-contain" />
-              </span>
-              <div className="flex flex-col leading-tight">
-                <span className="text-[11.5px] font-medium">{t('Cloud AI yazıyor')}</span>
-                <span ref={sayacRef} className="ai-stream-hud-muted font-mono text-[11px] tabular-nums">
-                  0 / {toplamDegisen} {t('satır')}
+              <div className="flex items-center gap-2 border-r border-hairline pr-2.5">
+                <span className="flex h-5 w-5 items-center justify-center p-0.5">
+                  <img src={cloudIcon} alt="" className="h-full w-full object-contain" />
                 </span>
+                <div className="flex min-w-[96px] flex-col">
+                  <span className="text-[11.5px] font-semibold">{t('Cloud AI yazıyor')}</span>
+                  <span ref={sayacRef} className="ai-stream-hud-muted text-[11px] tabular-nums">
+                    0 / {toplamDegisen} {t('satır')}
+                  </span>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={onAtla}
                 title={t('Yazım animasyonunu atla (Esc)')}
-                className="ai-stream-hud-btn ml-1 flex items-center gap-1.5 rounded-control px-1.5 py-0.5 text-[11px] font-medium transition-colors"
+                className="flex items-center gap-1.5 rounded-control border border-strong bg-surface px-2 py-1 text-[11.5px] font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
               >
                 <span>{t('Atla')}</span>
-                <kbd className="ai-stream-hud-muted rounded-[4px] border border-hairline px-1 font-mono text-[9.5px]">Esc</kbd>
+                <kbd className="rounded-[3px] border border-hairline bg-inset px-1 font-mono text-[9px] text-ink-muted">Esc</kbd>
               </button>
             </>
           ) : (
