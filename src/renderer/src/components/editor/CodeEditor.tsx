@@ -1,3 +1,4 @@
+import { TANIM_OLAYI } from '../tools/araclar'
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 import { Check, Info, MessageSquareText, Wand2, X } from 'lucide-react'
 import Editor, { type OnMount } from '@monaco-editor/react'
@@ -254,6 +255,17 @@ function CodeEditor({
     arduinoIntelliSenseKur()
     editorRef.current = editor
     editor.onDidChangeModel(markerlariUygula)
+    editor.addAction({
+      id: 'cloud.tanimaGit',
+      label: t('Tanıma git'),
+      keybindings: [monaco.KeyCode.F12],
+      contextMenuGroupId: 'navigation',
+      run: (e) => {
+        const konum = e.getPosition()
+        const ad = konum && e.getModel()?.getWordAtPosition(konum)?.word
+        if (ad) window.dispatchEvent(new CustomEvent(TANIM_OLAYI, { detail: ad }))
+      }
+    })
     markerlariUygula()
 
     // Seçim değiştikçe "AI ile Düzelt"/"Prompt Gir" araç çubuğunun

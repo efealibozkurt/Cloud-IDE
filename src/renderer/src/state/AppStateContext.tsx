@@ -1816,9 +1816,11 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
 
   const requestReveal = useCallback(
     async (path: string, line: number) => {
-      const dosya = stateRef.current.sketch.info?.files.find((f) => ayniDosyaMi(f.path, path))
-      if (dosya) {
-        await openFileInTab(dosya.path, dosya.name, dosya.isMainFile)
+      const { info, workspaceSketches } = stateRef.current.sketch
+      const sketch = [info, ...workspaceSketches].find((s) => s?.files.some((f) => ayniDosyaMi(f.path, path)))
+      const dosya = sketch?.files.find((f) => ayniDosyaMi(f.path, path))
+      if (sketch && dosya) {
+        await openFileInTab(dosya.path, dosya.name, dosya.isMainFile, sketch.folderPath)
       } else {
         // Sketch klasörünün dışında bir dosya (ör. libstdc++ başlığı); yine de
         // salt okunur olarak açılır ki kullanıcı gerçek hatayı görebilsin.
