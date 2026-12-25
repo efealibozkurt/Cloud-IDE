@@ -44,7 +44,10 @@ asarUnpack:
 win:
   icon: resources/icon.ico
   # Diğer işletim sistemlerinin onnxruntime kütüphaneleri pakete girmez
+  # DİKKAT: yalnızca "!" satırı olursa electron-builder proje klasörünün tamamını pakete koyar
   files:
+    - out/**/*
+    - package.json
     - "!**/node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**"
     - "!**/node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
   legalTrademarks: Cloud IDE
@@ -83,7 +86,10 @@ nsis:
 
 linux:
   icon: resources/icon.png
+  # DİKKAT: yalnızca "!" satırı olursa electron-builder proje klasörünün tamamını pakete koyar
   files:
+    - out/**/*
+    - package.json
     - "!**/node_modules/onnxruntime-node/bin/napi-v6/{darwin,win32}/**"
     - "!**/node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**"
   category: Development
