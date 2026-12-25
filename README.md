@@ -1,58 +1,50 @@
-<p align="center">
-  <img src="Cloud.png" alt="Cloud IDE" width="130" />
-</p>
-
-<h1 align="center">Cloud IDE</h1>
-<p align="center"><b>Arduino ve ESP için yapay zekâ destekli masaüstü geliştirme ortamı · Türkçe ve İngilizce arayüz</b></p>
-
-<p align="center"><b>Türkçe</b> · <a href="README.en.md">English</a></p>
+<a name="top"></a>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Platform" />
-  <img src="https://img.shields.io/badge/Linux-deneysel-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux (deneysel)" />
-  <img src="https://img.shields.io/badge/Electron-2B2E3A?style=for-the-badge&logo=electron&logoColor=white" alt="Electron" />
-  <img src="https://img.shields.io/badge/React_18-149ECA?style=for-the-badge&logo=react&logoColor=white" alt="React" />
-  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="docs/screenshots/banner-tr.jpg" alt="Cloud IDE ana ekranı: kod editörü, Deneyap Mini v2 kartı ve Cloud AI paneli" width="100%" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/stars/efealibozkurt/Cloud-IDE?style=flat-square&color=0e7fc4" alt="Stars" />
-  <img src="https://img.shields.io/github/last-commit/efealibozkurt/Cloud-IDE?style=flat-square&color=06b6d4" alt="Last commit" />
-  <img src="https://img.shields.io/github/repo-size/efealibozkurt/Cloud-IDE?style=flat-square&color=f97316" alt="Repo size" />
-  <img src="https://img.shields.io/badge/lisans-GPL--3.0-3b82f6?style=flat-square" alt="Lisans" />
+  <a href="https://github.com/efealibozkurt/Cloud-IDE/releases"><img src="https://img.shields.io/badge/⬇_İndir-Windows-0e7fc4?style=for-the-badge" alt="Windows için indir" /></a>
+  <a href="#-özellikler"><img src="https://img.shields.io/badge/✨-Özellikler-7c5cd6?style=for-the-badge" alt="Özellikler" /></a>
+  <a href="README.en.md"><img src="https://img.shields.io/badge/🌐-English-30363d?style=for-the-badge" alt="English" /></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Platform-Windows-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Platform" />
+  <img src="https://img.shields.io/badge/Linux-deneysel-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux (deneysel)" />
   <img src="https://img.shields.io/badge/versiyon-v0.1.9%20Stratus--BETA-0e7fc4?style=flat-square" alt="Version" />
-  <img src="https://img.shields.io/badge/durum-Açık_Beta-eab308?style=flat-square" alt="Status" />
+  <img src="https://img.shields.io/badge/lisans-GPL--3.0-3b82f6?style=flat-square" alt="Lisans" />
+  <img src="https://img.shields.io/github/stars/efealibozkurt/Cloud-IDE?style=flat-square&color=eab308" alt="Stars" />
+  <img src="https://img.shields.io/github/last-commit/efealibozkurt/Cloud-IDE?style=flat-square&color=06b6d4" alt="Last commit" />
 </p>
 
-<p align="center">
-  <b>⚡ Gömülü CLI</b> · Sıfır kurulum&nbsp;&nbsp;|&nbsp;&nbsp;
-  <b>🤖 Cloud AI</b> · Yazar, derler, düzeltir&nbsp;&nbsp;|&nbsp;&nbsp;
-  <b>🕘 Sürüm geçmişi</b> · Eski hallere dönün
-</p>
+<table align="center">
+  <tr>
+    <td width="33%" align="center"><b>⚡ Sıfır kurulum</b><br /><sub>Derleyici pakete gömülü; ayrıca Arduino IDE gerekmez</sub></td>
+    <td width="33%" align="center"><b>🤖 Cloud AI</b><br /><sub>Yazar, derler, hatayı düzeltir; varsayılan olarak onayınızı ister</sub></td>
+    <td width="33%" align="center"><b>🔌 Kartı tanır</b><br /><sub>Pin denetimi ve koddan çıkan bağlantı şeması</sub></td>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><b>🕘 Sürüm geçmişi</b><br /><sub>Karşılaştırın, isim verin, eski hale dönün</sub></td>
+    <td width="33%" align="center"><b>📟 Seri monitör</b><br /><sub>Canlı grafik, çoklu port, çökme çözücü</sub></td>
+    <td width="33%" align="center"><b>📡 Kablosuz yükleme</b><br /><sub>OTA ile karta kablosuz kod gönderin</sub></td>
+  </tr>
+</table>
 
 <p align="center">
-  <img src="docs/screenshots/banner-tr.jpg" alt="Cloud IDE ana ekranı: kod editörü, Deneyap Mini v2 kartı ve Cloud AI paneli" width="900" />
+  <a href="#-özellikler">Özellikler</a> &nbsp;·&nbsp;
+  <a href="#-kurulum">Kurulum</a> &nbsp;·&nbsp;
+  <a href="#️-geliştirme">Geliştirme</a> &nbsp;·&nbsp;
+  <a href="#-gizlilik-ve-güvenlik">Gizlilik</a> &nbsp;·&nbsp;
+  <a href="#️-yol-haritası">Yol Haritası</a> &nbsp;·&nbsp;
+  <a href="#-katkıda-bulunma">Katkı</a> &nbsp;·&nbsp;
+  <a href="#-lisans">Lisans</a>
 </p>
 
 ---
 
 **Cloud IDE**, Arduino IDE'nin temel işlevlerini (kod düzenleme, derleme, karta yükleme, kart ve kütüphane yönetimi, seri monitör) modern bir arayüzde birleştirir; üstüne **Cloud AI** asistanını, pin denetimini, bağlantı kılavuzunu, sürüm geçmişini ve hazır proje şablonlarını ekler. Gömülü `arduino-cli` sayesinde harici bir Arduino IDE kurulumuna gerek kalmadan her Windows bilgisayarda çalışır; Linux desteği deneysel aşamadadır. Arayüz **Türkçe** ve **İngilizce** kullanılabilir.
-
-## 📋 İçindekiler
-- [Geliştiriciden](#-geliştiriciden)
-- [Özellikler](#-özellikler)
-- [Teknoloji Yığını](#-teknoloji-yığını)
-- [Ekran Görüntüleri](#-ekran-görüntüleri)
-- [Kurulum](#-kurulum)
-- [Geliştirme](#-geliştirme)
-- [Proje Yapısı](#-proje-yapısı)
-- [Gizlilik ve Güvenlik](#-gizlilik-ve-güvenlik)
-- [Yol Haritası](#-yol-haritası)
-- [Katkıda Bulunma](#-katkıda-bulunma)
-- [Görsel Kaynakları](#-görsel-kaynakları)
-- [Üçüncü Taraf Yazılımlar](#-üçüncü-taraf-yazılımlar)
-- [Lisans](#-lisans)
-- [Geliştirici](#-geliştirici)
 
 ## 💬 Geliştiriciden
 
@@ -70,21 +62,39 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
   <img src="docs/screenshots/cloud-ai-tr.jpg" alt="Cloud AI: dosya değişikliğini onaylama, derleme sonucu kartı ve model menüsü" width="900" />
 </p>
 
+**Nasıl çalışır?**
+
+```mermaid
+flowchart LR
+    A(["💬 İsteğinizi<br/>yazın"]) --> B["🤖 Cloud AI<br/>kodu yazar"]
+    B --> C{"👀 Onaylıyor<br/>musunuz?"}
+    C -- "Evet" --> D["⚙️ Derler"]
+    D -- "Hata" --> B
+    D -- "Başarılı" --> E["🚀 İsterseniz<br/>karta yükler"]
+    E --> F(["📟 Seri çıktıyla<br/>doğrular"])
+```
+
 - Projenizi okuyabilen, dosya yazıp düzenleyebilen, derleyip hataları düzeltmeyi deneyen bir **agent**
 - **Kart kimliği:** agent seçili kartın gerçek pin adlarını, dahili LED/buton ve sensörlerini, çekirdek API'sini ve kartla gelen kütüphaneleri kurulu kart paketinden okur; ezberden pin adı uydurmaz (ör. Deneyap'ta adreslenebilir RGB LED ile ayrık LEDR/LEDG/LEDB'yi ayırır)
-- **Anlamsal denetim:** derleme hatasına karta özel ipucu ekler; derlense de kartta çalışmayacak kodu (yanlış pine bağlanan NeoPixel, ortam yerine çip sıcaklığı gibi) yakalayıp agent'a düzelttirir; kütüphane hatalarında kurulu sürümün gerçek metotlarını ve imzalarını söyler
 - **Yükle ve doğrula:** istediğinizde agent kodu karta yükler, kartın seri çıktısını okuyup çalıştığını kontrol eder; çökme (Guru Meditation, WDT) ya da yükleme sorunu (ESP32 BOOT modu, meşgul port) varsa nedenini söyleyip düzeltir. Karta yükleme her zaman sizin isteğinizle ve onayınızla yapılır
 - **Değişiklik izni sizde:** Onaylı (dosya yazmadan önce farkı gösterir), Yarı otomatik, Tam otomatik. Her yanıttaki değişiklikler tek tıkla geri alınabilir
+- Sağlayıcılar: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM, EVREN (SSB) ve yerel **Ollama / LM Studio** (internetsiz çalışır)
+
+<details>
+<summary><b>Tüm Cloud AI özelliklerini göster</b> (+10)</summary>
+
+- **Anlamsal denetim:** derleme hatasına karta özel ipucu ekler; derlense de kartta çalışmayacak kodu (yanlış pine bağlanan NeoPixel, ortam yerine çip sıcaklığı gibi) yakalayıp agent'a düzelttirir; kütüphane hatalarında kurulu sürümün gerçek metotlarını ve imzalarını söyler
 - **Model menüsü:** sağlayıcılar ve modelleri logolarıyla listelenir; yazı kutusunda seçili modelin logosu ve düşünme düzeyi (Hızlı, Dengeli, Derin) görünür
 - **Sonuç kartı:** her yanıtın altında değişen dosyalar ve derleme/yükleme sonucu; tek tıkla **Hatayı düzelt** ya da **Geri al**
 - **Kart ayarlarını değiştirebilir** (ör. PSRAM); mesaja görsel ekleyebilirsiniz; sağlayıcının istek sınırında hata vermek yerine bekleyip devam eder
-- Sağlayıcılar: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM, EVREN (SSB) ve yerel **Ollama / LM Studio** (internetsiz çalışır)
 - Listede olmayan servisler için **özel sağlayıcı ekleme**: OpenAI uyumlu her sunucu (OpenRouter, Groq, Mistral, Together için hazır şablon)
 - **Canlı kod yazımı:** AI'ın yaptığı değişiklik editöre satır satır akarak yazılır (**Esc** ile atlanır); bitince sağ üstteki çubuktan **Onayla** ya da **Geri Al** (eski kod hem editörde hem diskte geri gelir)
 - Seçili kod için **AI ile Düzelt**, **Açıkla** ve **Prompt Gir**; derleme hatası için tek tıkla "bu ne demek?"
 - Uzun sohbetlerde otomatik özetleme, sohbet başlıklarını yapay zekâyla üretme, bağlam göstergesi
 - Yerel **bilgi tabanı (RAG)**: kart bilgileri, kütüphane API'leri ve kendi özel notlarınızla anlamsal + sözcük aramasını birleştirir
 - **Eğitim verisi dışa aktarma:** Cloud AI sohbetlerinizi kendi modelinizi eğitmek (ince ayar) için çok turlu JSONL olarak kaydedin (OpenAI ya da Gemma 4 biçimi). Derlenmeyen, geri alınan, beğenilmeyen ve karta uygun olmayan yanıtlar öğretilmez; kişisel bilgiler silinir
+
+</details>
 
 ### 🔌 Pin denetimi ve kart bilgisi
 - Seçili karta göre pin hatalarını kod çalışmadan yakalar: olmayan pin, PWM/kesme desteklemeyen pin, ESP32 flash ve yalnızca-giriş pinleri, Wi-Fi varken ADC2, Servo çakışmaları
@@ -158,6 +168,12 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 
 ## 🧰 Teknoloji Yığını
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Electron-2B2E3A?style=for-the-badge&logo=electron&logoColor=white" alt="Electron" />
+  <img src="https://img.shields.io/badge/React_18-149ECA?style=for-the-badge&logo=react&logoColor=white" alt="React" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+</p>
+
 | Katman | Teknolojiler |
 |---|---|
 | Masaüstü Çatısı | Electron |
@@ -170,13 +186,6 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 | Paketleme | electron-builder (Windows: NSIS Setup · Linux: AppImage + .deb, deneysel) |
 | Gömülü Derleyici | `arduino-cli` v1.5.1 |
 
-## 📸 Ekran Görüntüleri
-
-<p align="center">
-  <img src="docs/screenshots/editor.png" alt="Cloud IDE: Cloud AI, dosyayı değiştirmeden önce farkı gösteriyor" width="900" />
-</p>
-<p align="center"><sub>Onaylı modda Cloud AI, dosyayı değiştirmeden önce farkı gösterir. Örnek proje: park sensörü.</sub></p>
-
 ## 🚀 Kurulum
 
 1. [Releases](https://github.com/efealibozkurt/Cloud-IDE/releases) sayfasından güncel `Setup.exe` kurulum dosyasını indirin.
@@ -184,8 +193,10 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 3. Harici bir Arduino IDE kurulumuna gerek yoktur; derleyici pakete gömülüdür.
 4. Cloud AI için **Ayarlar › Yapay zekâ** bölümünden bir sağlayıcı ve API anahtarı girin ya da yerel bir model (Ollama / LM Studio) kullanın.
 
+> [!NOTE]
 > Beta sürüm henüz kod imzalı değildir; ilk kurulumda Windows SmartScreen uyarısı çıkabilir (**Ek bilgi › Yine de çalıştır**).
 
+> [!TIP]
 > İlk açılışta dil seçimi ve kısa bir tur başlar; takıldığınız yerde **F1** ile yardımı açabilirsiniz.
 
 **Linux (deneysel):** Releases sayfasında `.AppImage` ya da `.deb` dosyası varsa onu kullanın; yoksa kaynak koddan çalıştırın (bkz. [Linux](#-linux)). Karta yükleme için kullanıcınızın `dialout` grubunda olması gerekir.
@@ -339,10 +350,6 @@ Bu proje **GNU General Public License v3.0 (GPL-3.0)** altında lisanslanmışt�
   <a href="mailto:iletisim@efealibozkurt.com.tr"><img src="https://img.shields.io/badge/E--Posta-iletisim%40efealibozkurt.com.tr-EA4335?style=flat-square&logo=mail.ru&logoColor=white" alt="E-Posta" /></a>
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="src/renderer/src/assets/beyaz_cloud_ide.png">
-    <source media="(prefers-color-scheme: light)" srcset="src/renderer/src/assets/siyah_cloud_ide.png">
-    <img alt="Cloud IDE" src="src/renderer/src/assets/siyah_cloud_ide.png" width="240">
-  </picture>
-</p>
+---
+
+<p align="center">Beğendiyseniz depoya ⭐ vermeyi unutmayın<br /><a href="#top">⬆ Başa dön</a></p>

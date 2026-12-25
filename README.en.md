@@ -1,58 +1,50 @@
-<p align="center">
-  <img src="Cloud.png" alt="Cloud IDE" width="130" />
-</p>
-
-<h1 align="center">Cloud IDE</h1>
-<p align="center"><b>AI-powered desktop development environment for Arduino and ESP · English and Turkish interface</b></p>
-
-<p align="center"><a href="README.md">Türkçe</a> · <b>English</b></p>
+<a name="top"></a>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Platform" />
-  <img src="https://img.shields.io/badge/Linux-experimental-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux (experimental)" />
-  <img src="https://img.shields.io/badge/Electron-2B2E3A?style=for-the-badge&logo=electron&logoColor=white" alt="Electron" />
-  <img src="https://img.shields.io/badge/React_18-149ECA?style=for-the-badge&logo=react&logoColor=white" alt="React" />
-  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="docs/screenshots/banner-en.jpg" alt="Cloud IDE main window: code editor, Deneyap Mini v2 board and the Cloud AI panel" width="100%" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/stars/efealibozkurt/Cloud-IDE?style=flat-square&color=0e7fc4" alt="Stars" />
-  <img src="https://img.shields.io/github/last-commit/efealibozkurt/Cloud-IDE?style=flat-square&color=06b6d4" alt="Last commit" />
-  <img src="https://img.shields.io/github/repo-size/efealibozkurt/Cloud-IDE?style=flat-square&color=f97316" alt="Repo size" />
-  <img src="https://img.shields.io/badge/license-GPL--3.0-3b82f6?style=flat-square" alt="License" />
+  <a href="https://github.com/efealibozkurt/Cloud-IDE/releases"><img src="https://img.shields.io/badge/⬇_Download-Windows-0e7fc4?style=for-the-badge" alt="Download for Windows" /></a>
+  <a href="#-features"><img src="https://img.shields.io/badge/✨-Features-7c5cd6?style=for-the-badge" alt="Features" /></a>
+  <a href="README.md"><img src="https://img.shields.io/badge/🌐-Türkçe-30363d?style=for-the-badge" alt="Türkçe" /></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Platform-Windows-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Platform" />
+  <img src="https://img.shields.io/badge/Linux-experimental-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux (experimental)" />
   <img src="https://img.shields.io/badge/version-v0.1.9%20Stratus--BETA-0e7fc4?style=flat-square" alt="Version" />
-  <img src="https://img.shields.io/badge/status-Open_Beta-eab308?style=flat-square" alt="Status" />
+  <img src="https://img.shields.io/badge/license-GPL--3.0-3b82f6?style=flat-square" alt="License" />
+  <img src="https://img.shields.io/github/stars/efealibozkurt/Cloud-IDE?style=flat-square&color=eab308" alt="Stars" />
+  <img src="https://img.shields.io/github/last-commit/efealibozkurt/Cloud-IDE?style=flat-square&color=06b6d4" alt="Last commit" />
 </p>
 
-<p align="center">
-  <b>⚡ Built-in CLI</b> · Zero setup&nbsp;&nbsp;|&nbsp;&nbsp;
-  <b>🤖 Cloud AI</b> · Writes, builds, fixes&nbsp;&nbsp;|&nbsp;&nbsp;
-  <b>🕘 Version history</b> · Go back in time
-</p>
+<table align="center">
+  <tr>
+    <td width="33%" align="center"><b>⚡ Zero setup</b><br /><sub>The compiler is bundled; no separate Arduino IDE needed</sub></td>
+    <td width="33%" align="center"><b>🤖 Cloud AI</b><br /><sub>Writes, builds and fixes errors; asks for your approval by default</sub></td>
+    <td width="33%" align="center"><b>🔌 Knows your board</b><br /><sub>Pin checking and a wiring diagram from your code</sub></td>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><b>🕘 Version history</b><br /><sub>Compare, name and restore earlier versions</sub></td>
+    <td width="33%" align="center"><b>📟 Serial monitor</b><br /><sub>Live plot, multiple ports, crash decoder</sub></td>
+    <td width="33%" align="center"><b>📡 Wireless upload</b><br /><sub>Send code to the board over OTA</sub></td>
+  </tr>
+</table>
 
 <p align="center">
-  <img src="docs/screenshots/banner-en.jpg" alt="Cloud IDE main window: code editor, Deneyap Mini v2 board and the Cloud AI panel" width="900" />
+  <a href="#-features">Features</a> &nbsp;·&nbsp;
+  <a href="#-installation">Installation</a> &nbsp;·&nbsp;
+  <a href="#️-development">Development</a> &nbsp;·&nbsp;
+  <a href="#-privacy-and-security">Privacy</a> &nbsp;·&nbsp;
+  <a href="#️-roadmap">Roadmap</a> &nbsp;·&nbsp;
+  <a href="#-contributing">Contributing</a> &nbsp;·&nbsp;
+  <a href="#-license">License</a>
 </p>
 
 ---
 
 **Cloud IDE** brings the core features of the Arduino IDE (code editing, building, uploading to the board, board and library management, serial monitor) together in a modern interface, and adds the **Cloud AI** assistant, pin checking, a wiring guide, version history and ready-made project templates on top. Thanks to the built-in `arduino-cli`, it runs on any Windows computer without a separate Arduino IDE installation; Linux support is experimental. The interface is available in **English** and **Turkish**.
-
-## 📋 Table of Contents
-- [From the Developer](#-from-the-developer)
-- [Features](#-features)
-- [Tech Stack](#-tech-stack)
-- [Screenshots](#-screenshots)
-- [Installation](#-installation)
-- [Development](#-development)
-- [Project Structure](#-project-structure)
-- [Privacy and Security](#-privacy-and-security)
-- [Roadmap](#-roadmap)
-- [Contributing](#-contributing)
-- [Image Credits](#-image-credits)
-- [Third-Party Software](#-third-party-software)
-- [License](#-license)
-- [Developer](#-developer)
 
 ## 💬 From the Developer
 
@@ -70,21 +62,39 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
   <img src="docs/screenshots/cloud-ai-en.jpg" alt="Cloud AI: approving a file change, the build result card and the model menu" width="900" />
 </p>
 
+**How does it work?**
+
+```mermaid
+flowchart LR
+    A(["💬 Describe what<br/>you want"]) --> B["🤖 Cloud AI<br/>writes the code"]
+    B --> C{"👀 Do you<br/>approve?"}
+    C -- "Yes" --> D["⚙️ Builds it"]
+    D -- "Error" --> B
+    D -- "Success" --> E["🚀 Uploads it<br/>if you ask"]
+    E --> F(["📟 Verifies with<br/>serial output"])
+```
+
 - An **agent** that can read your project, write and edit files, build, and try to fix errors
 - **Board identity:** the agent reads the selected board's real pin names, built-in LED/button and sensors, core API and bundled libraries from the installed board package instead of guessing pin names (for example, on Deneyap it tells an addressable RGB LED from separate LEDR/LEDG/LEDB)
-- **Semantic check:** adds a board-specific hint to build errors, and catches code that builds but will not work on the board (a NeoPixel on the wrong pin, chip temperature read instead of room temperature) so the agent fixes it; for library errors it lists the installed version's real methods and signatures
 - **Upload and verify:** when you ask, the agent uploads the code to the board, reads the board's serial output to check that it runs, and explains and fixes a crash (Guru Meditation, WDT) or an upload problem (ESP32 boot mode, busy port). Uploading always happens only at your request and with your approval
 - **You control changes:** Approval (shows the diff before writing files), Semi-automatic, Fully automatic. The changes from each reply can be undone with one click
+- Providers: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM, EVREN (SSB) and local **Ollama / LM Studio** (works offline)
+
+<details>
+<summary><b>Show all Cloud AI features</b> (+10)</summary>
+
+- **Semantic check:** adds a board-specific hint to build errors, and catches code that builds but will not work on the board (a NeoPixel on the wrong pin, chip temperature read instead of room temperature) so the agent fixes it; for library errors it lists the installed version's real methods and signatures
 - **Model menu:** providers and their models are listed with logos; the input box shows the logo of the selected model and the thinking level (Fast, Balanced, Deep)
 - **Result card:** under each reply, the changed files and the build/upload result, with one-click **Fix the error** or **Undo**
 - **Can change board settings** (e.g. PSRAM); you can attach an image to a message; on a provider rate limit it waits and continues instead of failing
-- Providers: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM, EVREN (SSB) and local **Ollama / LM Studio** (works offline)
 - **Custom providers** for services that are not in the list: any OpenAI-compatible server (templates for OpenRouter, Groq, Mistral, Together)
 - **Live code writing:** the AI's change streams into the editor line by line (skip with **Esc**); when it finishes, **Accept** or **Undo** from the bar at the top right (the old code comes back both in the editor and on disk)
 - **Fix with AI**, **Explain** and **Write a prompt** for selected code; one-click "what does this mean?" for build errors
 - Automatic summarization of long chats, AI-generated chat titles, context meter
 - Local **knowledge base (RAG)**: combines semantic and keyword search over board information, library APIs and your own custom notes
 - **Training data export:** save your Cloud AI chats as multi-turn JSONL to train (fine-tune) your own model (OpenAI or Gemma 4 format). Answers that did not compile, were undone, were not liked or did not fit the board are not taught; personal information is removed
+
+</details>
 
 ### 🔌 Pin checking and board information
 - Catches pin mistakes for the selected board before the code runs: non-existent pins, pins without PWM/interrupt support, ESP32 flash and input-only pins, ADC2 while Wi-Fi is on, Servo conflicts
@@ -158,6 +168,12 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 
 ## 🧰 Tech Stack
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Electron-2B2E3A?style=for-the-badge&logo=electron&logoColor=white" alt="Electron" />
+  <img src="https://img.shields.io/badge/React_18-149ECA?style=for-the-badge&logo=react&logoColor=white" alt="React" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+</p>
+
 | Layer | Technologies |
 |---|---|
 | Desktop framework | Electron |
@@ -170,13 +186,6 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 | Packaging | electron-builder (Windows: NSIS Setup · Linux: AppImage + .deb, experimental) |
 | Built-in compiler | `arduino-cli` v1.5.1 |
 
-## 📸 Screenshots
-
-<p align="center">
-  <img src="docs/screenshots/editor-en.png" alt="Cloud IDE: Cloud AI showing the diff before it changes a file" width="900" />
-</p>
-<p align="center"><sub>In approval mode, Cloud AI shows the diff before it changes a file. Example project: a parking sensor.</sub></p>
-
 ## 🚀 Installation
 
 1. Download the latest `Setup.exe` installer from the [Releases](https://github.com/efealibozkurt/Cloud-IDE/releases) page.
@@ -184,8 +193,10 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 3. No separate Arduino IDE installation is needed; the compiler is bundled.
 4. For Cloud AI, enter a provider and API key under **Settings › AI**, or use a local model (Ollama / LM Studio).
 
+> [!NOTE]
 > The beta is not code-signed yet; Windows SmartScreen may show a warning on first install (**More info › Run anyway**).
 
+> [!TIP]
 > On first launch you choose a language and a short tour starts; press **F1** for help whenever you get stuck.
 
 **Linux (experimental):** if the Releases page has an `.AppImage` or `.deb` file, use it; otherwise run from source (see [Linux](#-linux)). Your user must be in the `dialout` group to upload to a board.
@@ -339,10 +350,6 @@ This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**
   <a href="mailto:iletisim@efealibozkurt.com.tr"><img src="https://img.shields.io/badge/E--mail-iletisim%40efealibozkurt.com.tr-EA4335?style=flat-square&logo=mail.ru&logoColor=white" alt="E-mail" /></a>
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="src/renderer/src/assets/beyaz_cloud_ide.png">
-    <source media="(prefers-color-scheme: light)" srcset="src/renderer/src/assets/siyah_cloud_ide.png">
-    <img alt="Cloud IDE" src="src/renderer/src/assets/siyah_cloud_ide.png" width="240">
-  </picture>
-</p>
+---
+
+<p align="center">If you like it, don't forget to ⭐ the repo<br /><a href="#top">⬆ Back to top</a></p>
