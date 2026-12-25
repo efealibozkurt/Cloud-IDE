@@ -211,7 +211,6 @@ npm install
 npm run dev          # geliştirme modunda çalıştır
 npm run typecheck    # tip denetimi
 npm run lint         # ESLint
-npm test             # birim testleri (Vitest)
 npm run eval:ajan    # agent'ı gerçek bir modelle 8 kart görevinde ölçer (API anahtarı gerekir; ücretli)
 npm run build:setup  # Windows kurulum dosyası (NSIS): release/Cloud-IDE-Setup-<sürüm>.exe
 npm run build:linux  # Linux: AppImage + .deb (yalnızca Linux'ta)

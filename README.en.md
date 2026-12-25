@@ -211,7 +211,6 @@ npm install
 npm run dev          # run in development mode
 npm run typecheck    # type checking
 npm run lint         # ESLint
-npm test             # unit tests (Vitest)
 npm run eval:ajan    # measures the agent with a real model on 8 board tasks (needs an API key; paid)
 npm run build:setup  # Windows installer (NSIS): release/Cloud-IDE-Setup-<version>.exe
 npm run build:linux  # Linux: AppImage + .deb (on Linux only)

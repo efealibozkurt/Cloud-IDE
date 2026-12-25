@@ -18,3 +18,5 @@ CONTEXT.md
 *.tsbuildinfo
 degerlendirme
 DESIGN.md
+*.test.ts
+*.test.tsx
