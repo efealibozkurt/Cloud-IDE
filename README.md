@@ -64,15 +64,15 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 
 **Nasıl çalışır?**
 
-```mermaid
-flowchart LR
-    A(["💬 İsteğinizi<br/>yazın"]) --> B["🤖 Cloud AI<br/>kodu yazar"]
-    B --> C{"👀 Onaylıyor<br/>musunuz?"}
-    C -- "Evet" --> D["⚙️ Derler"]
-    D -- "Hata" --> B
-    D -- "Başarılı" --> E["🚀 İsterseniz<br/>karta yükler"]
-    E --> F(["📟 Seri çıktıyla<br/>doğrular"])
-```
+<table>
+  <tr>
+    <td width="20%" align="center" valign="top"><b>1. İsteğinizi yazın</b><br /><sub>Ne istediğinizi Türkçe anlatın</sub></td>
+    <td width="20%" align="center" valign="top"><b>2. Cloud AI yazar</b><br /><sub>Kartınızın gerçek pin adlarıyla</sub></td>
+    <td width="20%" align="center" valign="top"><b>3. Siz onaylarsınız</b><br /><sub>Farkı görür, kabul eder ya da reddedersiniz</sub></td>
+    <td width="20%" align="center" valign="top"><b>4. Derler</b><br /><sub>Hata çıkarsa düzeltmeyi dener</sub></td>
+    <td width="20%" align="center" valign="top"><b>5. Yükler ve doğrular</b><br /><sub>İsterseniz; seri çıktıyı okuyarak</sub></td>
+  </tr>
+</table>
 
 - Projenizi okuyabilen, dosya yazıp düzenleyebilen, derleyip hataları düzeltmeyi deneyen bir **agent**
 - **Kart kimliği:** agent seçili kartın gerçek pin adlarını, dahili LED/buton ve sensörlerini, çekirdek API'sini ve kartla gelen kütüphaneleri kurulu kart paketinden okur; ezberden pin adı uydurmaz (ör. Deneyap'ta adreslenebilir RGB LED ile ayrık LEDR/LEDG/LEDB'yi ayırır)

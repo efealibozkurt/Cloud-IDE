@@ -64,15 +64,15 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 
 **How does it work?**
 
-```mermaid
-flowchart LR
-    A(["💬 Describe what<br/>you want"]) --> B["🤖 Cloud AI<br/>writes the code"]
-    B --> C{"👀 Do you<br/>approve?"}
-    C -- "Yes" --> D["⚙️ Builds it"]
-    D -- "Error" --> B
-    D -- "Success" --> E["🚀 Uploads it<br/>if you ask"]
-    E --> F(["📟 Verifies with<br/>serial output"])
-```
+<table>
+  <tr>
+    <td width="20%" align="center" valign="top"><b>1. Describe it</b><br /><sub>Say what you want in plain words</sub></td>
+    <td width="20%" align="center" valign="top"><b>2. Cloud AI writes</b><br /><sub>Using your board’s real pin names</sub></td>
+    <td width="20%" align="center" valign="top"><b>3. You approve</b><br /><sub>Review the diff, accept or reject</sub></td>
+    <td width="20%" align="center" valign="top"><b>4. It builds</b><br /><sub>And tries to fix any errors</sub></td>
+    <td width="20%" align="center" valign="top"><b>5. Upload and verify</b><br /><sub>If you ask, by reading serial output</sub></td>
+  </tr>
+</table>
 
 - An **agent** that can read your project, write and edit files, build, and try to fix errors
 - **Board identity:** the agent reads the selected board's real pin names, built-in LED/button and sensors, core API and bundled libraries from the installed board package instead of guessing pin names (for example, on Deneyap it tells an addressable RGB LED from separate LEDR/LEDG/LEDB)
