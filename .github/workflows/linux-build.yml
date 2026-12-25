@@ -32,6 +32,9 @@ jobs:
       - name: Lint denetimi
         run: npm run lint
 
+      - name: Testler
+        run: npm test
+
       - name: arduino-cli'yi indir (SHA-256 doğrulamalı)
         run: node scripts/arduino-cli-indir.mjs linux x64
 
