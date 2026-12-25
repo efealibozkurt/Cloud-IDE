@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { baglantiKilavuzuDogrula, koddanBaglantiCikar } from './baglantiKilavuzu'
+import type { PinKimlikBilgisi } from './pinCheck'
 
 describe('koddanBaglantiCikar', () => {
   it('basit Blink kodundan dahili LED bağlantısını çıkarır', () => {
@@ -103,5 +104,63 @@ describe('baglantiKilavuzuDogrula', () => {
     expect(baglantiKilavuzuDogrula(null)).toBeNull()
     expect(baglantiKilavuzuDogrula({})).toBeNull()
     expect(baglantiKilavuzuDogrula({ baglantilar: [{ bilesen: 'Eksik' }] })).toBeNull()
+  })
+})
+
+describe('koddanBaglantiCikar: kart paketindeki pin adları (Deneyap)', () => {
+  const FQBN = 'deneyap:esp32:deneyapminiv2'
+  // Deneyap Mini v2 pins_arduino.h'den bir alt küme
+  const kimlik: PinKimlikBilgisi = {
+    kartAdi: 'Deneyap Mini v2',
+    mcu: 'esp32s2',
+    pinler: new Map(
+      Object.entries({ D4: 40, D5: 39, D6: 38, D7: 37, D8: 36, D10: 21, D11: 18, D12: 17, A0: 7, SDA: 36, SCL: 37, MOSI: 40, MISO: 39, SCK: 38 }).map(
+        ([ad, gpio]) => [ad, { gpio, sanal: false }]
+      ).concat([['LED_BUILTIN', { gpio: 33, sanal: true }]]) as Array<[string, { gpio: number; sanal: boolean }]>
+    ),
+    takmaAdlar: new Map([['RGB_BUILTIN', 'LED_BUILTIN']])
+  }
+  const cikar = (icerik: string, k: PinKimlikBilgisi | null = kimlik): ReturnType<typeof koddanBaglantiCikar> =>
+    koddanBaglantiCikar([{ dosya: 's.ino', icerik }], FQBN, k)
+  const hat = (s: ReturnType<typeof koddanBaglantiCikar>, pin: string): string | undefined =>
+    s.baglantilar.find((h) => h.bilesenPini === pin)?.kartPini
+
+  it('D4 gibi sabitleri çözer ve kartın üstündeki adla gösterir', () => {
+    const s = cikar(`const int TRIG = D4;
+#define ECHO D5
+const int BUZZER = D10;
+void loop() { digitalWrite(TRIG, HIGH); pulseIn(ECHO, HIGH); digitalWrite(BUZZER, 1); }`)
+    expect(s.kartAdi).toBe('Deneyap Mini v2')
+    expect(hat(s, 'TRIG')).toBe('D4')
+    expect(hat(s, 'ECHO')).toBe('D5')
+    expect(hat(s, '+')).toBe('D10')
+  })
+
+  it('sabit kullanmadan doğrudan yazılan pin adını da görür', () => {
+    const s = cikar('void setup() { pinMode(D11, OUTPUT); digitalWrite(D11, HIGH); }')
+    expect(s.baglantilar.map((h) => h.kartPini)).toContain('D11')
+  })
+
+  it('I2C ve SPI hatlarında kartın kendi pinlerini yazar', () => {
+    const s = cikar('#include <Wire.h>\n#include <SPI.h>\nvoid setup() { Wire.begin(); SPI.begin(); }')
+    expect(hat(s, 'SDA')).toBe('D8 (SDA)')
+    expect(hat(s, 'SCL')).toBe('D7 (SCL)')
+    expect(hat(s, 'SCK')).toBe('D6 (SCK)')
+    expect(hat(s, 'MOSI')).toBe('D4 (MOSI)')
+  })
+
+  it('harici LED notunda Arduino\'ya özgü D13 cümlesi geçmez', () => {
+    const s = cikar('const int LED = D12;\nvoid loop() { digitalWrite(LED, HIGH); }')
+    expect(s.baglantilar.find((h) => h.bilesenPini === 'Anot (+)')?.not).not.toContain('D13')
+  })
+
+  it('dahili RGB LED için kablo çizmez', () => {
+    expect(cikar('void setup() { digitalWrite(LED_BUILTIN, HIGH); }').baglantilar).toEqual([])
+  })
+
+  it('kart paketi okunamadıysa klasik ESP32 pinlerini yakıştırmaz', () => {
+    const s = cikar('#include <Wire.h>\nvoid setup() { Wire.begin(); }', null)
+    expect(hat(s, 'SDA')).toBe('SDA')
+    expect(hat(s, 'SCL')).toBe('SCL')
   })
 })

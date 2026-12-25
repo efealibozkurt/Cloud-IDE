@@ -204,6 +204,7 @@ export function arduinoCliIpcKaydet(
   })
 
   ipcMain.handle(C.getBoardOptions, (_e, fqbn: unknown) => service.kartSecenekleri(bayraksizMetin(fqbn, 'Kart kimliği')))
+  ipcMain.handle(C.getPinIdentity, (_e, fqbn: unknown) => service.pinKimligi(bayraksizMetin(fqbn, 'Kart kimliği')))
   ipcMain.handle(C.listUpdatableLibraries, (_e, force?: boolean) => service.guncellenebilirKutuphaneler(force === true))
   ipcMain.handle(C.suggestLibrary, (_e, header: unknown) => service.kutuphaneOner(bayraksizMetin(header, 'Başlık')))
   ipcMain.handle(C.uninstallLibrary, async (_e, name: unknown) => {

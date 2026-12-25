@@ -1,4 +1,11 @@
-import { kartProfili, pinleriDenetle, pinOzetiCikar, yorumlariTemizle, type PinKaynakDosya } from './pinCheck'
+import {
+  kartProfili,
+  pinleriDenetle,
+  pinOzetiCikar,
+  yorumlariTemizle,
+  type PinKaynakDosya,
+  type PinKimlikBilgisi
+} from './pinCheck'
 import { pinHaritasi } from './pinHaritasi'
 
 export const BAGLANTI_DOSYA_ADI = 'BAGLANTI.json'
@@ -86,13 +93,37 @@ interface SabitBilgisi {
   pinToAd: Map<number, string>
 }
 
-function sabitIsimleriniTopla(temizKodlar: string[], fqbn: string | null | undefined): SabitBilgisi {
+/** Kart paketindeki bir pin adını (D4, SDA, takma adlar) numaraya çözer; dahili RGB gibi sanal pinler null */
+function kimlikPini(kimlik: PinKimlikBilgisi, ad: string): number | null {
+  let hedef = ad
+  for (let i = 0; i < 6 && kimlik.takmaAdlar?.has(hedef); i++) hedef = kimlik.takmaAdlar.get(hedef)!
+  const v = kimlik.pinler.get(hedef)
+  return v && !v.sanal ? v.gpio : null
+}
+
+/** Pin numarasının kartın üstünde yazan adı: önce D*, yoksa A* */
+function kimlikEtiketi(kimlik: PinKimlikBilgisi, pinNo: number): string | null {
+  const adlar = [...kimlik.pinler].filter(([, v]) => !v.sanal && v.gpio === pinNo).map(([ad]) => ad)
+  const ilk = (desen: RegExp): string | undefined =>
+    adlar.filter((ad) => desen.test(ad)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))[0]
+  return ilk(/^D\d+$/) ?? ilk(/^A\d+$/) ?? null
+}
+
+function sabitIsimleriniTopla(
+  temizKodlar: string[],
+  fqbn: string | null | undefined,
+  kimlik: PinKimlikBilgisi | null
+): SabitBilgisi {
   const profil = kartProfili(fqbn)
   const adToPin = new Map<string, number>()
   const pinToAd = new Map<number, string>()
 
   const coz = (v: string): number | null => {
     if (/^\d+$/.test(v)) return Number(v)
+    const onceki = adToPin.get(v)
+    if (onceki !== undefined) return onceki
+    const karttan = kimlik ? kimlikPini(kimlik, v) : null
+    if (karttan !== null) return karttan
     const a = /^A(\d+)$/.exec(v)
     return a && profil ? profil.analogAlias(Number(a[1])) : null
   }
@@ -104,11 +135,11 @@ function sabitIsimleriniTopla(temizKodlar: string[], fqbn: string | null | undef
   }
 
   for (const temiz of temizKodlar) {
-    for (const m of temiz.matchAll(/#define\s+(\w+)\s+(A?\d+)\b/g)) {
+    for (const m of temiz.matchAll(/#define\s+(\w+)\s+([A-Za-z_]\w*|\d+)\b/g)) {
       kaydet(m[1], coz(m[2]))
     }
     for (const m of temiz.matchAll(
-      /\b(?:(?:constexpr|const|static|volatile)\s+)*(?:unsigned\s+)?(?:int|byte|uint8_t|uint16_t|short|long|gpio_num_t)\s+(\w+)\s*=\s*(A?\d+)\s*;/g
+      /\b(?:(?:constexpr|const|static|volatile)\s+)*(?:unsigned\s+)?(?:int|byte|uint8_t|uint16_t|short|long|gpio_num_t)\s+(\w+)\s*=\s*([A-Za-z_]\w*|\d+)\s*;/g
     )) {
       if (!/\b(?:constexpr|const)\b/.test(m[0])) {
         const oncesi = temiz.slice(0, m.index ?? 0)
@@ -121,11 +152,17 @@ function sabitIsimleriniTopla(temizKodlar: string[], fqbn: string | null | undef
   return { adToPin, pinToAd }
 }
 
-function tokenPinCoz(token: string | undefined, sabitler: SabitBilgisi, fqbn: string | null | undefined): number | null {
+function tokenPinCoz(
+  token: string | undefined,
+  sabitler: SabitBilgisi,
+  fqbn: string | null | undefined,
+  kimlik: PinKimlikBilgisi | null
+): number | null {
   if (!token) return null
   const temiz = token.trim()
   if (/^\d+$/.test(temiz)) return Number(temiz)
   if (sabitler.adToPin.has(temiz)) return sabitler.adToPin.get(temiz)!
+  if (kimlik && (kimlik.pinler.has(temiz) || kimlik.takmaAdlar?.has(temiz))) return kimlikPini(kimlik, temiz)
   const profil = kartProfili(fqbn)
   const a = /^A(\d+)$/.exec(temiz)
   if (a && profil) return profil.analogAlias(Number(a[1]))
@@ -143,12 +180,23 @@ function sabitBulDesenle(sabitler: SabitBilgisi, desen: RegExp): number | null {
   return null
 }
 
-function i2cPinleri(fqbn: string | null | undefined, kartAdi: string): { sda: { etiket: string; no?: number }; scl: { etiket: string; no?: number } } {
+/** Profili olmayan kartlarda (Deneyap, ESP32-S2/S3…) I2C/SPI pini paketteki tanımdan okunur */
+function paketPini(kimlik: PinKimlikBilgisi | null, ad: string): { etiket: string; no?: number } {
+  const no = kimlik ? kimlikPini(kimlik, ad) : null
+  if (!kimlik || no === null) return { etiket: ad }
+  return { etiket: `${kimlikEtiketi(kimlik, no) ?? `GPIO${no}`} (${ad})`, no }
+}
+
+function i2cPinleri(
+  fqbn: string | null | undefined,
+  kartAdi: string,
+  kimlik: PinKimlikBilgisi | null
+): { sda: { etiket: string; no?: number }; scl: { etiket: string; no?: number } } {
   const f = (fqbn ?? '').toLowerCase()
   if (kartAdi === 'Arduino Mega' || f.includes('mega')) {
     return { sda: { etiket: 'D20 (SDA)', no: 20 }, scl: { etiket: 'D21 (SCL)', no: 21 } }
   }
-  if (kartAdi === 'ESP32' || f.includes('esp32')) {
+  if (kartAdi === 'ESP32') {
     return { sda: { etiket: 'GPIO21 (SDA)', no: 21 }, scl: { etiket: 'GPIO22 (SCL)', no: 22 } }
   }
   if (kartAdi === 'ESP8266' || f.includes('esp8266')) {
@@ -157,18 +205,19 @@ function i2cPinleri(fqbn: string | null | undefined, kartAdi: string): { sda: { 
   if (kartAdi === 'Arduino Uno' || kartAdi === 'Arduino Nano' || f.startsWith('arduino:avr:')) {
     return { sda: { etiket: 'A4 (SDA)', no: 18 }, scl: { etiket: 'A5 (SCL)', no: 19 } }
   }
-  return { sda: { etiket: 'SDA' }, scl: { etiket: 'SCL' } }
+  return { sda: paketPini(kimlik, 'SDA'), scl: paketPini(kimlik, 'SCL') }
 }
 
 function spiPinleri(
   fqbn: string | null | undefined,
-  kartAdi: string
+  kartAdi: string,
+  kimlik: PinKimlikBilgisi | null
 ): { mosi: { etiket: string; no?: number }; miso: { etiket: string; no?: number }; sck: { etiket: string; no?: number } } {
   const f = (fqbn ?? '').toLowerCase()
   if (kartAdi === 'Arduino Mega' || f.includes('mega')) {
     return { mosi: { etiket: 'D51 (MOSI)', no: 51 }, miso: { etiket: 'D50 (MISO)', no: 50 }, sck: { etiket: 'D52 (SCK)', no: 52 } }
   }
-  if (kartAdi === 'ESP32' || f.includes('esp32')) {
+  if (kartAdi === 'ESP32') {
     return { mosi: { etiket: 'GPIO23 (MOSI)', no: 23 }, miso: { etiket: 'GPIO19 (MISO)', no: 19 }, sck: { etiket: 'GPIO18 (SCK)', no: 18 } }
   }
   if (kartAdi === 'ESP8266' || f.includes('esp8266')) {
@@ -177,14 +226,21 @@ function spiPinleri(
   if (kartAdi === 'Arduino Uno' || kartAdi === 'Arduino Nano' || f.startsWith('arduino:avr:')) {
     return { mosi: { etiket: 'D11 (MOSI)', no: 11 }, miso: { etiket: 'D12 (MISO)', no: 12 }, sck: { etiket: 'D13 (SCK)', no: 13 } }
   }
-  return { mosi: { etiket: 'MOSI' }, miso: { etiket: 'MISO' }, sck: { etiket: 'SCK' } }
+  return { mosi: paketPini(kimlik, 'MOSI'), miso: paketPini(kimlik, 'MISO'), sck: paketPini(kimlik, 'SCK') }
 }
 
-/** Kaynak kodlardan statik olarak bileşen, pin bağlantısı, kablo rengi ve güvenlik uyarılarını çıkarır. */
-export function koddanBaglantiCikar(dosyalar: PinKaynakDosya[], fqbn: string | null | undefined): BaglantiKilavuzu {
+/**
+ * Kaynak kodlardan statik olarak bileşen, pin bağlantısı, kablo rengi ve güvenlik uyarılarını çıkarır.
+ * `kimlik` kurulu kart paketindeki pin adlarıdır; D4 gibi adlar onunla çözülür.
+ */
+export function koddanBaglantiCikar(
+  dosyalar: PinKaynakDosya[],
+  fqbn: string | null | undefined,
+  kimlik: PinKimlikBilgisi | null = null
+): BaglantiKilavuzu {
   const profil = kartProfili(fqbn)
   const harita = pinHaritasi(fqbn)
-  const kartAdi = profil?.ad ?? (fqbn || 'Seçili kart yok')
+  const kartAdi = profil?.ad ?? kimlik?.kartAdi ?? (fqbn || 'Seçili kart yok')
   const mantikVoltaj = mantikVoltajBelirle(fqbn, kartAdi)
 
   const haritaPinMap = new Map<number, string>()
@@ -197,14 +253,16 @@ export function koddanBaglantiCikar(dosyalar: PinKaynakDosya[], fqbn: string | n
     const bilinen = haritaPinMap.get(pinNo)
     if (bilinen) return bilinen
     if (kartAdi === 'ESP32' || kartAdi === 'ESP8266') return `GPIO${pinNo}`
-    return profil ? `D${pinNo}` : `Pin ${pinNo}`
+    if (profil) return `D${pinNo}`
+    if (!kimlik) return `Pin ${pinNo}`
+    return kimlikEtiketi(kimlik, pinNo) ?? `GPIO${pinNo}`
   }
 
   const temizKodlar = dosyalar.map((d) => yorumlariTemizle(d.icerik))
   const tumKod = temizKodlar.join('\n')
-  const sabitler = sabitIsimleriniTopla(temizKodlar, fqbn)
-  const ozetPin = pinOzetiCikar(dosyalar, fqbn)
-  const pinSorunlari = pinleriDenetle(dosyalar, fqbn)
+  const sabitler = sabitIsimleriniTopla(temizKodlar, fqbn, kimlik)
+  const ozetPin = pinOzetiCikar(dosyalar, fqbn, kimlik)
+  const pinSorunlari = pinleriDenetle(dosyalar, fqbn, kimlik)
 
   const basliklar = new Set<string>()
   for (const d of dosyalar) {
@@ -231,7 +289,7 @@ export function koddanBaglantiCikar(dosyalar: PinKaynakDosya[], fqbn: string | n
   const dhtEslesme = /\bDHT(?:_Unified)?\s+\w+\s*\(\s*([A-Za-z_]\w*|\d+)/.exec(tumKod)
   if (baslikVar(/^DHT/i) || dhtEslesme) {
     const ad = 'DHT11 / DHT22 Sensör'
-    const pin = tokenPinCoz(dhtEslesme?.[1], sabitler, fqbn) ?? sabitBulDesenle(sabitler, /dht/i)
+    const pin = tokenPinCoz(dhtEslesme?.[1], sabitler, fqbn, kimlik) ?? sabitBulDesenle(sabitler, /dht/i)
     bilesenler.push({
       ad,
       tur: 'Sıcaklık ve Nem Sensörü',
@@ -261,7 +319,7 @@ export function koddanBaglantiCikar(dosyalar: PinKaynakDosya[], fqbn: string | n
   }
   for (const m of tumKod.matchAll(/\b(\w+)\s*\.\s*attach\s*\(\s*([A-Za-z_]\w*|\d+)/g)) {
     if (!servoSinifAdlari.has(m[1]) && !baslikVar(/Servo/i)) continue
-    const pin = tokenPinCoz(m[2], sabitler, fqbn)
+    const pin = tokenPinCoz(m[2], sabitler, fqbn, kimlik)
     if (pin !== null && !servoPinleri.includes(pin)) servoPinleri.push(pin)
   }
   if (servoPinleri.length > 0) {
@@ -300,10 +358,10 @@ export function koddanBaglantiCikar(dosyalar: PinKaynakDosya[], fqbn: string | n
       tur = 'İvmeölçer / Jiroskop'
     }
 
-    const i2c = i2cPinleri(fqbn, kartAdi)
+    const i2c = i2cPinleri(fqbn, kartAdi, kimlik)
     const wireBegin = /\bWire\s*\.\s*begin\s*\(\s*([A-Za-z_]\w*|\d+)\s*,\s*([A-Za-z_]\w*|\d+)/.exec(tumKod)
-    const ozelSda = wireBegin ? tokenPinCoz(wireBegin[1], sabitler, fqbn) : null
-    const ozelScl = wireBegin ? tokenPinCoz(wireBegin[2], sabitler, fqbn) : null
+    const ozelSda = wireBegin ? tokenPinCoz(wireBegin[1], sabitler, fqbn, kimlik) : null
+    const ozelScl = wireBegin ? tokenPinCoz(wireBegin[2], sabitler, fqbn, kimlik) : null
     const sdaPin = ozelSda !== null ? { etiket: kartPinEtiketi(ozelSda), no: ozelSda } : i2c.sda
     const sclPin = ozelScl !== null ? { etiket: kartPinEtiketi(ozelScl), no: ozelScl } : i2c.scl
     if (sdaPin.no !== undefined) tanimlananPinler.add(sdaPin.no)
@@ -329,7 +387,7 @@ export function koddanBaglantiCikar(dosyalar: PinKaynakDosya[], fqbn: string | n
   if (baslikVar(/Adafruit_NeoPixel|FastLED/i) || neoEslesme || fastEslesme) {
     const ad = 'WS2812B / NeoPixel LED'
     const pin =
-      tokenPinCoz(neoEslesme?.[1] ?? fastEslesme?.[1], sabitler, fqbn) ??
+      tokenPinCoz(neoEslesme?.[1] ?? fastEslesme?.[1], sabitler, fqbn, kimlik) ??
       sabitBulDesenle(sabitler, /neo|pixel|led_pin|data_pin/i)
     bilesenler.push({
       ad,
@@ -362,7 +420,7 @@ export function koddanBaglantiCikar(dosyalar: PinKaynakDosya[], fqbn: string | n
     sabitBulDesenle(sabitler, /echo/i) ??
     (() => {
       const m = /\bpulseIn\s*\(\s*([A-Za-z_]\w*|\d+)/.exec(tumKod)
-      return tokenPinCoz(m?.[1], sabitler, fqbn)
+      return tokenPinCoz(m?.[1], sabitler, fqbn, kimlik)
     })()
   if ((trigPin !== null && echoPin !== null) || (echoPin !== null && /\bpulseIn\s*\(/.test(tumKod))) {
     const ad = 'HC-SR04 Ultrasonik Sensör'
@@ -407,7 +465,7 @@ export function koddanBaglantiCikar(dosyalar: PinKaynakDosya[], fqbn: string | n
     const sdMi = baslikVar(/^SD\.h$/i)
     const ad = rfidMi ? 'RFID-RC522 Okuyucu' : sdMi ? 'SD Kart Modülü' : 'SPI Modülü'
     const voltaj = rfidMi ? '3.3V' : sdMi ? '5V' : mantikVoltaj
-    const spi = spiPinleri(fqbn, kartAdi)
+    const spi = spiPinleri(fqbn, kartAdi, kimlik)
     bilesenler.push({ ad, tur: 'SPI Modülü', voltaj })
     hatEkle({
       bilesen: ad,
@@ -455,7 +513,7 @@ export function koddanBaglantiCikar(dosyalar: PinKaynakDosya[], fqbn: string | n
         kartPini: etiket,
         kartPinNo: k.pin,
         renk: 'yesil',
-        not: 'Harici LED kullanıyorsanız seri 220Ω–330Ω direnç üzerinden bağlayın (D13 dahili LED için ekstra bağlantı gerekmez).'
+        not: `Harici LED kullanıyorsanız seri 220Ω–330Ω direnç üzerinden bağlayın${kartAdi.startsWith('Arduino') ? ' (D13 dahili LED için ekstra bağlantı gerekmez)' : ''}.`
       })
       hatEkle({ bilesen: ad, bilesenPini: 'Katot (−)', kartPini: 'GND', renk: 'siyah' })
     } else if (/BTN|BUTON|BUTTON|\bSW\b/.test(sabitAdi) || (k.roller.includes('giriş') && /INPUT_PULLUP/.test(tumKod))) {
@@ -495,8 +553,10 @@ export function koddanBaglantiCikar(dosyalar: PinKaynakDosya[], fqbn: string | n
   }
 
   // LED_BUILTIN özel durumu (pinCheck sayıya çeviremediyse)
-  if (baglantilar.length === 0 && /\bLED_BUILTIN\b/.test(tumKod)) {
-    const pin = tokenPinCoz('LED_BUILTIN', sabitler, fqbn) ?? 13
+  // Paket LED_BUILTIN'i tanımlıyorsa ona uyulur: Deneyap'ta dahili RGB'dir, bağlanacak kablo yoktur
+  const dahiliSanal = Boolean(kimlik) && !profil && kimlikPini(kimlik!, 'LED_BUILTIN') === null
+  if (baglantilar.length === 0 && !dahiliSanal && /\bLED_BUILTIN\b/.test(tumKod)) {
+    const pin = tokenPinCoz('LED_BUILTIN', sabitler, fqbn, kimlik) ?? 13
     const etiket = kartPinEtiketi(pin)
     bilesenler.push({ ad: 'Dahili LED', tur: 'Gösterge' })
     hatEkle({

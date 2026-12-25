@@ -20,6 +20,7 @@ import {
   UploadResult
 } from '@shared/types'
 import { kartKimligiOku, psramGuvenliFqbn } from './kartKimligi'
+import type { PinKimlikBilgisi } from '@shared/pinCheck'
 import { kartTestiKodu } from '@shared/kartTesti'
 import { derlemeOzellikleri, dosyaSistemiBolumu } from '@shared/dosyaSistemi'
 import { addr2lineCiktisi, cokmeAdresleri, derlemeAraclari, type CokmeCozumu } from '@shared/cokme'
@@ -577,6 +578,14 @@ export class ArduinoCliService {
   }
 
   private kartSecenekOnbellegi = new Map<string, BoardConfigOption[]>()
+
+  /** Kurulu kart paketindeki pin adları (bağlantı kılavuzu D4 gibi adları bununla çözer); paket yoksa null */
+  async pinKimligi(fqbn: string): Promise<PinKimlikBilgisi | null> {
+    const dataDir = this.getDataDir()
+    if (!dataDir) return null
+    const k = await kartKimligiOku(dataDir, fqbn).catch(() => null)
+    return k ? { kartAdi: k.kartAdi, mcu: k.mcu, pinler: k.pinler, takmaAdlar: k.takmaAdlar } : null
+  }
 
   /** Kartın ayarlanabilir seçenekleri. Kart paketi kurulu değilse ya da kartın seçeneği yoksa boş liste döner. */
   async kartSecenekleri(fqbn: string): Promise<BoardConfigOption[]> {

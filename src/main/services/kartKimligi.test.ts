@@ -16,6 +16,7 @@ import {
   sinifVeMetotlar,
   type KartKimligi
 } from './kartKimligi'
+import { koddanBaglantiCikar } from '@shared/baglantiKilavuzu'
 
 // Gerçek Deneyap 2.0.1 / AVR 1.8.8 varyant dosyalarından alınmış kesitler
 const MINI_V2 = `
@@ -377,6 +378,20 @@ describe.runIf(gercekDeneyap)('kartKimligiOku (gerçek Deneyap çekirdeği)', ()
     const m = kartKimligiMetni((await kartKimligiOku(GERCEK_VERI, 'deneyap:esp32:deneyapkart'))!)
     expect(m).toContain('dahili IMU')
     expect(m).toMatch(/Deneyap_IMU: #include "lsm6dsm.h"[^\n]*readTempC/)
+  })
+
+  it('bağlantı kılavuzu her Deneyap kartında D0 ve D1 adlarını çözer', async () => {
+    for (const [fqbn] of beklenen) {
+      const k = (await kartKimligiOku(GERCEK_VERI, fqbn))!
+      const s = koddanBaglantiCikar(
+        [{ dosya: 's.ino', icerik: 'const int TRIG = D0;\nconst int ECHO = D1;\nvoid loop() { pulseIn(ECHO, HIGH); digitalWrite(TRIG, 1); }' }],
+        fqbn,
+        k
+      )
+      expect(s.baglantilar.map((h) => `${h.bilesenPini}=${h.kartPini}`), fqbn).toEqual(
+        expect.arrayContaining(['TRIG=D0', 'ECHO=D1'])
+      )
+    }
   })
 
   it('Kart G: buton GPIO 9', async () => {

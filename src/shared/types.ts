@@ -1,4 +1,5 @@
 import type { CokmeCozumu } from './cokme'
+import type { PinKimlikBilgisi } from './pinCheck'
 import { isCustomProvider, type CustomAIProvider, type CustomAIProviderId } from './ozelSaglayici'
 
 export * from './ozelSaglayici'
@@ -57,6 +58,7 @@ export const IPC_CHANNELS = {
     suggestLibrary: 'arduinoCli:suggestLibrary',
     listUpdatableLibraries: 'arduinoCli:listUpdatableLibraries',
     getBoardOptions: 'arduinoCli:getBoardOptions',
+    getPinIdentity: 'arduinoCli:getPinIdentity',
     decodeCrash: 'arduinoCli:decodeCrash',
     installZipLibrary: 'arduinoCli:installZipLibrary',
     exportBinary: 'arduinoCli:exportBinary',
@@ -709,6 +711,8 @@ export interface ArduinoCliAPI {
   installLibrary: (name: string, version: string | undefined, operationId: string) => Promise<void>
   /** Kartın ayarlanabilir seçenekleri (işlemci, bölüm şeması, yükleme hızı…); kart paketi kuruluysa dolu döner */
   getBoardOptions: (fqbn: string) => Promise<BoardConfigOption[]>
+  /** Kurulu kart paketindeki pin adları (D4, SDA…); paket okunamazsa null */
+  getPinIdentity: (fqbn: string) => Promise<PinKimlikBilgisi | null>
   /** Seri satırlardaki çökme adreslerini son derlemeye göre dosya ve satıra çevirir */
   decodeCrash: (lines: string[]) => Promise<CokmeCozumu>
   /** Kullanıcıya .zip seçtirip kütüphane olarak kurar; vazgeçilirse null */

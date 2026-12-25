@@ -93,7 +93,8 @@ function BaglantiKilavuzuPanel(): ReactElement {
             // okunamayan dosya atlanır
           }
         }
-        if (!iptal) setStatikKilavuz(koddanBaglantiCikar(dosyalar, fqbn))
+        const kimlik = fqbn ? await window.api.arduinoCli.getPinIdentity(fqbn).catch(() => null) : null
+        if (!iptal) setStatikKilavuz(koddanBaglantiCikar(dosyalar, fqbn, kimlik))
       })()
     }, 500)
     return () => {
