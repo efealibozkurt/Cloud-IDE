@@ -30,6 +30,10 @@
   <b>🕘 Sürüm geçmişi</b> · Eski hallere dönün
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/banner-tr.jpg" alt="Cloud IDE ana ekranı: kod editörü, Deneyap Mini v2 kartı ve Cloud AI paneli" width="900" />
+</p>
+
 ---
 
 **Cloud IDE**, Arduino IDE'nin temel işlevlerini (kod düzenleme, derleme, karta yükleme, kart ve kütüphane yönetimi, seri monitör) modern bir arayüzde birleştirir; üstüne **Cloud AI** asistanını, pin denetimini, bağlantı kılavuzunu, sürüm geçmişini ve hazır proje şablonlarını ekler. Gömülü `arduino-cli` sayesinde harici bir Arduino IDE kurulumuna gerek kalmadan her Windows bilgisayarda çalışır; Linux desteği deneysel aşamadadır. Arayüz **Türkçe** ve **İngilizce** kullanılabilir.
@@ -61,11 +65,19 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 ## ✨ Özellikler
 
 ### 🤖 Cloud AI asistanı
+
+<p align="center">
+  <img src="docs/screenshots/cloud-ai-tr.jpg" alt="Cloud AI: dosya değişikliğini onaylama, derleme sonucu kartı ve model menüsü" width="900" />
+</p>
+
 - Projenizi okuyabilen, dosya yazıp düzenleyebilen, derleyip hataları düzeltmeyi deneyen bir **agent**
 - **Kart kimliği:** agent seçili kartın gerçek pin adlarını, dahili LED/buton ve sensörlerini, çekirdek API'sini ve kartla gelen kütüphaneleri kurulu kart paketinden okur; ezberden pin adı uydurmaz (ör. Deneyap'ta adreslenebilir RGB LED ile ayrık LEDR/LEDG/LEDB'yi ayırır)
 - **Anlamsal denetim:** derleme hatasına karta özel ipucu ekler; derlense de kartta çalışmayacak kodu (yanlış pine bağlanan NeoPixel, ortam yerine çip sıcaklığı gibi) yakalayıp agent'a düzelttirir; kütüphane hatalarında kurulu sürümün gerçek metotlarını ve imzalarını söyler
 - **Yükle ve doğrula:** istediğinizde agent kodu karta yükler, kartın seri çıktısını okuyup çalıştığını kontrol eder; çökme (Guru Meditation, WDT) ya da yükleme sorunu (ESP32 BOOT modu, meşgul port) varsa nedenini söyleyip düzeltir. Karta yükleme her zaman sizin isteğinizle ve onayınızla yapılır
 - **Değişiklik izni sizde:** Onaylı (dosya yazmadan önce farkı gösterir), Yarı otomatik, Tam otomatik. Her yanıttaki değişiklikler tek tıkla geri alınabilir
+- **Model menüsü:** sağlayıcılar ve modelleri logolarıyla listelenir; yazı kutusunda seçili modelin logosu ve düşünme düzeyi (Hızlı, Dengeli, Derin) görünür
+- **Sonuç kartı:** her yanıtın altında değişen dosyalar ve derleme/yükleme sonucu; tek tıkla **Hatayı düzelt** ya da **Geri al**
+- **Kart ayarlarını değiştirebilir** (ör. PSRAM); mesaja görsel ekleyebilirsiniz; sağlayıcının istek sınırında hata vermek yerine bekleyip devam eder
 - Sağlayıcılar: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM, EVREN (SSB) ve yerel **Ollama / LM Studio** (internetsiz çalışır)
 - Listede olmayan servisler için **özel sağlayıcı ekleme**: OpenAI uyumlu her sunucu (OpenRouter, Groq, Mistral, Together için hazır şablon)
 - **Canlı kod yazımı:** AI'ın yaptığı değişiklik editöre satır satır akarak yazılır (**Esc** ile atlanır); bitince sağ üstteki çubuktan **Onayla** ya da **Geri Al** (eski kod hem editörde hem diskte geri gelir)
@@ -81,6 +93,11 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 - Arduino Uno/Nano/Mega, ESP32 ve ESP8266 için hazır; Deneyap kartları dahil kart fotoğraflı kart seçici
 
 ### 🔗 Bağlantı kılavuzu
+
+<p align="center">
+  <img src="docs/screenshots/baglanti-tr.jpg" alt="Bağlantı kılavuzu: koddan çıkarılan kablolama şeması ve Bağladım listesi" width="900" />
+</p>
+
 - Koddan otomatik çıkarılan, seçili karta göre **kablolama şeması**: sensör, ekran, motor ve modüllerin VCC, GND ve sinyal bağlantıları kablo renkleriyle
 - Gereken dirençler, pull-up, 5V→3.3V gerilim bölücü ve harici güç uyarıları
 - Her kablo için **"Bağladım" kontrol listesi** ve ilerleme göstergesi; büyük pencerede açılabilir
@@ -106,6 +123,12 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 - **Otomatik yeniden bağlanma:** kart çıkarılıp takılınca ya da yeniden başlarken portu kaybedince (ESP32-S2/S3) port geri gelir gelmez aynı hızla açılır
 
 ### 🛠️ Araçlar
+
+<p align="center">
+  <img src="docs/screenshots/araclar-tr.jpg" alt="Komut paleti (Ctrl+K) ve araçlar" width="900" />
+</p>
+
+- **Komut paleti** (**Ctrl+K**), sensör/modül ekleme sihirbazı ve Flash/RAM **bellek haritası**
 - **Kartımı test et:** karta bilinen sağlam bir program yükleyip LED, I2C ve Wi-Fi taramasının sonucunu gösterir; sorun kodda mı kartta mı anlaşılır
 - **Çökme çözücü:** ESP kartı çökünce adresleri "şu dosya, şu satır" olarak gösterir; agent de aynı bilgiyi okur
 - Kodu biçimlendirme (**Ctrl+T**), projede arama (**Ctrl+Shift+F**), tanıma gitme (**F12**)
@@ -124,7 +147,7 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 
 ### 🌍 Dil desteği
 - Arayüz **Türkçe** ve **İngilizce**; ilk açılışta dil sorulur, sonradan **Ayarlar › Genel** bölümünden değiştirilir
-- İngilizce seçiliyken bazı hazır AI istemleri (ör. "Açıkla") ve bağlantı kılavuzu da İngilizce üretilir
+- İngilizce seçiliyken bazı hazır AI istemleri (ör. "Açıkla") ve yapay zekâyla oluşturulan bağlantı kılavuzu da İngilizce üretilir
 
 ### 📦 Yönetim ve kullanım
 - Kart ve kütüphane yöneticisi; **kütüphane güncelleme** bildirimi
@@ -140,7 +163,7 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 | Masaüstü Çatısı | Electron |
 | Arayüz | React 18 · TypeScript · Tailwind CSS · Vite |
 | Kod Editörü | Monaco Editor |
-| AI / RAG | Sağlayıcı API'leri · `@xenova/transformers` (yerel gömme modeli) |
+| AI / RAG | Sağlayıcı API'leri · `@huggingface/transformers` (yerel gömme modeli) |
 | Donanım İletişimi | `serialport` |
 | Kalıcı Depolama | `electron-store` |
 | Güncelleme | `electron-updater` (GitHub Releases) |
@@ -150,9 +173,9 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 ## 📸 Ekran Görüntüleri
 
 <p align="center">
-  <img src="docs/screenshots/editor.png" alt="Cloud IDE: editör, kart ve port seçimi, Cloud AI düğmesi" width="900" />
+  <img src="docs/screenshots/editor.png" alt="Cloud IDE: Cloud AI, dosyayı değiştirmeden önce farkı gösteriyor" width="900" />
 </p>
-<p align="center"><sub>Editör, kart ve port seçimi, Derle / Yükle, Cloud AI ve alt paneller (Çıktı, Seri Monitör, Pin denetimi, Problems)</sub></p>
+<p align="center"><sub>Onaylı modda Cloud AI, dosyayı değiştirmeden önce farkı gösterir. Örnek proje: park sensörü.</sub></p>
 
 ## 🚀 Kurulum
 
@@ -281,11 +304,13 @@ Arduino CLI değiştirilmeden, ayrı bir program olarak pakete eklenir ve Cloud 
 | [Electron](https://www.electronjs.org/) (Chromium ve Node.js içerir) | MIT; Chromium bileşen lisansları paketteki `LICENSES.chromium.html` dosyasındadır |
 | [React](https://react.dev/) | MIT |
 | [Monaco Editor](https://github.com/microsoft/monaco-editor) | MIT |
-| [Transformers.js](https://github.com/xenova/transformers.js) | Apache-2.0 |
+| [Transformers.js](https://github.com/huggingface/transformers.js) | Apache-2.0 |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT |
 | [Node SerialPort](https://serialport.io/) | MIT |
 | [electron-store](https://github.com/sindresorhus/electron-store), [electron-updater](https://github.com/electron-userland/electron-builder) | MIT |
 | [Tailwind CSS](https://tailwindcss.com/) | MIT |
+| [LobeHub Icons](https://github.com/lobehub/lobe-icons) (model ve sağlayıcı logoları) | MIT |
+| [Simple Icons](https://simpleicons.org/) (bazı marka logoları) | CC0-1.0 |
 
 Tüm bağımlılıkların tam listesi ve lisansları `package.json` ile `node_modules` içindeki paketlerde bulunur.
 
@@ -296,6 +321,8 @@ Yerel bilgi tabanı araması, ilk kullanımda indirilen [multilingual-e5-small](
 **Marka bildirimi**
 
 "Arduino" ve Arduino logosu Arduino SA'nın tescilli markalarıdır. "Deneyap" adı ve logosu ilgili hak sahiplerine aittir. Cloud IDE bağımsız bir projedir; Arduino SA veya Deneyap ile bağlantılı değildir ve onlar tarafından onaylanmamıştır. Bu adlar yalnızca uyumlu donanımı tanımlamak için kullanılır.
+
+Yapay zekâ sağlayıcı ve modellerinin adları ve logoları (EVREN işareti dahil, evren.ssyz.org.tr) ilgili sahiplerinin markalarıdır; yalnızca seçilen hizmeti tanımlamak için kullanılır.
 
 ## 📄 Lisans
 

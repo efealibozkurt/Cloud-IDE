@@ -30,6 +30,10 @@
   <b>🕘 Version history</b> · Go back in time
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/banner-en.jpg" alt="Cloud IDE main window: code editor, Deneyap Mini v2 board and the Cloud AI panel" width="900" />
+</p>
+
 ---
 
 **Cloud IDE** brings the core features of the Arduino IDE (code editing, building, uploading to the board, board and library management, serial monitor) together in a modern interface, and adds the **Cloud AI** assistant, pin checking, a wiring guide, version history and ready-made project templates on top. Thanks to the built-in `arduino-cli`, it runs on any Windows computer without a separate Arduino IDE installation; Linux support is experimental. The interface is available in **English** and **Turkish**.
@@ -61,11 +65,19 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 ## ✨ Features
 
 ### 🤖 Cloud AI assistant
+
+<p align="center">
+  <img src="docs/screenshots/cloud-ai-en.jpg" alt="Cloud AI: approving a file change, the build result card and the model menu" width="900" />
+</p>
+
 - An **agent** that can read your project, write and edit files, build, and try to fix errors
 - **Board identity:** the agent reads the selected board's real pin names, built-in LED/button and sensors, core API and bundled libraries from the installed board package instead of guessing pin names (for example, on Deneyap it tells an addressable RGB LED from separate LEDR/LEDG/LEDB)
 - **Semantic check:** adds a board-specific hint to build errors, and catches code that builds but will not work on the board (a NeoPixel on the wrong pin, chip temperature read instead of room temperature) so the agent fixes it; for library errors it lists the installed version's real methods and signatures
 - **Upload and verify:** when you ask, the agent uploads the code to the board, reads the board's serial output to check that it runs, and explains and fixes a crash (Guru Meditation, WDT) or an upload problem (ESP32 boot mode, busy port). Uploading always happens only at your request and with your approval
 - **You control changes:** Approval (shows the diff before writing files), Semi-automatic, Fully automatic. The changes from each reply can be undone with one click
+- **Model menu:** providers and their models are listed with logos; the input box shows the logo of the selected model and the thinking level (Fast, Balanced, Deep)
+- **Result card:** under each reply, the changed files and the build/upload result, with one-click **Fix the error** or **Undo**
+- **Can change board settings** (e.g. PSRAM); you can attach an image to a message; on a provider rate limit it waits and continues instead of failing
 - Providers: DeepSeek, OpenAI, Anthropic (Claude), Google Gemini, Kimi, NVIDIA NIM, EVREN (SSB) and local **Ollama / LM Studio** (works offline)
 - **Custom providers** for services that are not in the list: any OpenAI-compatible server (templates for OpenRouter, Groq, Mistral, Together)
 - **Live code writing:** the AI's change streams into the editor line by line (skip with **Esc**); when it finishes, **Accept** or **Undo** from the bar at the top right (the old code comes back both in the editor and on disk)
@@ -81,6 +93,11 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 - Ready for Arduino Uno/Nano/Mega, ESP32 and ESP8266; board picker with photos, including Deneyap boards
 
 ### 🔗 Wiring guide
+
+<p align="center">
+  <img src="docs/screenshots/baglanti-en.jpg" alt="Wiring guide: a wiring diagram extracted from the code" width="900" />
+</p>
+
 - A **wiring diagram** extracted automatically from your code for the selected board: VCC, GND and signal connections of sensors, displays, motors and modules, with wire colors
 - Required resistors, pull-ups, 5V→3.3V voltage dividers and external power warnings
 - A **"Connected" checklist** for every wire with a progress indicator; can be opened in a large window
@@ -106,6 +123,12 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 - **Automatic reconnection:** when the board is unplugged and plugged back in, or loses its port while restarting (ESP32-S2/S3), the port reopens at the same speed as soon as it comes back
 
 ### 🛠️ Tools
+
+<p align="center">
+  <img src="docs/screenshots/araclar-en.jpg" alt="Command palette (Ctrl+K) and tools" width="900" />
+</p>
+
+- **Command palette** (**Ctrl+K**), sensor/module wizard and Flash/RAM **memory map**
 - **Test my board:** uploads a known-good program and shows the LED, I2C and Wi-Fi scan results, so you can tell a code problem from a hardware problem
 - **Crash decoder:** when an ESP board crashes, addresses are shown as file and line; the agent reads the same information
 - Format code (**Ctrl+T**), search in project (**Ctrl+Shift+F**), go to definition (**F12**)
@@ -124,7 +147,7 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 
 ### 🌍 Language support
 - **English** and **Turkish** interface; the language is asked on first launch and can be changed later in **Settings › General**
-- With English selected, some built-in AI prompts (e.g. "Explain") and the wiring guide are also produced in English
+- With English selected, some built-in AI prompts (e.g. "Explain") and the AI-generated wiring guide are also produced in English
 
 ### 📦 Management and usability
 - Board and library manager; **library update** notifications
@@ -140,7 +163,7 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 | Desktop framework | Electron |
 | Interface | React 18 · TypeScript · Tailwind CSS · Vite |
 | Code editor | Monaco Editor |
-| AI / RAG | Provider APIs · `@xenova/transformers` (local embedding model) |
+| AI / RAG | Provider APIs · `@huggingface/transformers` (local embedding model) |
 | Hardware communication | `serialport` |
 | Persistent storage | `electron-store` |
 | Updates | `electron-updater` (GitHub Releases) |
@@ -150,9 +173,9 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 ## 📸 Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/editor.png" alt="Cloud IDE: editor, board and port selection, Cloud AI button" width="900" />
+  <img src="docs/screenshots/editor-en.png" alt="Cloud IDE: Cloud AI showing the diff before it changes a file" width="900" />
 </p>
-<p align="center"><sub>Editor, board and port selection, Build / Upload, Cloud AI and the bottom panels (Output, Serial Monitor, Pin check, Problems)</sub></p>
+<p align="center"><sub>In approval mode, Cloud AI shows the diff before it changes a file. Example project: a parking sensor.</sub></p>
 
 ## 🚀 Installation
 
@@ -281,11 +304,13 @@ Arduino CLI is included unmodified as a separate program, and Cloud IDE runs it 
 | [Electron](https://www.electronjs.org/) (includes Chromium and Node.js) | MIT; Chromium component licenses are in `LICENSES.chromium.html` in the package |
 | [React](https://react.dev/) | MIT |
 | [Monaco Editor](https://github.com/microsoft/monaco-editor) | MIT |
-| [Transformers.js](https://github.com/xenova/transformers.js) | Apache-2.0 |
+| [Transformers.js](https://github.com/huggingface/transformers.js) | Apache-2.0 |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT |
 | [Node SerialPort](https://serialport.io/) | MIT |
 | [electron-store](https://github.com/sindresorhus/electron-store), [electron-updater](https://github.com/electron-userland/electron-builder) | MIT |
 | [Tailwind CSS](https://tailwindcss.com/) | MIT |
+| [LobeHub Icons](https://github.com/lobehub/lobe-icons) (model and provider logos) | MIT |
+| [Simple Icons](https://simpleicons.org/) (some brand logos) | CC0-1.0 |
 
 The full list of dependencies and their licenses is in `package.json` and the packages under `node_modules`.
 
@@ -296,6 +321,8 @@ The local knowledge base search uses the [multilingual-e5-small](https://hugging
 **Trademark notice**
 
 "Arduino" and the Arduino logo are registered trademarks of Arduino SA. The "Deneyap" name and logo belong to their respective owners. Cloud IDE is an independent project; it is not affiliated with or endorsed by Arduino SA or Deneyap. These names are used only to describe compatible hardware.
+
+The names and logos of AI providers and models (including the EVREN mark, from evren.ssyz.org.tr) are trademarks of their respective owners and are used only to identify the selected service.
 
 ## 📄 License
 
