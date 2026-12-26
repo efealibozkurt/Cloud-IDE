@@ -11,8 +11,10 @@ const a: CustomAIProvider = { id: 'ozel-aaaa1111', name: 'A', baseUrl: 'https://
 const b: CustomAIProvider = { id: 'ozel-bbbb2222', name: 'B', baseUrl: 'https://b.example/v1' }
 
 describe('özel sağlayıcı', () => {
-  it('üretilen kimlik geçerlidir; hazır sağlayıcılar özel sayılmaz', () => {
-    expect(isCustomProvider(newCustomProviderId())).toBe(true)
+  it('üretilen kimlik geçerlidir, rastgeledir ve tekrar etmez; hazır sağlayıcılar özel sayılmaz', () => {
+    const kimlikler = new Set(Array.from({ length: 200 }, () => newCustomProviderId()))
+    expect(kimlikler.size).toBe(200)
+    for (const kimlik of kimlikler) expect(isCustomProvider(kimlik)).toBe(true)
     expect(isCustomProvider('openai')).toBe(false)
     expect(isCustomProvider('ozel-__proto__')).toBe(false)
   })

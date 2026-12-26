@@ -23,7 +23,11 @@ export function isCustomProvider(id: unknown): id is CustomAIProviderId {
 }
 
 export function newCustomProviderId(): CustomAIProviderId {
-  return `ozel-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`
+  // Tahmin edilebilir Math.random() yerine kriptografik rastgelelik (tarayıcı ve Node'da aynı API)
+  const bayt = new Uint8Array(6)
+  globalThis.crypto.getRandomValues(bayt)
+  const parca = Array.from(bayt, (b) => b.toString(36).padStart(2, '0')).join('')
+  return `ozel-${parca.slice(0, 12)}`
 }
 
 /** Adres bu bilgisayarın kendisini mi gösteriyor? */
