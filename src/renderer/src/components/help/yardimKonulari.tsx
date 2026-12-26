@@ -340,7 +340,7 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
         <Liste>
           <Madde baslik="Onaylı (önerilen)">Dosya yazmadan önce neyin değişeceğini farkıyla gösterir. <Ad>Uygula</Ad> veya <Ad>Reddet</Ad> dersiniz.</Madde>
           <Madde baslik="Yarı otomatik">Dosyaları kendi yazar; silme, yeniden adlandırma ve kütüphane kurma gibi işleri yine sorar.</Madde>
-          <Madde baslik="Tam otomatik">Hiçbir şey sormaz. Yine de değişiklikler geri alınabilir.</Madde>
+          <Madde baslik="Tam otomatik">Dosya değişikliklerinde sormaz; karta yükleme ve OTA yine onayınızı ister. Değişiklikler geri alınabilir.</Madde>
         </Liste>
         <Par>Asistan işini bitirince yanıtın altındaki sonuç kartında değişen dosyaları ve kodun derlenip derlenmediğini görürsünüz; karttaki <Ad>Geri al</Ad> düğmesiyle o yanıttaki tüm dosya değişikliklerini tek tıkla eski haline döndürebilirsiniz. Ayrıca asistan çalışmadan önce projenizin anlık görüntüsü <Ad>Sürüm geçmişi</Ad>ne de alınır.</Par>
         <Baslik>Seçili kodla çalışma</Baslik>
