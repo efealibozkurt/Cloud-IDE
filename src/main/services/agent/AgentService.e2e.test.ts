@@ -88,6 +88,7 @@ let derlemeCagrisi = 0
 let kilitHatasi: string | null = null
 let yuklemeler: Array<{ klasor: string; fqbn: string; port: string }> = []
 let yuklemeSonucu: { success: boolean; log: string; topLevelError?: string } = { success: true, log: '' }
+let otaYuklemeler: Array<{ host: string; port: number; protocol: string }> = []
 
 /** Sahte kart + seri port: port açılınca kartın açılış çıktısını gönderir */
 class SahteSeri extends EventEmitter {
@@ -178,6 +179,12 @@ function servisKur(izin: AgentPermissionMode, otoDerleme = false, kimlik: KartKi
     sketchbookDir: sketchbook,
     userDataDir: userData,
     serial: sahteSeri,
+    ota: {
+      start: async (p: { host: string; port: number; protocol: string }) => {
+        otaYuklemeler.push({ host: p.host, port: p.port, protocol: p.protocol })
+        return { success: true, bytesSent: 1024 }
+      }
+    },
     kutuphaneSembolleri: {
       sembolleriGetir: async () => ({
         olusturulmaZamani: 0,
@@ -273,6 +280,7 @@ beforeEach(() => {
   kilitHatasi = null
   yuklemeler = []
   yuklemeSonucu = { success: true, log: '' }
+  otaYuklemeler = []
   sahteSeri = new SahteSeri()
 })
 
@@ -699,6 +707,60 @@ describe('AgentService uçtan uca (sahte model sunucusu)', () => {
       expect(done.steps.some((s) => s.name === 'upload' && s.ok)).toBe(true)
     })
 
+    it('tam otomatik modda da karta yüklemeden önce onay ister', async () => {
+      sahteSeri.kartCiktisi = ['Sicaklik: 23.4']
+      yukleVeBitir()
+      const onaylar: string[] = []
+      const { done, olaylar } = await kos(servisKur('full-auto'), 'yükle', {
+        board: KART,
+        port: 'COM7',
+        onay: (e) => {
+          onaylar.push(`${e.name}: ${e.message}`)
+          return { approved: true }
+        }
+      })
+      expect(done.ok).toBe(true)
+      expect(olaylar.some((e) => e.type === 'approval' && e.name === 'upload')).toBe(true)
+      expect(onaylar.some((o) => o.startsWith('upload:') && o.includes('COM7'))).toBe(true)
+      expect(yuklemeler).toHaveLength(1)
+    })
+
+    it('tam otomatik modda kullanıcı reddederse yüklemez', async () => {
+      yukleVeBitir()
+      const { done, olaylar } = await kos(servisKur('full-auto'), 'yükle', {
+        board: KART,
+        port: 'COM7',
+        onay: () => ({ approved: false })
+      })
+      expect(done.ok).toBe(true)
+      expect(olaylar.some((e) => e.type === 'approval' && e.name === 'upload')).toBe(true)
+      expect(yuklemeler).toHaveLength(0)
+    })
+
+    it('OTA yüklemesi tam otomatik modda da onay ister; reddedilirse gönderilmez', async () => {
+      kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'ota_upload', args: { host: '192.168.1.50' } }] })
+      kuyruk.push({ tur: 'metin', metin: 'OTA yüklenmedi.' })
+      const { done, olaylar } = await kos(servisKur('full-auto'), 'ota ile yükle', {
+        board: KART,
+        onay: () => ({ approved: false })
+      })
+      expect(done.ok).toBe(true)
+      expect(olaylar.some((e) => e.type === 'approval' && e.name === 'ota_upload')).toBe(true)
+      expect(otaYuklemeler).toHaveLength(0)
+    })
+
+    it('OTA yüklemesi onaylanırsa seçili hedefe gönderilir', async () => {
+      kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'ota_upload', args: { host: '192.168.1.50' } }] })
+      kuyruk.push({ tur: 'metin', metin: 'OTA yüklendi.' })
+      const { done, olaylar } = await kos(servisKur('full-auto'), 'ota ile yükle', {
+        board: KART,
+        onay: () => ({ approved: true })
+      })
+      expect(done.ok).toBe(true)
+      expect(olaylar.some((e) => e.type === 'approval' && e.name === 'ota_upload')).toBe(true)
+      expect(otaYuklemeler).toMatchObject([{ host: '192.168.1.50', protocol: 'arduino-ota' }])
+    })
+
     it('kullanıcı reddederse yüklemez', async () => {
       yukleVeBitir()
       const { done } = await kos(servisKur('ask'), 'yükle', { board: KART, port: 'COM7', onay: () => ({ approved: false }) })
@@ -709,14 +771,14 @@ describe('AgentService uçtan uca (sahte model sunucusu)', () => {
     it('kart çökerse (Guru Meditation) teşhisi modele iletir', async () => {
       sahteSeri.kartCiktisi = ["Guru Meditation Error: Core  1 panic'ed (LoadProhibited). Exception was unhandled."]
       yukleVeBitir()
-      await kos(servisKur('full-auto'), 'yükle', { board: KART, port: 'COM7' })
+      await kos(servisKur('full-auto'), 'yükle', { board: KART, port: 'COM7', onay: () => ({ approved: true }) })
       expect(sonIstek()).toMatch(/OTOMATİK TEŞHİS[\s\S]*Guru Meditation/)
     })
 
     it('ESP32 yükleme moduna girmezse BOOT tuşu ipucu verir', async () => {
       yuklemeSonucu = { success: false, log: 'Connecting........_____....\nA fatal error occurred: Failed to connect to ESP32: Wrong boot mode detected (0x13)!' }
       yukleVeBitir()
-      await kos(servisKur('full-auto'), 'yükle', { board: KART, port: 'COM7' })
+      await kos(servisKur('full-auto'), 'yükle', { board: KART, port: 'COM7', onay: () => ({ approved: true }) })
       expect(sonIstek()).toContain('YÜKLEME BAŞARISIZ (COM7)')
       expect(sonIstek()).toContain('BOOT tuşunu basılı tutmasını')
     })
@@ -734,7 +796,7 @@ describe('AgentService uçtan uca (sahte model sunucusu)', () => {
       ]
       kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'upload', args: {} }] })
       kuyruk.push({ tur: 'metin', metin: 'Derlenmedi.' })
-      await kos(servisKur('full-auto'), 'yükle', { board: KART, port: 'COM7' })
+      await kos(servisKur('full-auto'), 'yükle', { board: KART, port: 'COM7', onay: () => ({ approved: true }) })
       expect(yuklemeler).toHaveLength(0)
       expect(sonIstek()).toContain('YÜKLENMEDİ: önce derleme başarısız oldu')
     })

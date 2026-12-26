@@ -540,8 +540,13 @@ export async function aracCalistir(ctx: ToolContext, ad: string, args: Record<st
   }
 }
 
-/** İzin politikası: true dönerse işlem otomatik yapılır, false ise kullanıcıya sorulur */
-function otomatikMi(ctx: ToolContext, risk: 'yaz' | 'yikici'): boolean {
+/**
+ * İzin politikası: true dönerse işlem otomatik yapılır, false ise kullanıcıya sorulur.
+ * 'fiziksel' işlemler (karta yükleme, OTA) hiçbir modda otomatik yapılmaz; donanıma dokunduğu
+ * için tam otomatik modda bile kullanıcı onayı ister.
+ */
+function otomatikMi(ctx: ToolContext, risk: 'yaz' | 'yikici' | 'fiziksel'): boolean {
+  if (risk === 'fiziksel') return false
   if (ctx.permission === 'full-auto') return true
   if (ctx.permission === 'auto-edit') return risk === 'yaz'
   return false
@@ -549,7 +554,7 @@ function otomatikMi(ctx: ToolContext, risk: 'yaz' | 'yikici'): boolean {
 
 async function onayAl(
   ctx: ToolContext,
-  risk: 'yaz' | 'yikici',
+  risk: 'yaz' | 'yikici' | 'fiziksel',
   ad: string,
   mesaj: string,
   diff?: AgentDiffPreview
@@ -1052,7 +1057,7 @@ async function uploadTool(ctx: ToolContext, a: Record<string, unknown>): Promise
     }
   }
 
-  const ret = await onayAl(ctx, 'yikici', 'upload', `"${ad}" derlenip ${port} portundaki karta (${ctx.board?.name || fqbn}) yüklenecek.`)
+  const ret = await onayAl(ctx, 'fiziksel', 'upload', `"${ad}" derlenip ${port} portundaki karta (${ctx.board?.name || fqbn}) yüklenecek.`)
   if (ret) return { ok: false, label: `Reddedildi: ${ad} yüklemesi`, output: ret }
 
   // 1) Taze derleme: arduino-cli upload kendisi derlemez
@@ -1592,14 +1597,13 @@ async function otaUploadTool(ctx: ToolContext, a: Record<string, unknown>): Prom
     return { ok: false, label: 'Sketch bulunamadı', output: 'Aktif bir sketch bulunamadı.' }
   }
 
-  if (ctx.permission !== 'full-auto') {
-    const onay = await ctx.istekOnay(
-      'permission',
-      'ota_upload',
-      `${basename(sketchYol)} projesi derlenip ${hedef.host}:${port} (${protocol === 'http-update' ? 'HTTP /update' : 'ArduinoOTA'}) cihazına kablosuz yüklenecek. Devam edilsin mi?`
-    )
-    if (!onay.approved) return { ok: false, label: 'OTA iptal edildi', output: 'Kullanıcı OTA yüklemesini onaylamadı.' }
-  }
+  // Kablosuz yükleme de fiziksel bir işlemdir: tam otomatik modda bile kullanıcı onayı ister
+  const onay = await ctx.istekOnay(
+    'permission',
+    'ota_upload',
+    `${basename(sketchYol)} projesi derlenip ${hedef.host}:${port} (${protocol === 'http-update' ? 'HTTP /update' : 'ArduinoOTA'}) cihazına kablosuz yüklenecek. Devam edilsin mi?`
+  )
+  if (!onay.approved) return { ok: false, label: 'OTA iptal edildi', output: 'Kullanıcı OTA yüklemesini onaylamadı.' }
 
   const sonuc = await ctx.ota.start({
     operationId: `agent-ota-${Date.now().toString(36)}`,

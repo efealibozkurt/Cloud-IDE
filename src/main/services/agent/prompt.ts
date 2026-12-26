@@ -109,7 +109,7 @@ function izinNotu(izin: AgentPermissionMode, otoDerleme: boolean): string {
   const s: string[] = []
   if (izin === 'ask') s.push('Kullanıcı her dosya değişikliğini onaylar; reddedilen işlemi tekrar deneme.')
   else if (izin === 'auto-edit') s.push('Dosya yazma/düzenleme serbest. Silme, yeniden adlandırma ve kütüphane kurma kullanıcı onayı gerektirir; yalnızca gerçekten gerekliyse iste.')
-  else s.push('Tam yetkin var (silme, yeniden adlandırma, kütüphane kurma dahil). Yıkıcı işlemleri yalnızca kullanıcı istediyse yap.')
+  else s.push('Tam yetkin var (silme, yeniden adlandırma, kütüphane kurma dahil). Yıkıcı işlemleri yalnızca kullanıcı istediyse yap. Karta yükleme ve OTA her zaman kullanıcı onayı ister; kullanıcı istemeden bu araçları çağırma.')
   if (otoDerleme) s.push('Dosyaları değiştirip derlemeden bitirirsen sistem sketch\'i senin yerine derler ve hata varsa sana geri bildirir.')
   return s.join(' ')
 }
