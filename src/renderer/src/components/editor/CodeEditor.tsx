@@ -9,7 +9,7 @@ import { DEFAULT_EDITOR_FONT_SIZE, DEFAULT_EDITOR_THEME, type DerlemeHatasi } fr
 import { satirTaramaPlani, type SatirTaramaPlani, type TaramaAdimi } from '@shared/yazimPlani'
 import { useAppState } from '../../state/AppStateContext'
 import cloudIcon from '../../assets/icon.png'
-import { normalizeYol } from '../../utils/paths'
+import { monacoYolunaCevir, normalizeYol } from '../../utils/paths'
 import { useI18n } from '../../i18n'
 import AiYazimOverlay, { type AiYazimOverlayDurum } from './AiYazimOverlay'
 import { monacoTemalariniKur, monacoTemasi } from './monacoThemes'
@@ -30,11 +30,6 @@ interface CodeEditorProps {
   onRevealed?: () => void
   /** Sketch dışından açılan (ör. kütüphane/çekirdek) dosyalar düzenlenemez */
   readOnly?: boolean
-}
-
-/** Windows ters eğik çizgili mutlak yolu, Monaco'nun model kayıt defterinde anahtar olarak kullanılabilecek geçerli bir file:// URI'sine çevirir */
-function monacoYolunaCevir(osYolu: string): string {
-  return `file:///${osYolu.replace(/\\/g, '/')}`
 }
 
 function siddetToMonaco(tur: DerlemeHatasi['tur']): monaco.MarkerSeverity {
