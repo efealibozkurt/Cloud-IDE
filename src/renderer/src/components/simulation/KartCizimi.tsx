@@ -1,12 +1,21 @@
 import { type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react'
 import {
+  BILESEN_TANIMLARI,
+  bilesenDegerAraligi,
   bilesenKartKutusu,
+  bilesenPinHaritasi,
   LED_RENKLERI,
   simulasyonYuksekligi,
   type KartSimulasyonTanimı,
   type SimBilesen,
   type SimulasyonPini
 } from '@shared/kartSimulasyonu'
+import type { LcdDurumu } from './UnoSimulator'
+
+export interface BuzzerDurumu {
+  caliyor: boolean
+  frekans: number | null
+}
 
 interface Props {
   tanim: KartSimulasyonTanimı
@@ -16,6 +25,9 @@ interface Props {
   pinDurumlari: Readonly<Record<string, boolean>>
   parlakliklar: Readonly<Record<string, number>>
   basiliIdler: ReadonlySet<string>
+  lcdDurumlari: Readonly<Record<string, LcdDurumu | null>>
+  servoAcilari: Readonly<Record<string, number | null>>
+  buzzerDurumlari: Readonly<Record<string, BuzzerDurumu>>
   txAktif: boolean
   calisiyor: boolean
   onPinSec: (pinId: string) => void
@@ -23,6 +35,7 @@ interface Props {
   onButonBirak: (id: string) => void
   onBilesenSil: (id: string) => void
   onGerilimDegistir: (id: string) => void
+  onDegerDegistir: (id: string, deger: number) => void
 }
 
 function kabloYolu(pin: SimulasyonPini, kart: { x: number; y: number; w: number; h: number }): string {
@@ -37,10 +50,54 @@ function kabloYolu(pin: SimulasyonPini, kart: { x: number; y: number; w: number;
   return `M ${pin.x} ${pin.y} C ${pin.x} ${pin.y + 26}, ${hedefX} ${hedefY - 30}, ${hedefX} ${hedefY}`
 }
 
-function kabloRengi(b: SimBilesen): string {
+function kabloRengi(b: SimBilesen, rol?: string): string {
   if (b.tur === 'led') return LED_RENKLERI[b.renk ?? 'sari'].hex
   if (b.tur === 'buton') return b.gerilim === 'vcc' ? '#f97316' : '#38bdf8'
+  if (b.tur === 'rgb-led') {
+    if (rol === 'r') return '#ef4444'
+    if (rol === 'g') return '#22c55e'
+    if (rol === 'b') return '#3b82f6'
+  }
+  if (b.tur === 'potansiyometre' || b.tur === 'ldr' || b.tur === 'hc-sr04') return '#38bdf8'
+  if (b.tur === 'servo' || b.tur === 'buzzer' || b.tur === 'lcd16x2') return '#f59e0b'
   return '#a78bfa'
+}
+
+function DegerKaydirici({
+  etiket,
+  deger,
+  min,
+  max,
+  adim,
+  birim,
+  onDegistir
+}: {
+  etiket: string
+  deger: number
+  min: number
+  max: number
+  adim: number
+  birim: string
+  onDegistir: (deger: number) => void
+}): ReactElement {
+  return (
+    <foreignObject x={50} y={47} width={124} height={26}>
+      <div className="flex h-full w-full items-center">
+        <input
+          type="range"
+          aria-label={`${etiket} (${birim})`}
+          min={min}
+          max={max}
+          step={adim}
+          value={deger}
+          onChange={(e) => onDegistir(Number(e.target.value))}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="h-4 w-full cursor-pointer accent-sky-400"
+        />
+      </div>
+    </foreignObject>
+  )
 }
 
 function BilesenKarti({
@@ -48,30 +105,84 @@ function BilesenKarti({
   sira,
   baslangic,
   parlak,
+  pinParlakliklari,
   basili,
+  lcdDurumu,
+  servoAcisi,
+  buzzerDurumu,
   onButonBasla,
   onButonBirak,
   onSil,
-  onGerilimDegistir
+  onGerilimDegistir,
+  onDegerDegistir
 }: {
   bilesen: SimBilesen
   sira: number
   baslangic: number
   parlak: number
+  pinParlakliklari: Readonly<Record<string, number>>
   basili: boolean
+  lcdDurumu: LcdDurumu | null | undefined
+  servoAcisi: number | null | undefined
+  buzzerDurumu: BuzzerDurumu | undefined
   onButonBasla: () => void
   onButonBirak: () => void
   onSil: () => void
   onGerilimDegistir: () => void
+  onDegerDegistir: (deger: number) => void
 }): ReactElement {
   const kutu = bilesenKartKutusu(sira, baslangic)
   const { x, y, w, h } = kutu
+  const harita = bilesenPinHaritasi(bilesen)
+  const roller = BILESEN_TANIMLARI[bilesen.tur].pinRolleri
   const led = bilesen.tur === 'led' ? LED_RENKLERI[bilesen.renk ?? 'sari'] : null
   const relayCekti = bilesen.tur === 'role' && parlak > 0.5
+  const aralik = bilesenDegerAraligi(bilesen.tur)
+  const deger = bilesen.deger ?? aralik?.varsayilan ?? 0
+  const sliderVar = aralik !== null && (bilesen.tur === 'potansiyometre' || bilesen.tur === 'ldr' || bilesen.tur === 'hc-sr04')
+  const lcd = bilesen.tur === 'lcd16x2'
+  const rgbParlak = {
+    r: pinParlakliklari[harita.r ?? ''] ?? 0,
+    g: pinParlakliklari[harita.g ?? ''] ?? 0,
+    b: pinParlakliklari[harita.b ?? ''] ?? 0
+  }
+  const rgbRenk = `rgb(${Math.round(rgbParlak.r * 255)}, ${Math.round(rgbParlak.g * 255)}, ${Math.round(rgbParlak.b * 255)})`
+  const rgbAcik = Math.max(rgbParlak.r, rgbParlak.g, rgbParlak.b) > 0.08
+  const buzzerCalıyor = buzzerDurumu?.caliyor ?? false
+
   let durumMetni = ''
-  if (bilesen.tur === 'led') durumMetni = parlak > 0.08 ? `Yanıyor · %${Math.round(Math.min(1, parlak) * 100)}` : 'Sönük'
-  else if (bilesen.tur === 'buton') durumMetni = basili ? 'BASILI' : 'bırakıldı'
-  else durumMetni = relayCekti ? 'ÇEKTİ · kontak kapalı' : 'BIRAKTI · kontak açık'
+  let aktif = false
+  if (bilesen.tur === 'led') {
+    aktif = parlak > 0.08
+    durumMetni = aktif ? `Yanıyor · %${Math.round(Math.min(1, parlak) * 100)}` : 'Sönük'
+  } else if (bilesen.tur === 'buton') {
+    aktif = basili
+    durumMetni = basili ? 'BASILI' : 'bırakıldı'
+  } else if (bilesen.tur === 'role') {
+    aktif = relayCekti
+    durumMetni = relayCekti ? 'ÇEKTİ · kontak kapalı' : 'BIRAKTI · kontak açık'
+  } else if (bilesen.tur === 'buzzer') {
+    aktif = buzzerCalıyor
+    durumMetni = buzzerCalıyor
+      ? `Çalıyor${buzzerDurumu?.frekans ? ` · ${buzzerDurumu.frekans} Hz` : ''}`
+      : 'Sessiz'
+  } else if (bilesen.tur === 'potansiyometre' || bilesen.tur === 'ldr') {
+    durumMetni = `%${Math.round(deger)}`
+  } else if (bilesen.tur === 'hc-sr04') {
+    durumMetni = `${Math.round(deger)} cm`
+  } else if (bilesen.tur === 'servo') {
+    aktif = servoAcisi !== null && servoAcisi !== undefined
+    durumMetni = aktif ? `${servoAcisi}°` : 'sinyal yok'
+  } else if (bilesen.tur === 'rgb-led') {
+    aktif = rgbAcik
+    durumMetni = rgbAcik ? rgbRenk : 'Sönük'
+  } else if (bilesen.tur === 'lcd16x2') {
+    durumMetni = lcdDurumu?.ekranAcik ? 'açık' : 'kapalı'
+  }
+
+  const pinEtiketi =
+    roller.length > 1 ? roller.map((r) => harita[r.rol] ?? '—').join(' · ') : (harita[roller[0]?.rol ?? 'ana'] ?? bilesen.pin)
+  const pinRozetGenislik = Math.max(34, Math.min(lcd ? 34 : 128, pinEtiketi.length * 5.5 + 10))
 
   const butonBasla = (e: ReactPointerEvent<SVGGElement>): void => {
     if (bilesen.tur !== 'buton') return
@@ -156,19 +267,154 @@ function BilesenKarti({
           </g>
         )}
 
-        {/* Etiket ve durum */}
-        <text x={54} y={26} fill="var(--text-primary)" fontSize={11.5} fontWeight={600} fontFamily="Inter, system-ui, sans-serif">
-          {bilesen.etiket}
-        </text>
-        <g transform="translate(54 33)">
-          <rect width={34} height={15} rx={4} fill="var(--bg-inset)" stroke="var(--border-hairline)" strokeWidth={1} />
-          <text x={17} y={11} textAnchor="middle" fill="var(--accent-text)" fontSize={9.5} fontFamily="ui-monospace, monospace" fontWeight={600}>
-            {bilesen.pin}
-          </text>
-        </g>
-        <text x={54} y={64} fill={basili || (bilesen.tur === 'role' && relayCekti) || (bilesen.tur === 'led' && parlak > 0.08) ? 'var(--accent-text)' : 'var(--text-muted)'} fontSize={10} fontFamily="Inter, system-ui, sans-serif">
-          {durumMetni}
-        </text>
+        {bilesen.tur === 'buzzer' && (
+          <g transform="translate(27 42)">
+            {buzzerCalıyor && <circle r={22} fill="#f59e0b" opacity={0.12} />}
+            <rect x={-16} y={-12} width={21} height={24} rx={4} fill="#1f2937" stroke="#64748b" strokeWidth={1.2} />
+            <circle cx={-5.5} cy={0} r={5} fill="#0f172a" stroke="#94a3b8" strokeWidth={0.9} />
+            <path d="M 5 -11 L 16 -16 L 16 16 L 5 11 Z" fill="#334155" stroke="#64748b" strokeWidth={1.1} strokeLinejoin="round" />
+            {buzzerCalıyor && (
+              <g fill="none" stroke="#fbbf24" strokeWidth={1.5} strokeLinecap="round">
+                <path d="M 20 -8 Q 25 0 20 8" />
+                <path d="M 24 -12 Q 31 0 24 12" opacity={0.65} />
+              </g>
+            )}
+          </g>
+        )}
+
+        {bilesen.tur === 'potansiyometre' && (
+          <g transform="translate(28 42)">
+            <circle r={18} fill="#1f2937" stroke="#64748b" strokeWidth={1.3} />
+            <circle r={12} fill="#334155" stroke="#475569" strokeWidth={0.8} />
+            <g transform={`rotate(${(deger / 100) * 270 - 135})`}>
+              <line x1={0} y1={0} x2={0} y2={-13} stroke="#38bdf8" strokeWidth={2.6} strokeLinecap="round" />
+              <circle cy={-13} r={2.2} fill="#e0f2fe" />
+            </g>
+            <circle r={3} fill="#0f172a" />
+          </g>
+        )}
+
+        {bilesen.tur === 'ldr' && (
+          <g transform="translate(28 42)">
+            <circle r={20} fill="#facc15" opacity={0.08 + (deger / 100) * 0.28} />
+            <circle r={10} fill="#fde68a" opacity={0.35 + (deger / 100) * 0.5} stroke="#f59e0b" strokeWidth={1.2} />
+            <g stroke="#fbbf24" strokeWidth={1.6} strokeLinecap="round">
+              {[0, 45, 90, 135, 180, 225, 270, 315].map((derece) => (
+                <line key={derece} x1={0} y1={0} x2={0} y2={-16} transform={`rotate(${derece})`} opacity={0.35 + (deger / 100) * 0.6} />
+              ))}
+            </g>
+            <path d="M -6 16 Q 0 20 6 16" fill="none" stroke="#38bdf8" strokeWidth={2} strokeLinecap="round" />
+          </g>
+        )}
+
+        {bilesen.tur === 'servo' && (
+          <g transform="translate(28 42)">
+            <rect x={-18} y={-14} width={36} height={28} rx={4} fill="#1e293b" stroke="#64748b" strokeWidth={1.2} />
+            <circle r={11} fill="#334155" stroke="#64748b" strokeWidth={1} />
+            <g transform={`rotate(${servoAcisi ?? 0})`}>
+              <rect x={-2.6} y={-18} width={5.2} height={17} rx={2.2} fill={servoAcisi === null || servoAcisi === undefined ? '#64748b' : '#38bdf8'} />
+              <circle cy={-18} r={3.6} fill="#e2e8f0" />
+            </g>
+            <circle r={3.8} fill="#0f172a" stroke="#94a3b8" strokeWidth={0.7} />
+          </g>
+        )}
+
+        {bilesen.tur === 'rgb-led' && (
+          <g transform="translate(28 42)">
+            <circle r={22} fill={rgbRenk} opacity={rgbAcik ? 0.22 : 0.04} />
+            <circle r={13} fill={rgbAcik ? rgbRenk : '#334155'} opacity={rgbAcik ? 0.75 : 0.5} stroke="#0f172a" strokeWidth={1.2} />
+            <circle r={7.5} fill={rgbAcik ? '#f8fafc' : '#475569'} opacity={rgbAcik ? 0.45 : 0.5} />
+            <circle cx={-8} cy={18} r={3} fill="#ef4444" opacity={0.35 + rgbParlak.r * 0.65} />
+            <circle cx={0} cy={20} r={3} fill="#22c55e" opacity={0.35 + rgbParlak.g * 0.65} />
+            <circle cx={8} cy={18} r={3} fill="#3b82f6" opacity={0.35 + rgbParlak.b * 0.65} />
+          </g>
+        )}
+
+        {bilesen.tur === 'hc-sr04' && (
+          <g transform="translate(28 42)">
+            <rect x={-20} y={-15} width={40} height={30} rx={3} fill="#1e293b" stroke="#64748b" strokeWidth={1.2} />
+            <circle cx={-9} cy={0} r={9} fill="#0f172a" stroke="#94a3b8" strokeWidth={1.6} />
+            <circle cx={9} cy={0} r={9} fill="#0f172a" stroke="#94a3b8" strokeWidth={1.6} />
+            <circle cx={-9} cy={0} r={4} fill="none" stroke="#64748b" strokeWidth={0.8} />
+            <circle cx={9} cy={0} r={4} fill="none" stroke="#64748b" strokeWidth={0.8} />
+            <text x={0} y={19} textAnchor="middle" fontSize={5.5} fill="#94a3b8" fontFamily="ui-monospace, monospace">
+              TRIG · ECHO
+            </text>
+          </g>
+        )}
+
+        {/* LCD ekranı ayrı düzen: kartın neredeyse tamamı ekran */}
+        {lcd ? (
+          <g>
+            <text x={10} y={16} fill="var(--text-primary)" fontSize={10.5} fontWeight={600} fontFamily="Inter, system-ui, sans-serif">
+              {bilesen.etiket}
+            </text>
+            <text x={w - 26} y={16} textAnchor="end" fill="var(--text-muted)" fontSize={8.5} fontFamily="ui-monospace, monospace">
+              {harita.rs} · {harita.e}
+            </text>
+            <rect x={8} y={24} width={w - 16} height={h - 32} rx={4} fill={lcdDurumu?.ekranAcik === false ? '#1f2937' : '#173f5f'} stroke="#0f172a" strokeWidth={1.4} />
+            {lcdDurumu?.ekranAcik === false ? (
+              <text x={w / 2} y={53} textAnchor="middle" fill="#64748b" fontSize={9} fontFamily="Inter, system-ui, sans-serif">
+                ekran kapalı
+              </text>
+            ) : (
+              <g fill="#e0f2fe" fontSize={10.5} fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace">
+                <text x={13} y={46}>
+                  {(lcdDurumu?.satirlar[0] ?? '').padEnd(16, ' ')}
+                </text>
+                <text x={13} y={64}>
+                  {(lcdDurumu?.satirlar[1] ?? '').padEnd(16, ' ')}
+                </text>
+              </g>
+            )}
+            <rect x={8} y={24} width={w - 16} height={h - 32} rx={4} fill="url(#lcdParlama)" pointerEvents="none" />
+            <defs>
+              <linearGradient id="lcdParlama" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.12" />
+                <stop offset="45%" stopColor="#ffffff" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+          </g>
+        ) : (
+          <>
+            {/* Etiket ve durum */}
+            <text x={54} y={23} fill="var(--text-primary)" fontSize={11.5} fontWeight={600} fontFamily="Inter, system-ui, sans-serif">
+              {bilesen.etiket}
+            </text>
+            <g transform="translate(54 29)">
+              <rect width={pinRozetGenislik} height={15} rx={4} fill="var(--bg-inset)" stroke="var(--border-hairline)" strokeWidth={1} />
+              <text x={pinRozetGenislik / 2} y={11} textAnchor="middle" fill="var(--accent-text)" fontSize={9.2} fontFamily="ui-monospace, monospace" fontWeight={600}>
+                {pinEtiketi}
+              </text>
+            </g>
+            {sliderVar ? (
+              <>
+                <text x={w - 12} y={40} textAnchor="end" fill="var(--accent-text)" fontSize={10} fontWeight={600} fontFamily="Inter, system-ui, sans-serif">
+                  {durumMetni}
+                </text>
+                <DegerKaydirici
+                  etiket={bilesen.etiket}
+                  deger={deger}
+                  min={aralik?.min ?? 0}
+                  max={aralik?.max ?? 100}
+                  adim={1}
+                  birim={aralik?.birim ?? ''}
+                  onDegistir={onDegerDegistir}
+                />
+              </>
+            ) : (
+              <text
+                x={54}
+                y={63}
+                fill={aktif ? 'var(--accent-text)' : 'var(--text-muted)'}
+                fontSize={10}
+                fontFamily="Inter, system-ui, sans-serif"
+              >
+                {durumMetni}
+              </text>
+            )}
+          </>
+        )}
 
         {/* Buton gerilim seçimi (GND/VCC) */}
         {bilesen.tur === 'buton' && (
@@ -282,7 +528,7 @@ function DeneyapKarti({
     <g>
       {/* USB-C (üstte) */}
       <rect x={168} y={16} width={84} height={38} rx={12} fill="#94a3b8" stroke="#64748b" strokeWidth={1.2} />
-      <rect x={178} y={23} width={64} height={16} rx={8} fill="#cbd5e1" />
+      <rect x={178} y={23} width={56} height={16} rx={8} fill="#cbd5e1" />
       <text x={210} y={48} textAnchor="middle" fontSize={6.5} fontWeight={700} fill="#334155" fontFamily="Inter, system-ui, sans-serif">
         USB-C
       </text>
@@ -350,19 +596,32 @@ function KartCizimi({
   pinDurumlari,
   parlakliklar,
   basiliIdler,
+  lcdDurumlari,
+  servoAcilari,
+  buzzerDurumlari,
   txAktif,
   calisiyor,
   onPinSec,
   onButonBasla,
   onButonBirak,
   onBilesenSil,
-  onGerilimDegistir
+  onGerilimDegistir,
+  onDegerDegistir
 }: Props): ReactElement {
   const baslangic = tanim.bilesenBaslangici
   const yukseklik = simulasyonYuksekligi(bilesenler.length, baslangic)
   const pinHaritasi = new Map(tanim.pinler.map((p) => [p.id, p]))
   const d13Parlak = parlakliklar.D13 ?? 0
   const board = tanim.board
+  const pinKullanan = (pinId: string): { bilesen: SimBilesen; rol: string } | null => {
+    for (const b of bilesenler) {
+      const harita = bilesenPinHaritasi(b)
+      for (const [rol, p] of Object.entries(harita)) {
+        if (p === pinId) return { bilesen: b, rol }
+      }
+    }
+    return null
+  }
 
   return (
     <svg
@@ -377,88 +636,101 @@ function KartCizimi({
       ) : tanim.tur === 'deneyap-mini-v2' ? (
         <DeneyapKarti board={board} parlakliklar={parlakliklar} calisiyor={calisiyor} />
       ) : (
-      <g>
-        {/* USB ve güç girişi */}
-        <rect x={76} y={16} width={66} height={38} rx={4} fill="#94a3b8" stroke="#64748b" strokeWidth={1.2} />
-        <rect x={84} y={23} width={50} height={21} rx={2} fill="#cbd5e1" />
-        <text x={109} y={38} textAnchor="middle" fontSize={8.5} fontWeight={700} fill="#334155" fontFamily="Inter, system-ui, sans-serif">
-          USB
-        </text>
-        <rect x={280} y={22} width={52} height={32} rx={4} fill="#1f2937" stroke="#475569" strokeWidth={1.2} />
-        <circle cx={306} cy={38} r={9} fill="#0f172a" stroke="#64748b" strokeWidth={1.2} />
-        <circle cx={306} cy={38} r={3} fill="#94a3b8" />
-        <rect x={board.x} y={board.y} width={board.w} height={board.h} rx={16} fill="#0b6670" stroke="#1ca7b0" strokeWidth={1.6} />
-        <rect x={board.x + 8} y={board.y + 8} width={board.w - 16} height={board.h - 16} rx={11} fill="none" stroke="#0e7f88" strokeWidth={1} />
-        <text x={210} y={74} textAnchor="middle" fontSize={13} fontWeight={800} letterSpacing={1.6} fill="#d1fae5" fontFamily="Inter, system-ui, sans-serif">
-          ARDUINO UNO
-        </text>
-
-        {/* On-board LED'ler: L (D13), TX, RX */}
         <g>
-          <circle cx={110} cy={98} r={8} fill="#facc15" opacity={calisiyor ? 0.12 + d13Parlak * 0.35 : 0.06} />
-          <circle cx={110} cy={98} r={5} fill={calisiyor && d13Parlak > 0.08 ? '#fde047' : '#0f3d42'} stroke="#0f172a" strokeWidth={1} />
-          <text x={110} y={111} textAnchor="middle" fontSize={7.5} fill="#d1fae5" fontFamily="ui-monospace, monospace">
-            L
+          {/* USB ve güç girişi */}
+          <rect x={76} y={16} width={66} height={38} rx={4} fill="#94a3b8" stroke="#64748b" strokeWidth={1.2} />
+          <rect x={84} y={23} width={50} height={21} rx={2} fill="#cbd5e1" />
+          <text x={109} y={38} textAnchor="middle" fontSize={8.5} fontWeight={700} fill="#334155" fontFamily="Inter, system-ui, sans-serif">
+            USB
           </text>
-          <circle cx={132} cy={98} r={8} fill="#f97316" opacity={txAktif ? 0.4 : 0.06} />
-          <circle cx={132} cy={98} r={5} fill={txAktif ? '#fb923c' : '#0f3d42'} stroke="#0f172a" strokeWidth={1} />
-          <text x={132} y={111} textAnchor="middle" fontSize={7.5} fill="#d1fae5" fontFamily="ui-monospace, monospace">
-            TX
+          <rect x={280} y={22} width={52} height={32} rx={4} fill="#1f2937" stroke="#475569" strokeWidth={1.2} />
+          <circle cx={306} cy={38} r={9} fill="#0f172a" stroke="#64748b" strokeWidth={1.2} />
+          <circle cx={306} cy={38} r={3} fill="#94a3b8" />
+          <rect x={board.x} y={board.y} width={board.w} height={board.h} rx={16} fill="#0b6670" stroke="#1ca7b0" strokeWidth={1.6} />
+          <rect x={board.x + 8} y={board.y + 8} width={board.w - 16} height={board.h - 16} rx={11} fill="none" stroke="#0e7f88" strokeWidth={1} />
+          <text x={210} y={74} textAnchor="middle" fontSize={13} fontWeight={800} letterSpacing={1.6} fill="#d1fae5" fontFamily="Inter, system-ui, sans-serif">
+            ARDUINO UNO
           </text>
-          <circle cx={154} cy={98} r={5} fill="#0f3d42" stroke="#0f172a" strokeWidth={1} />
-          <text x={154} y={111} textAnchor="middle" fontSize={7.5} fill="#d1fae5" fontFamily="ui-monospace, monospace">
-            RX
+
+          {/* On-board LED'ler: L (D13), TX, RX */}
+          <g>
+            <circle cx={110} cy={98} r={8} fill="#facc15" opacity={calisiyor ? 0.12 + d13Parlak * 0.35 : 0.06} />
+            <circle cx={110} cy={98} r={5} fill={calisiyor && d13Parlak > 0.08 ? '#fde047' : '#0f3d42'} stroke="#0f172a" strokeWidth={1} />
+            <text x={110} y={111} textAnchor="middle" fontSize={7.5} fill="#d1fae5" fontFamily="ui-monospace, monospace">
+              L
+            </text>
+            <circle cx={132} cy={98} r={8} fill="#f97316" opacity={txAktif ? 0.4 : 0.06} />
+            <circle cx={132} cy={98} r={5} fill={txAktif ? '#fb923c' : '#0f3d42'} stroke="#0f172a" strokeWidth={1} />
+            <text x={132} y={111} textAnchor="middle" fontSize={7.5} fill="#d1fae5" fontFamily="ui-monospace, monospace">
+              TX
+            </text>
+            <circle cx={154} cy={98} r={5} fill="#0f3d42" stroke="#0f172a" strokeWidth={1} />
+            <text x={154} y={111} textAnchor="middle" fontSize={7.5} fill="#d1fae5" fontFamily="ui-monospace, monospace">
+              RX
+            </text>
+          </g>
+
+          {/* ATmega328P */}
+          <g>
+            <rect x={176} y={108} width={76} height={50} rx={4} fill="#141920" stroke="#334155" strokeWidth={1.2} />
+            {Array.from({ length: 8 }).map((_, i) => (
+              <g key={i}>
+                <rect x={170} y={114 + i * 5.2} width={6} height={2.4} fill="#94a3b8" opacity={0.8} />
+                <rect x={252} y={114 + i * 5.2} width={6} height={2.4} fill="#94a3b8" opacity={0.8} />
+              </g>
+            ))}
+            <circle cx={184} cy={116} r={2} fill="#475569" />
+            <text x={214} y={136} textAnchor="middle" fontSize={9} fontWeight={700} fill="#cbd5e1" fontFamily="ui-monospace, monospace">
+              ATMEGA328P
+            </text>
+            <text x={214} y={147} textAnchor="middle" fontSize={6.5} fill="#64748b" fontFamily="ui-monospace, monospace">
+              16 MHz
+            </text>
+          </g>
+
+          {/* SMD parçalar / süs */}
+          <rect x={272} y={186} width={44} height={18} rx={2} fill="#0e4f57" stroke="#14b8a6" strokeWidth={0.8} opacity={0.8} />
+          <text x={294} y={198} textAnchor="middle" fontSize={6.5} fill="#99f6e4" fontFamily="ui-monospace, monospace">
+            DIGITAL
+          </text>
+          <rect x={102} y={186} width={54} height={18} rx={2} fill="#0e4f57" stroke="#14b8a6" strokeWidth={0.8} opacity={0.8} />
+          <text x={129} y={198} textAnchor="middle" fontSize={6.5} fill="#99f6e4" fontFamily="ui-monospace, monospace">
+            5V / GND
           </text>
         </g>
-
-        {/* ATmega328P */}
-        <g>
-          <rect x={176} y={108} width={76} height={50} rx={4} fill="#141920" stroke="#334155" strokeWidth={1.2} />
-          {Array.from({ length: 8 }).map((_, i) => (
-            <g key={i}>
-              <rect x={170} y={114 + i * 5.2} width={6} height={2.4} fill="#94a3b8" opacity={0.8} />
-              <rect x={252} y={114 + i * 5.2} width={6} height={2.4} fill="#94a3b8" opacity={0.8} />
-            </g>
-          ))}
-          <circle cx={184} cy={116} r={2} fill="#475569" />
-          <text x={214} y={136} textAnchor="middle" fontSize={9} fontWeight={700} fill="#cbd5e1" fontFamily="ui-monospace, monospace">
-            ATMEGA328P
-          </text>
-          <text x={214} y={147} textAnchor="middle" fontSize={6.5} fill="#64748b" fontFamily="ui-monospace, monospace">
-            16 MHz
-          </text>
-        </g>
-
-        {/* SMD parçalar / süs */}
-        <rect x={272} y={186} width={44} height={18} rx={2} fill="#0e4f57" stroke="#14b8a6" strokeWidth={0.8} opacity={0.8} />
-        <text x={294} y={198} textAnchor="middle" fontSize={6.5} fill="#99f6e4" fontFamily="ui-monospace, monospace">
-          DIGITAL
-        </text>
-        <rect x={102} y={186} width={54} height={18} rx={2} fill="#0e4f57" stroke="#14b8a6" strokeWidth={0.8} opacity={0.8} />
-        <text x={129} y={198} textAnchor="middle" fontSize={6.5} fill="#99f6e4" fontFamily="ui-monospace, monospace">
-          5V / GND
-        </text>
-      </g>
       )}
 
       {/* Kablolar (pinlerden bileşen kartlarına) */}
       <g fill="none">
-        {bilesenler.map((b, i) => {
-          const pin = pinHaritasi.get(b.pin)
-          if (!pin) return null
+        {bilesenler.flatMap((b, i) => {
           const kutu = bilesenKartKutusu(i, baslangic)
-          const parlak = parlakliklar[b.pin] ?? 0
-          const etkin = b.tur === 'buton' ? basiliIdler.has(b.id) : parlak > 0.08
-          return (
-            <path
-              key={`kablo-${b.id}`}
-              d={kabloYolu(pin, kutu)}
-              stroke={kabloRengi(b)}
-              strokeWidth={etkin ? 2.8 : 1.8}
-              strokeLinecap="round"
-              opacity={etkin ? 0.95 : 0.55}
-            />
-          )
+          const harita = bilesenPinHaritasi(b)
+          const roller = BILESEN_TANIMLARI[b.tur].pinRolleri
+          return roller.map((rol) => {
+            const pinId = harita[rol.rol]
+            const pin = pinId ? pinHaritasi.get(pinId) : undefined
+            if (!pin) return null
+            const parlak = parlakliklar[pin.id] ?? 0
+            const girisBileseni = b.tur === 'potansiyometre' || b.tur === 'ldr' || b.tur === 'hc-sr04'
+            const etkin =
+              b.tur === 'buton'
+                ? basiliIdler.has(b.id)
+                : girisBileseni
+                  ? false
+                  : b.tur === 'buzzer'
+                    ? (buzzerDurumlari[b.id]?.caliyor ?? parlak > 0.08)
+                    : parlak > 0.08
+            return (
+              <path
+                key={`kablo-${b.id}-${rol.rol}`}
+                d={kabloYolu(pin, kutu)}
+                stroke={kabloRengi(b, rol.rol)}
+                strokeWidth={etkin ? 2.8 : 1.8}
+                strokeLinecap="round"
+                opacity={etkin ? 0.95 : 0.55}
+              />
+            )
+          })
         })}
       </g>
 
@@ -472,7 +744,7 @@ function KartCizimi({
           const anchor = sol ? 'start' : sag ? 'end' : 'middle'
           const secili = seciliPin === pin.id
           const kullanildi = kullanilanPinler.has(pin.id)
-          const bagli = bilesenler.some((b) => b.pin === pin.id)
+          const bagli = pinKullanan(pin.id)
           const parlak = parlakliklar[pin.id] ?? 0
           const yuksek = pinDurumlari[pin.id] ?? false
           const stroke = secili ? '#38bdf8' : kullanildi ? '#fbbf24' : '#94a3b8'
@@ -502,7 +774,7 @@ function KartCizimi({
                   cy={pin.y}
                   r={secili ? 9.5 : 8.5}
                   fill="none"
-                  stroke={secili ? '#38bdf8' : kabloRengi(bilesenler.find((b) => b.pin === pin.id)!)}
+                  stroke={secili ? '#38bdf8' : kabloRengi(bagli!.bilesen, bagli!.rol)}
                   strokeWidth={secili ? 2.2 : 1.3}
                   opacity={secili ? 1 : 0.75}
                 />
@@ -528,7 +800,7 @@ function KartCizimi({
       {bilesenler.length === 0 && (
         <g>
           <text x={210} y={baslangic + 8} textAnchor="middle" fontSize={11} fill="var(--text-muted)" fontFamily="Inter, system-ui, sans-serif">
-            Bir pin seçip LED, buton veya röle ekleyin.
+            {tanim.motor === 'avr' ? 'Bir pin seçip bileşen ekleyin.' : 'Bir pin seçip LED, buton veya röle ekleyin.'}
           </text>
         </g>
       )}
@@ -539,11 +811,16 @@ function KartCizimi({
           sira={i}
           baslangic={baslangic}
           parlak={parlakliklar[b.pin] ?? 0}
+          pinParlakliklari={parlakliklar}
           basili={basiliIdler.has(b.id)}
+          lcdDurumu={lcdDurumlari[b.id]}
+          servoAcisi={servoAcilari[b.id]}
+          buzzerDurumu={buzzerDurumlari[b.id]}
           onButonBasla={() => onButonBasla(b.id)}
           onButonBirak={() => onButonBirak(b.id)}
           onSil={() => onBilesenSil(b.id)}
           onGerilimDegistir={() => onGerilimDegistir(b.id)}
+          onDegerDegistir={(deger) => onDegerDegistir(b.id, deger)}
         />
       ))}
     </svg>

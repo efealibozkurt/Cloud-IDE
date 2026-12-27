@@ -157,12 +157,14 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 
 ### 🧪 Board simulation (Arduino Uno)
 
-- **Board** tab in the right panel: shows the selected board with its pins; add LEDs, buttons and relays to pins
+- **Board** tab in the right panel: shows the selected board with its pins; add LED, button, relay, buzzer, potentiometer, LDR, SG90 servo, RGB LED, HC-SR04 and 16×2 LCD (up to 12 components)
 - **Start** compiles the code with `arduino-cli` and runs real AVR simulation of the ATmega328P using `avr8js` (16 MHz)
-- Holding a button changes the input pin; LED/relay outputs follow the code and the TX indicator blinks on serial output
+- Holding a button changes the input pin; LED/relay/buzzer/servo/LCD outputs come alive according to the code; `analogRead`, `Servo`, `LiquidCrystal`, `tone`, `pulseIn` and PWM work
+- **Serial Monitor (simulation)** in the panel: shows `Serial.print/println` output, reads the baud rate from the sketch and sends text to the Arduino (`Serial.available`/`Serial.read`)
+- Pins of multi-pin components can be changed in the panel; potentiometers/LDRs connect only to A0–A5; using D0/D1 shows a USB serial port warning
 - Pins used by the code are marked with an amber ring; button wiring can be switched between GND (INPUT_PULLUP) and VCC
-- Connections are kept in local storage; supported boards: Arduino Uno (real AVR simulation), ESP32 DevKit and Deneyap Mini v2 (visual pin test; firmware is not executed)
-- Detailed notes, design decisions and limits: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) — these contributions are open source and free of charge; they may not be monetized, only voluntary donations are welcome
+- Connections are kept in local storage; supported boards: Arduino Uno (real AVR simulation), ESP32 DevKit and Deneyap Mini v2 (visual pin test; firmware is not executed, simple `digitalRead/digitalWrite` rules are applied)
+- Detailed notes, design decisions and limits: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) · Arduino issues and serial port research: [`docs/arduino-arastirma.md`](docs/arduino-arastirma.md) — these contributions are open source and free of charge; they may not be monetized, only voluntary donations are welcome
 
 ### 🌍 Language support
 - **English** and **Turkish** interface; the language is asked on first launch and can be changed later in **Settings › General**

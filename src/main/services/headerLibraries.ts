@@ -4,6 +4,7 @@
  */
 export const BILINEN_BASLIKLAR: Record<string, string> = {
   'Servo.h': 'Servo',
+  'LiquidCrystal.h': 'LiquidCrystal',
   'DHT.h': 'DHT sensor library',
   'DHT_U.h': 'DHT sensor library',
   'Adafruit_Sensor.h': 'Adafruit Unified Sensor',

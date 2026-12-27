@@ -2,7 +2,16 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 import { UNO_PIN_ESLESMESI, UnoSimulator } from './UnoSimulator'
 
-const BLINK_HEX = readFileSync(new URL('./__fixtures__/blink.uno.hex', import.meta.url), 'utf8')
+const hexDosyasi = (ad: string): string =>
+  readFileSync(new URL(`./__fixtures__/${ad}.uno.hex`, import.meta.url), 'utf8')
+
+const BLINK_HEX = hexDosyasi('blink')
+const SERIAL_HEX = hexDosyasi('serial')
+const ANALOG_HEX = hexDosyasi('analog')
+const SERVO_HEX = hexDosyasi('servo')
+const BUZZER_HEX = hexDosyasi('buzzer')
+const HCSR04_HEX = hexDosyasi('hcsr04')
+const LCD_HEX = hexDosyasi('lcd')
 
 // blink.uno.hex kaynağı: D2 INPUT_PULLUP buton, D13 çıkış; buton basılıysa D13 yanar.
 describe('UnoSimulator', () => {
@@ -38,5 +47,79 @@ describe('UnoSimulator', () => {
     const sim = new UnoSimulator(BLINK_HEX)
     sim.runFor(160000)
     expect(sim.txSayisi).toBe(0)
+  })
+
+  it('Serial (9600) çıktı verir ve RX ile gelen baytı işler', () => {
+    const sim = new UnoSimulator(SERIAL_HEX)
+    sim.runFor(1_600_000) // ~100 ms
+    expect(sim.baudHizi()).toBe(9600)
+    expect(sim.txAl()).toContain('HAZIR')
+
+    sim.serialGonder('A')
+    sim.runFor(1_600_000)
+    expect(sim.txAl()).toContain('GELEN:A')
+    expect(sim.rxSayisi).toBe(1)
+  })
+
+  it('analogRead(A0): ADC kanalına uygulanan voltajı 10 bit olarak okur', () => {
+    const sim = new UnoSimulator(ANALOG_HEX)
+    sim.cevreAyarla({ analoglar: [{ kanal: 0, voltaj: 2.5 }] })
+    sim.runFor(1_600_000)
+    const ilk = Number(sim.txAl().trim().split(/\s+/).pop())
+    expect(ilk).toBeGreaterThanOrEqual(510)
+    expect(ilk).toBeLessThanOrEqual(513)
+
+    // 5 V tam ölçek; loop'taki delay(100) geçilene kadar çalıştır
+    sim.cevreAyarla({ analoglar: [{ kanal: 0, voltaj: 5 }] })
+    sim.runFor(3_200_000)
+    const satirlar = sim.txAl().trim().split(/\s+/).map(Number).filter((x) => !Number.isNaN(x))
+    expect(satirlar[satirlar.length - 1]).toBeGreaterThanOrEqual(1022)
+  })
+
+  it('Servo kütüphanesi: attach(9) + write(90) sonrası D9 nabzı ~90 derece ölçülür', () => {
+    const sim = new UnoSimulator(SERVO_HEX)
+    sim.runFor(2_400_000) // ~150 ms
+    const aci = sim.servoAcisi('D9')
+    expect(aci).not.toBeNull()
+    expect(aci!).toBeGreaterThanOrEqual(85)
+    expect(aci!).toBeLessThanOrEqual(95)
+  })
+
+  it('tone(8, 440): buzzer çalıyor ve ölçülen frekans ~440 Hz', () => {
+    const sim = new UnoSimulator(BUZZER_HEX)
+    sim.runFor(1_600_000)
+    const durum = sim.buzzerDurumu('D8')
+    expect(durum.caliyor).toBe(true)
+    expect(durum.frekans).toBeGreaterThanOrEqual(410)
+    expect(durum.frekans).toBeLessThanOrEqual(470)
+  })
+
+  it('HC-SR04 + pulseIn: 100 cm mesafede ~100 cm okunur', () => {
+    const sim = new UnoSimulator(HCSR04_HEX)
+    sim.cevreAyarla({ hcsr04ler: [{ id: 'h1', trigPin: 'D9', echoPin: 'D10', mesafeCm: 100 }] })
+    sim.runFor(2_400_000) // ~150 ms
+    const sayilar = sim
+      .txAl()
+      .trim()
+      .split(/\s+/)
+      .map(Number)
+      .filter((x) => !Number.isNaN(x))
+    expect(sayilar.length).toBeGreaterThan(0)
+    const okunan = sayilar[sayilar.length - 1]
+    expect(okunan).toBeGreaterThanOrEqual(98)
+    expect(okunan).toBeLessThanOrEqual(102)
+  })
+
+  it('LiquidCrystal 16x2: iki satıra yazılan metin LCD tamponunda görünür', () => {
+    const sim = new UnoSimulator(LCD_HEX)
+    sim.cevreAyarla({
+      lcdler: [{ id: 'lcd1', pinler: { rs: 'D12', e: 'D11', d4: 'D5', d5: 'D4', d6: 'D3', d7: 'D2' } }]
+    })
+    sim.runFor(1_600_000)
+    const lcd = sim.lcdMetni('lcd1')
+    expect(lcd).not.toBeNull()
+    expect(lcd!.ekranAcik).toBe(true)
+    expect(lcd!.satirlar[0].trimEnd()).toBe('Merhaba')
+    expect(lcd!.satirlar[1].trimEnd()).toBe('Dunya 123')
   })
 })

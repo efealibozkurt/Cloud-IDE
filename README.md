@@ -157,12 +157,14 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 
 ### 🧪 Kart simülasyonu (Arduino Uno)
 
-- Sağ panelde **Kart** sekmesi: seçili kart pinleriyle görünür; pinlerden LED, buton ve röle eklenebilir
+- Sağ panelde **Kart** sekmesi: seçili kart pinleriyle görünür; LED, buton, röle, buzzer, potansiyometre, LDR, servo SG90, RGB LED, HC-SR04 ve 16×2 LCD eklenebilir (en fazla 12 bileşen)
 - **Başlat** kodu `arduino-cli` ile derler ve `avr8js` ile ATmega328P üzerinde gerçek AVR simülasyonu çalıştırır (16 MHz)
-- Butona basılı tutunca giriş pini değişir; LED/röle çıkışları koda göre yanar, TX göstergesi seri çıkışta yanıp söner
+- Butona basılı tutunca giriş pini değişir; LED/röle/buzzer/servo/LCD çıkışları koda göre canlanır; `analogRead`, `Servo`, `LiquidCrystal`, `tone`, `pulseIn` ve PWM çalışır
+- Panelde **Seri Monitör (simülasyon)**: `Serial.print/println` çıktısını gösterir, baud hızını koddan okur, Arduino'ya metin gönderir (`Serial.available`/`Serial.read`)
+- Çok pinli bileşenlerin pinleri panelden değiştirilebilir; potansiyometre/LDR yalnız A0–A5'e bağlanır; D0/D1 kullanılırsa USB seri portu uyarısı çıkar
 - Kodda kullanılan pinler turuncu çerçeveyle işaretlenir; buton bağlantısı GND (INPUT_PULLUP) veya VCC olarak değiştirilebilir
-- Bağlantılar sketch başına tarayıcıda saklanır; desteklenen kartlar: Arduino Uno (gerçek AVR simülasyonu), ESP32 DevKit ve Deneyap Mini v2 (görsel pin testi; firmware çalıştırılmaz)
-- Ayrıntılı açıklama, tasarım notları ve sınırlar: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) — bu katkılar açık kaynak ve ücretsizdir; ücretlendirilemez, yalnızca gönüllü bağış/yardım istenebilir
+- Bağlantılar sketch başına tarayıcıda saklanır; desteklenen kartlar: Arduino Uno (gerçek AVR simülasyonu), ESP32 DevKit ve Deneyap Mini v2 (görsel pin testi; firmware çalıştırılmaz, basit `digitalRead/digitalWrite` kuralları uygulanır)
+- Ayrıntılı açıklama, tasarım notları ve sınırlar: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) · Arduino sorunları ve seri port araştırması: [`docs/arduino-arastirma.md`](docs/arduino-arastirma.md) — bu katkılar açık kaynak ve ücretsizdir; ücretlendirilemez, yalnızca gönüllü bağış/yardım istenebilir
 
 ### 🌍 Dil desteği
 - Arayüz **Türkçe** ve **İngilizce**; ilk açılışta dil sorulur, sonradan **Ayarlar › Genel** bölümünden değiştirilir

@@ -1,9 +1,11 @@
 import {
-  AVRUSART,
+  AVRADC,
   AVRIOPort,
   AVRTimer,
+  AVRUSART,
   CPU,
   PinState,
+  adcConfig,
   avrInstruction,
   portBConfig,
   portCConfig,
@@ -39,6 +41,11 @@ export const UNO_PIN_ESLESMESI: Record<string, { port: 'B' | 'C' | 'D'; bit: num
   A5: { port: 'C', bit: 5 }
 }
 
+const PORT_PINLERI: Record<'B' | 'C' | 'D', Record<number, string>> = { B: {}, C: {}, D: {} }
+for (const [pin, eslesme] of Object.entries(UNO_PIN_ESLESMESI)) {
+  PORT_PINLERI[eslesme.port][eslesme.bit] = pin
+}
+
 export interface UnoPinDurumu {
   /** Çıkış yüksek (veya PWM örneklemesinde o an yüksek) */
   yuksek: boolean
@@ -50,19 +57,62 @@ export interface UnoPinDurumu {
   giris: boolean
 }
 
+export interface LcdDurumu {
+  satirlar: string[]
+  ekranAcik: boolean
+  imlec: { satir: number; sutun: number } | null
+}
+
+export interface UnoSimulasyonAyari {
+  lcdler?: Array<{ id: string; pinler: Record<string, string> }>
+  hcsr04ler?: Array<{ id: string; trigPin: string; echoPin: string; mesafeCm: number }>
+  analoglar?: Array<{ kanal: number; voltaj: number }>
+}
+
+interface LcdIciDurum {
+  pinler: Record<string, { port: 'B' | 'C' | 'D'; bit: number }>
+  sonE: boolean
+  ustNibble: number | null
+  ddram: string[]
+  imlec: number
+  girisYonu: 1 | -1
+  ekranAcik: boolean
+  satirSayisi: number
+  cgramAdresi: number | null
+}
+
+const LCD_SUTUN = 16
+const LCD_SATIR = 2
+
 /**
  * Arduino Uno için avr8js tabanlı gerçek AVR simülatörü.
- * Derlenmiş Intel HEX'i ATmega328P olarak çalıştırır; dijital pin durumlarını
- * ve seri port TX etkinliğini dışarı verir. Harici butonlar `setPinLevels` ile
- * pin giriş seviyelerine yansıtılır.
+ * Derlenmiş Intel HEX'i ATmega328P olarak çalıştırır; dijital pin durumlarını,
+ * seri port TX/RX trafiğini, ADC girişlerini, nabız/pulseIn ölçümlerini ve
+ * paralel HD44780 LCD'yi taklit eder.
  */
 export class UnoSimulator {
   private cpu: CPU
   private portlar: Record<'B' | 'C' | 'D', AVRIOPort>
   private usart: AVRUSART
+  private adc: AVRADC
   private sonSeviyeler: Record<string, boolean> = {}
+  private txTampon = ''
+  private serialKuyruk: number[] = []
+  private sonPortDurumlari: Record<'B' | 'C' | 'D', boolean[]> = {
+    B: new Array(8).fill(false),
+    C: new Array(8).fill(false),
+    D: new Array(8).fill(false)
+  }
+  private pinYukselisCevrim: Record<string, number> = {}
+  private sonNabiz: Record<string, { us: number; cevrim: number }> = {}
+  private sonFrekans: Record<string, { hz: number; cevrim: number }> = {}
+  private lcdler = new Map<string, LcdIciDurum>()
+  private hcsr04ler = new Map<string, { trigPin: string; echoPin: string; mesafeCm: number; trigOnceki: boolean }>()
+
   /** Seri porta yazılan toplam bayt (TX etkinliği göstergesi için) */
   txSayisi = 0
+  /** Seri porttan AVR'ye gönderilen toplam bayt */
+  rxSayisi = 0
 
   constructor(hexMetin: string) {
     const progMem = new Uint16Array(32 * 1024)
@@ -77,13 +127,22 @@ export class UnoSimulator {
     new AVRTimer(this.cpu, timer0Config)
     new AVRTimer(this.cpu, timer1Config)
     new AVRTimer(this.cpu, timer2Config)
+    this.adc = new AVRADC(this.cpu, adcConfig)
     this.usart = new AVRUSART(this.cpu, usart0Config, 16_000_000)
-    this.usart.onByteTransmit = () => {
+    this.usart.onByteTransmit = (deger: number) => {
       this.txSayisi++
+      this.txTampon += String.fromCharCode(deger)
+      if (this.txTampon.length > 12000) this.txTampon = this.txTampon.slice(-8000)
     }
     // Boşta girişler pull-up'lı kabul edilir; buton bağlantıları ayrıca uygulanır
     const varsayilan = Object.fromEntries(Object.keys(UNO_PIN_ESLESMESI).map((p) => [p, true]))
     this.setPinLevels(varsayilan)
+    for (const p of ['B', 'C', 'D'] as const) {
+      for (let bit = 0; bit < 8; bit++) {
+        this.sonPortDurumlari[p][bit] = this.portlar[p].pinState(bit) === PinState.High
+      }
+      this.portlar[p].addListener(() => this.kenarIsle(p))
+    }
   }
 
   /** Pin giriş seviyelerini uygular (true = yüksek). Değişmeyenler için yazma yapılmaz. */
@@ -97,12 +156,109 @@ export class UnoSimulator {
     }
   }
 
+  /** Analog giriş voltajlarını (0–5 V) ayarlar; kanal 0 = A0 … 5 = A5 */
+  analogAyarla(kanal: number, voltaj: number): void {
+    if (kanal < 0 || kanal >= 6) return
+    this.adc.channelValues[kanal] = Math.max(0, Math.min(5, voltaj))
+  }
+
+  /** Çevresel birim ayarlarını (LCD, HC-SR04, analog) uygular */
+  cevreAyarla(ayar: UnoSimulasyonAyari): void {
+    if (ayar.analoglar) {
+      const kanallar = new Set<number>()
+      for (const a of ayar.analoglar) {
+        this.analogAyarla(a.kanal, a.voltaj)
+        kanallar.add(a.kanal)
+      }
+      for (let k = 0; k < 6; k++) if (!kanallar.has(k)) this.adc.channelValues[k] = 0
+    }
+    if (ayar.lcdler) {
+      const yeni = new Set<string>()
+      for (const lcd of ayar.lcdler) {
+        yeni.add(lcd.id)
+        const mevcut = this.lcdler.get(lcd.id)
+        const pinler: LcdIciDurum['pinler'] = {}
+        for (const [rol, pinId] of Object.entries(lcd.pinler)) {
+          const eslesme = UNO_PIN_ESLESMESI[pinId]
+          if (eslesme) pinler[rol] = eslesme
+        }
+        if (mevcut) {
+          mevcut.pinler = pinler
+        } else {
+          this.lcdler.set(lcd.id, {
+            pinler,
+            sonE: false,
+            ustNibble: null,
+            ddram: new Array(LCD_SUTUN * LCD_SATIR).fill(' '),
+            imlec: 0,
+            girisYonu: 1,
+            ekranAcik: true,
+            satirSayisi: LCD_SATIR,
+            cgramAdresi: null
+          })
+        }
+      }
+      for (const id of [...this.lcdler.keys()]) if (!yeni.has(id)) this.lcdler.delete(id)
+    }
+    if (ayar.hcsr04ler) {
+      const yeni = new Set<string>()
+      for (const s of ayar.hcsr04ler) {
+        yeni.add(s.id)
+        const onceki = this.hcsr04ler.get(s.id)
+        this.hcsr04ler.set(s.id, {
+          trigPin: s.trigPin,
+          echoPin: s.echoPin,
+          mesafeCm: s.mesafeCm,
+          trigOnceki: onceki?.trigOnceki ?? false
+        })
+      }
+      for (const id of [...this.hcsr04ler.keys()]) if (!yeni.has(id)) this.hcsr04ler.delete(id)
+    }
+  }
+
+  /** Seri porttan AVR'ye metin gönderilecek kuyruğa ekler (RX) */
+  serialGonder(metin: string): void {
+    for (const ch of metin) this.serialKuyruk.push(ch.charCodeAt(0) & 0xff)
+  }
+
+  /** TX tamponundaki yeni metni döndürür ve tamponu temizler */
+  txAl(): string {
+    const metin = this.txTampon
+    this.txTampon = ''
+    return metin
+  }
+
+  /** AVR'de etkinleştirilmiş seri port baud hızı (Serial.begin sonrası) */
+  baudHizi(): number {
+    const gercek = this.usart.baudRate
+    if (!gercek) return 0
+    // ATmega328P UBRR yuvarlaması 9600'ü 9615 gibi gösterir; standart hıza yakınsa onu döndür
+    const standartlar = [300, 600, 1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 115200, 230400, 250000]
+    for (const hiz of standartlar) {
+      if (Math.abs(gercek - hiz) / hiz <= 0.03) return hiz
+    }
+    return Math.round(gercek)
+  }
+
   /** Belirtilen çevrim sayısı kadar CPU'yu çalıştırır */
   runFor(cevrim: number): void {
     const hedef = this.cpu.cycles + Math.max(0, Math.floor(cevrim))
     while (this.cpu.cycles < hedef) {
-      avrInstruction(this.cpu)
-      this.cpu.tick()
+      const parcaSonu = Math.min(hedef, this.cpu.cycles + 4000)
+      while (this.cpu.cycles < parcaSonu) {
+        avrInstruction(this.cpu)
+        this.cpu.tick()
+      }
+      this.serialKuyruguIsle()
+    }
+  }
+
+  private serialKuyruguIsle(): void {
+    while (this.serialKuyruk.length > 0) {
+      const bayt = this.serialKuyruk[0]
+      if (!this.usart.writeByte(bayt)) break
+      this.serialKuyruk.shift()
+      this.rxSayisi++
     }
   }
 
@@ -118,6 +274,184 @@ export class UnoSimulator {
       cikis,
       giris: !cikis
     }
+  }
+
+  private pinLojik(pinId: string | undefined): boolean {
+    if (!pinId) return false
+    const eslesme = UNO_PIN_ESLESMESI[pinId]
+    if (!eslesme) return false
+    return this.portlar[eslesme.port].pinState(eslesme.bit) === PinState.High
+  }
+
+  private kenarIsle(portAdi: 'B' | 'C' | 'D'): void {
+    const port = this.portlar[portAdi]
+    const durumlar = this.sonPortDurumlari[portAdi]
+    for (let bit = 0; bit < 8; bit++) {
+      const yeni = port.pinState(bit) === PinState.High
+      if (yeni === durumlar[bit]) continue
+      durumlar[bit] = yeni
+      const pinId = PORT_PINLERI[portAdi][bit]
+      if (!pinId) continue
+      const cevrim = this.cpu.cycles
+      if (yeni) {
+        this.pinYukselisCevrim[pinId] = cevrim
+      } else {
+        const yuk = this.pinYukselisCevrim[pinId]
+        if (yuk !== undefined) {
+          const us = Math.max(0, (cevrim - yuk) / 16)
+          this.sonNabiz[pinId] = { us, cevrim }
+          const onceki = this.sonFrekans[pinId]
+          if (onceki && onceki.cevrim > 0) {
+            const periyot = (cevrim - onceki.cevrim) / 16
+            if (periyot > 0) this.sonFrekans[pinId] = { hz: 1e6 / periyot, cevrim }
+          } else {
+            this.sonFrekans[pinId] = { hz: 0, cevrim }
+          }
+        }
+      }
+    }
+    this.lcdGuncelle()
+    this.hcsr04Guncelle()
+  }
+
+  /** Servo motorun son nabız genişliğinden açı (0–180); nabız yoksa null */
+  servoAcisi(pinId: string): number | null {
+    const nabiz = this.sonNabiz[pinId]
+    if (!nabiz) return null
+    if (this.cpu.cycles - nabiz.cevrim > 16000 * 250) return null
+    const oran = Math.max(0, Math.min(1, (nabiz.us - 544) / (2400 - 544)))
+    return Math.round(oran * 180)
+  }
+
+  /** Buzzer durumu: yüksek seviye ya da yakın zamandaki ton frekansı */
+  buzzerDurumu(pinId: string): { caliyor: boolean; frekans: number | null } {
+    const frekans = this.sonFrekans[pinId]
+    if (frekans && frekans.cevrim > 0 && this.cpu.cycles - frekans.cevrim < 16000 * 90 && frekans.hz >= 20) {
+      return { caliyor: true, frekans: Math.round(frekans.hz) }
+    }
+    if (this.pinDurumu(pinId).yuksek) return { caliyor: true, frekans: null }
+    return { caliyor: false, frekans: null }
+  }
+
+  /** HD44780 LCD ekran içeriğini döndürür */
+  lcdMetni(id: string): LcdDurumu | null {
+    const lcd = this.lcdler.get(id)
+    if (!lcd) return null
+    const satirlar: string[] = []
+    for (let r = 0; r < LCD_SATIR; r++) {
+      satirlar.push(lcd.ddram.slice(r * LCD_SUTUN, (r + 1) * LCD_SUTUN).join(''))
+    }
+    const imlecSatir = Math.floor(lcd.imlec / LCD_SUTUN)
+    const imlecSutun = lcd.imlec % LCD_SUTUN
+    return {
+      satirlar,
+      ekranAcik: lcd.ekranAcik,
+      imlec: lcd.ekranAcik ? { satir: Math.min(1, imlecSatir), sutun: Math.min(LCD_SUTUN - 1, imlecSutun) } : null
+    }
+  }
+
+  private lcdGuncelle(): void {
+    for (const lcd of this.lcdler.values()) {
+      const e = lcd.pinler.e
+      if (!e) continue
+      const eYuksek = this.portlar[e.port].pinState(e.bit) === PinState.High
+      if (lcd.sonE && !eYuksek) {
+        const rs = this.pinLojik(this.rolPin(lcd, 'rs'))
+        const d4 = this.pinLojik(this.rolPin(lcd, 'd4')) ? 1 : 0
+        const d5 = this.pinLojik(this.rolPin(lcd, 'd5')) ? 2 : 0
+        const d6 = this.pinLojik(this.rolPin(lcd, 'd6')) ? 4 : 0
+        const d7 = this.pinLojik(this.rolPin(lcd, 'd7')) ? 8 : 0
+        const nibble = d4 | d5 | d6 | d7
+        if (lcd.ustNibble === null) {
+          lcd.ustNibble = nibble
+        } else {
+          const bayt = (lcd.ustNibble << 4) | nibble
+          lcd.ustNibble = null
+          if (rs) this.lcdVeriYaz(lcd, bayt)
+          else this.lcdKomutIsle(lcd, bayt)
+        }
+      }
+      lcd.sonE = eYuksek
+    }
+  }
+
+  private rolPin(lcd: LcdIciDurum, rol: string): string | undefined {
+    const e = lcd.pinler[rol]
+    if (!e) return undefined
+    return PORT_PINLERI[e.port][e.bit]
+  }
+
+  private lcdVeriYaz(lcd: LcdIciDurum, bayt: number): void {
+    if (lcd.cgramAdresi !== null) {
+      // CGRAM özel karakterleri şimdilik yalnızca tüketiliyor
+      lcd.cgramAdresi = (lcd.cgramAdresi + 1) % 64
+      return
+    }
+    const adres = Math.max(0, Math.min(lcd.ddram.length - 1, lcd.imlec))
+    // HD44780 ROM karakterleri: yazdırılabilir ASCII dışını boş bırakma, '?' göster
+    lcd.ddram[adres] = bayt >= 32 && bayt < 127 ? String.fromCharCode(bayt) : bayt === 0xdf ? '°' : '?'
+    lcd.imlec = this.lcdSonrakiAdres(lcd.imlec, lcd.girisYonu)
+  }
+
+  private lcdKomutIsle(lcd: LcdIciDurum, bayt: number): void {
+    if (bayt === 0x01) {
+      lcd.ddram = new Array(LCD_SUTUN * LCD_SATIR).fill(' ')
+      lcd.imlec = 0
+      lcd.girisYonu = 1
+      lcd.cgramAdresi = null
+    } else if (bayt === 0x02) {
+      lcd.imlec = 0
+      lcd.cgramAdresi = null
+    } else if (bayt >= 0x04 && bayt <= 0x07) {
+      lcd.girisYonu = bayt & 2 ? 1 : -1
+    } else if (bayt >= 0x08 && bayt <= 0x0f) {
+      lcd.ekranAcik = Boolean(bayt & 4)
+    } else if (bayt >= 0x10 && bayt <= 0x1f) {
+      // İmleç/ekran kaydırma: temel uygulamada yok sayılır
+    } else if (bayt >= 0x20 && bayt <= 0x3f) {
+      lcd.satirSayisi = bayt & 8 ? 2 : 1
+    } else if (bayt >= 0x40 && bayt <= 0x7f) {
+      lcd.cgramAdresi = bayt & 0x3f
+    } else if (bayt >= 0x80) {
+      const ham = bayt & 0x7f
+      lcd.imlec = ham <= 0x0f ? ham : ham >= 0x40 && ham <= 0x4f ? ham - 0x40 + LCD_SUTUN : 0
+      lcd.cgramAdresi = null
+    }
+  }
+
+  /** 0..31 arası doğrusal ekran konumunda bir sonraki hücre (16x2 sarmalı) */
+  private lcdSonrakiAdres(adres: number, yon: 1 | -1): number {
+    const toplam = LCD_SUTUN * LCD_SATIR
+    const sonraki = adres + yon
+    if (sonraki < 0) return toplam - 1
+    if (sonraki >= toplam) return 0
+    return sonraki
+  }
+
+  private hcsr04Guncelle(): void {
+    for (const sensor of this.hcsr04ler.values()) {
+      const trig = this.pinDurumu(sensor.trigPin)
+      const yeniTrigl = trig.yuksek
+      if (sensor.trigOnceki && !yeniTrigl) {
+        const yuk = this.pinYukselisCevrim[sensor.trigPin]
+        const darbeUs = yuk !== undefined ? (this.cpu.cycles - yuk) / 16 : 0
+        if (darbeUs >= 2) this.hcsr04EchoBaslat(sensor.echoPin, sensor.mesafeCm)
+      }
+      sensor.trigOnceki = yeniTrigl
+    }
+  }
+
+  private hcsr04EchoBaslat(echoPin: string, mesafeCm: number): void {
+    const eslesme = UNO_PIN_ESLESMESI[echoPin]
+    if (!eslesme) return
+    const port = this.portlar[eslesme.port]
+    const sureUs = Math.max(20, Math.min(25000, mesafeCm * 58))
+    this.cpu.addClockEvent(() => {
+      port.setPin(eslesme.bit, true)
+      this.cpu.addClockEvent(() => {
+        port.setPin(eslesme.bit, false)
+      }, Math.max(1, Math.round(sureUs * 16)))
+    }, 20 * 16)
   }
 
   /** CPU'nun toplam çalıştırdığı çevrim sayısı (test/ölçüm için) */

@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BILESEN_TURLERI,
   EN_FAZLA_BILESEN,
+  analogGirisleri,
+  analogKanalNo,
+  basitKurallariCikar,
   bilesenEklenebilirMi,
   bilesenKartKutusu,
+  bilesenRolEtiketi,
+  desteklenenBilesenler,
   girisSeviyeleri,
   kartSimulasyonuTanimla,
   koddaKullanilanPinler,
+  kuralCikislariHesapla,
   simulasyonKartTuru,
   simulasyonYuksekligi,
+  varsayilanBilesenPinleri,
   yeniBilesen,
   type SimBilesen
 } from './kartSimulasyonu'
@@ -114,6 +122,47 @@ describe('kartSimulasyonu', () => {
     expect(koddaKullanilanPinler('// D4 yorumda\nint x = 1;', tanim).has('D4')).toBe(false)
   })
 
+  it('basit kural motoru: ESP32 ve Deneyap buton kodunda çıkışları sürer', () => {
+    const esp = kartSimulasyonuTanimla('esp32:esp32:esp32')!
+    const espKod = `
+      const int BUTON = 4;
+      const int LED = 2;
+      const int ROLE = 5;
+      void loop() {
+        if (digitalRead(BUTON) == LOW) {
+          digitalWrite(LED, HIGH);
+          digitalWrite(ROLE, HIGH);
+        } else {
+          digitalWrite(LED, LOW);
+          digitalWrite(ROLE, LOW);
+        }
+        delay(50);
+      }`
+    const espKurallar = basitKurallariCikar(espKod, esp)
+    expect(espKurallar).toHaveLength(1)
+    expect(espKurallar[0]).toMatchObject({ girisPin: 'GPIO4', beklenen: 'LOW', esitMi: true })
+    expect(kuralCikislariHesapla(espKurallar, { GPIO4: true })).toMatchObject({ GPIO2: false, GPIO5: false })
+    expect(kuralCikislariHesapla(espKurallar, { GPIO4: false })).toMatchObject({ GPIO2: true, GPIO5: true })
+
+    const dny = kartSimulasyonuTanimla('deneyap:esp32:deneyapminiv2')!
+    const dnyKod = `
+      const int ROLE = D10;
+      void loop() {
+        if (digitalRead(GPKEY) == LOW) {
+          digitalWrite(RGB_BUILTIN, HIGH);
+          digitalWrite(ROLE, HIGH);
+        } else {
+          digitalWrite(RGB_BUILTIN, LOW);
+          digitalWrite(ROLE, LOW);
+        }
+      }`
+    const dnyKurallar = basitKurallariCikar(dnyKod, dny)
+    expect(dnyKurallar).toHaveLength(1)
+    expect(dnyKurallar[0].girisPin).toBe('D13')
+    expect(kuralCikislariHesapla(dnyKurallar, { D13: false })).toMatchObject({ D14: true, D10: true })
+    expect(kuralCikislariHesapla(dnyKurallar, { D13: true })).toMatchObject({ D14: false, D10: false })
+  })
+
   it('bileşen kartları iki sütunda yerleşir ve yükseklik büyür', () => {
     expect(bilesenKartKutusu(0)).toMatchObject({ x: 20, y: 318 })
     expect(bilesenKartKutusu(1)).toMatchObject({ x: 218, y: 318 })
@@ -121,5 +170,51 @@ describe('kartSimulasyonu', () => {
     expect(simulasyonYuksekligi(0)).toBeLessThan(simulasyonYuksekligi(3))
     expect(simulasyonYuksekligi(3)).toBeGreaterThan(simulasyonYuksekligi(0))
     expect(simulasyonYuksekligi(5)).toBeGreaterThan(simulasyonYuksekligi(4))
+  })
+
+  it('Uno 10 bileşen sunar; ESP32 ve Deneyap temel üçlüyle kalır', () => {
+    const uno = kartSimulasyonuTanimla('arduino:avr:uno')!
+    expect(desteklenenBilesenler(uno)).toEqual(BILESEN_TURLERI)
+    expect(desteklenenBilesenler(uno)).toHaveLength(10)
+    const esp = kartSimulasyonuTanimla('esp32:esp32:esp32')!
+    expect(desteklenenBilesenler(esp)).toEqual(['led', 'buton', 'role'])
+    const dny = kartSimulasyonuTanimla('deneyap:esp32:deneyapminiv2')!
+    expect(desteklenenBilesenler(dny)).toEqual(['led', 'buton', 'role'])
+  })
+
+  it('çok pinli bileşenler varsayılan pin haritası ve değerle eklenir', () => {
+    const lcdPinler = varsayilanBilesenPinleri('lcd16x2')
+    expect(lcdPinler).toEqual({ rs: 'D12', e: 'D11', d4: 'D5', d5: 'D4', d6: 'D3', d7: 'D2' })
+    // Dönen harita kopyadır; çağıran taraf değiştirse bile varsayılan bozulmaz
+    lcdPinler!.rs = 'D9'
+    expect(varsayilanBilesenPinleri('lcd16x2')!.rs).toBe('D12')
+
+    const lcd = yeniBilesen([], 'lcd16x2', 'D12', varsayilanBilesenPinleri('lcd16x2')!)
+    expect(lcd.pinler).toMatchObject({ rs: 'D12', e: 'D11', d7: 'D2' })
+    expect(lcd.pin).toBe('D12')
+    expect(bilesenRolEtiketi('lcd16x2', 'e')).toBe('E (Enable)')
+    expect(bilesenEklenebilirMi([lcd], 'lcd16x2', 'D12')).toContain('zaten')
+    expect(varsayilanBilesenPinleri('led')).toBeNull()
+
+    const hc = yeniBilesen([], 'hc-sr04', 'D9', { trig: 'D9', echo: 'D10' })
+    expect(hc.deger).toBe(100)
+    const pot = yeniBilesen([], 'potansiyometre', 'A0')
+    expect(pot.deger).toBe(50)
+  })
+
+  it('analog girişler A0-A5 kanallarını 0-5 V voltaja çevirir', () => {
+    expect(analogKanalNo('A0')).toBe(0)
+    expect(analogKanalNo('A5')).toBe(5)
+    expect(analogKanalNo('D0')).toBeNull()
+    const pot: SimBilesen = { ...yeniBilesen([], 'potansiyometre', 'A0'), deger: 50 }
+    const ldr: SimBilesen = { ...yeniBilesen([pot], 'ldr', 'A1'), deger: 100 }
+    const led = yeniBilesen([pot, ldr], 'led', 'D9')
+    expect(analogGirisleri([pot, ldr, led])).toEqual([
+      { kanal: 0, voltaj: 2.5 },
+      { kanal: 1, voltaj: 5 }
+    ])
+    // Dijital pine bağlı potansiyometre analog kanal üretmez
+    const yanlis = yeniBilesen([], 'potansiyometre', 'D7')
+    expect(analogGirisleri([yanlis])).toEqual([])
   })
 })

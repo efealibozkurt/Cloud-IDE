@@ -1231,4 +1231,63 @@ export const EN: Record<string, string> = {
     'Code is not executed. Pins used in the code have an amber ring; UART/I2C/SPI data-bus pins pulse during the test.',
   'Sınır: firmware çalıştırılmaz; pin, buton, LED ve röle görsel olarak test edilir. Gerçek kod davranışı için Wokwi/gerçek kart kullanılmalıdır.':
     'Limit: firmware is not executed; pins, button, LED and relay are tested visually. Use Wokwi or real hardware for real code behavior.',
+  'Koddaki basit digitalRead/digitalWrite kuralları uygulanıyor': 'Simple digitalRead/digitalWrite rules from the code are applied',
+  'Buzzer': 'Buzzer',
+  'Potansiyometre': 'Potentiometer',
+  'LDR (Işık)': 'LDR (Light)',
+  'Servo SG90': 'SG90 Servo',
+  'RGB LED': 'RGB LED',
+  'HC-SR04': 'HC-SR04',
+  'LCD 16×2': 'LCD 16×2',
+  'Buzzer ekle': 'Add buzzer',
+  'Potansiyometre ekle': 'Add potentiometer',
+  'LDR (Işık) ekle': 'Add LDR (light)',
+  'Servo SG90 ekle': 'Add SG90 servo',
+  'RGB LED ekle': 'Add RGB LED',
+  'HC-SR04 ekle': 'Add HC-SR04',
+  'LCD 16×2 ekle': 'Add 16×2 LCD',
+  'Bu bileşen şimdilik yalnız Arduino Uno simülasyonunda kullanılabilir.':
+    'This component is currently available only in the Arduino Uno simulation.',
+  'Bu bileşen için varsayılan pinler tanımlı değil.': 'No default pins are defined for this component.',
+  'Pinler otomatik atandı; "Bileşen pinleri" bölümünden değiştirebilirsin.':
+    'Pins were assigned automatically; change them in the "Component pins" section.',
+  'Potansiyometre ve LDR yalnız analog pinlere (A0–A5) bağlanır.':
+    'Potentiometers and LDRs connect only to analog pins (A0–A5).',
+  'Bileşen pinleri': 'Component pins',
+  'pinler otomatik atanır': 'pins are assigned automatically',
+  'Serial.begin bekleniyor': 'Waiting for Serial.begin',
+  'durduruldu': 'stopped',
+  'Seri çıktı': 'Serial output',
+  'Seri Monitör (simülasyon)': 'Serial Monitor (simulation)',
+  'D0/D1 pinleri USB seri portuyla paylaşılır; gerçek kartta yükleme sırasında bu pinlerdeki bağlantıları sökün.':
+    'Pins D0/D1 are shared with the USB serial port; on a real board disconnect them while uploading.',
+  'Seri çıktı burada görünür. Başlat’a basınca Arduino’nun Serial yazıları buraya gelir.':
+    'Serial output appears here. Arduino’s Serial prints arrive once you press Start.',
+  'Arduino’ya metin gönder…': 'Send text to Arduino…',
+  'Önce simülasyonu başlat': 'Start the simulation first',
+  'Seri porta gönderilecek metin': 'Text to send to the serial port',
+  'Gönderilen metnin sonuna otomatik satır sonu eklenir. Baud hızı koddaki Serial.begin değerinden gelir.':
+    'A line ending is appended automatically. The baud rate comes from Serial.begin in the sketch.',
+  'Simülasyon çalışıyor. Butonu basılı tutarak girişi değiştir; LED, röle, buzzer, servo ve LCD koda göre canlanır. Kod değiştiyse Durdur → Başlat yap.':
+    'Simulation running. Hold the button to change the input; LED, relay, buzzer, servo and LCD respond to the code. If the code changed, Stop → Start.',
+  'Bileşenler: LED, buton, röle, buzzer, potansiyometre, LDR, servo, RGB LED, HC-SR04 ve LCD 16×2.':
+    'Components: LED, button, relay, buzzer, potentiometer, LDR, servo, RGB LED, HC-SR04 and 16×2 LCD.',
+  'Sınır: dijital/analog pinler; Serial, Servo, LiquidCrystal (4 bit paralel LCD), tone/buzzer, pulseIn/HC-SR04 ve PWM LED yaklaşık olarak desteklenir. I2C/SPI sensörler, OLED ve Wi-Fi yoktur.':
+    'Limits: digital/analog pins; Serial, Servo, LiquidCrystal (4-bit parallel LCD), tone/buzzer, pulseIn/HC-SR04 and PWM LEDs are approximated. I2C/SPI sensors, OLED and Wi-Fi are not available.',
+  'Anot (+)': 'Anode (+)',
+  'Sinyal': 'Signal',
+  'IN': 'IN',
+  'Orta uç (SIG)': 'Wiper (SIG)',
+  'Sinyal (PWM)': 'Signal (PWM)',
+  'Kırmızı': 'Red',
+  'Yeşil': 'Green',
+  'Mavi': 'Blue',
+  'TRIG': 'TRIG',
+  'ECHO': 'ECHO',
+  'RS': 'RS',
+  'E (Enable)': 'E (Enable)',
+  'D4': 'D4',
+  'D5': 'D5',
+  'D6': 'D6',
+  'D7': 'D7',
 }

@@ -1,7 +1,12 @@
 # Kart Simülasyonu — ne yaptım, neden böyle yaptım, nasıl çalışıyor
 
-Bu belge sağ panele eklenen kart simülasyonu çalışmasının notları. Üç adımda ilerledim:
+Bu belge sağ panele eklenen kart simülasyonu çalışmasının notları. Sıra şöyle ilerledi:
 önce Arduino Uno (v0.2.0), sonra ESP32 DevKit (v0.2.1), en son Deneyap Mini v2 (v0.2.2).
+Ardından kullanıcı isteğiyle asıl odak Arduino Uno'ya döndü ve Uno tarafı v0.3.0'da
+tamamlandı: 10 bileşen, gerçek kütüphaneler (Serial, Servo, LiquidCrystal, tone, pulseIn,
+ADC, PWM), seri monitör ve bileşen pin atama editörü. ESP32 ve Deneyap görsel test olarak
+duruyor; onlara v0.3.0'da küçük bir "basit kural motoru" eklendi (buton → LED/röle).
+
 Kod tarafında ortak bir "kart tanımı" ve SVG çizimi var; kartın motoru farklıysa (Uno'da
 gerçek AVR, diğerlerinde görsel test) panel aynı yerde duruyor, sadece davranış değişiyor.
 
@@ -11,7 +16,7 @@ Arduino IDE'de bir kodu yazarken pinlerin kartın neresinde olduğunu, hangi pin
 ve bir butona basınca LED'in yanıp yanmadığını görmek için sürekli karta bakmak ya da seri
 monitörde çıktı aramak gerekiyor. Bu yüzden sağ panelde kartın kendisi dursun, pinlerine
 tıklayıp bileşen eklenebilsin, simülasyon başlayınca da hangi pinin canlı olduğu, hangi hattın
-veri taşıdığı gözüksün istedim.
+veri taşıdığı ve kodun ne yazdırdığı aynı yerde görünsün istedim.
 
 İlk hedef şuydu: kullanıcı bir pine buton, LED ya da röle bağlar; "Başlat"a basar; butona
 bastığında kodun tepkisi kartın üzerinde görünür. Bunu yaparken iki farklı ihtiyaç çıktı:
@@ -23,54 +28,124 @@ bastığında kodun tepkisi kartın üzerinde görünür. Bunu yaparken iki fark
    Sahte bir "çalışıyor" hissi vermek yerine bu kartlarda pin/bileşen testini görsel olarak
    yaptım ve panelde bunun firmware çalıştırmadığını açıkça yazdım.
 
-## Arduino Uno (v0.2.0) — gerçek AVR simülasyonu
+Ardından kullanıcı "ilk proje Arduino idi; Arduino projelerinde ve seri portta çıkan
+sorunları araştır, Uno'yu tam detaylı ve tam kütüphanelerle çalıştır" dedi. Araştırmanın
+özeti ayrı belgede: [`arduino-arastirma.md`](arduino-arastirma.md). Oradaki bulgular
+doğrultusunda Uno tarafında eksik olan analog giriş, gerçek kütüphaneler, seri haberleşme ve
+bileşen çeşitliliği tamamlandı.
+
+## Arduino Uno (v0.3.0) — tam destek
 
 ### Başlat'a basınca ne oluyor?
 1. Açık sketch'in sekmeleri diske kaydediliyor (`saveAllTabs`).
 2. Ana süreçte `arduino-cli compile` sessizce çalıştırılıyor. Bunun için ayrı bir IPC ucu
-   ekledim: `arduinoCli:compileHex` → `ArduinoCliService.simulasyonHex()`. Geçici bir klasöre
+   var: `arduinoCli:compileHex` → `ArduinoCliService.simulasyonHex()`. Geçici bir klasöre
    derliyor, çıkan `.hex` dosyasını okuyup geri veriyor ve klasörü siliyor. Normal derleme
    gibi Çıktı panelini açmıyor; hata olursa panelde hata kutusunda gösteriliyor.
-3. Hex metni `intelHexCoz()` ile 64 KB'lık bir programa çevriliyor. Kendi küçük çözücümü
-   yazdım; tip 00/01/02/04 kayıtlarını okuyor, sağlama toplamı tutmayan satırı atlıyor.
-4. `UnoSimulator` sınıfı `CPU` (ATmega328P, 16 MHz), `timer0/1/2`, `USART0` ve B/C/D
-   portlarını kuruyor. CPU'nun program belleğine hex baytları yazılıyor.
+   `Servo.h`, `LiquidCrystal.h` gibi kullanıcı kütüphaneleri uygulamanın kütüphane yöneticisiyle
+   kurulmuş olmalı; eksikse derleme hatası panelde görünür. `LiquidCrystal.h` başlığı
+   bilinen başlıklar tablosuna eklendi ki "eksik kütüphane" önerisi doğru paketi bulsun.
+3. Hex metni `intelHexCoz()` ile programa çevriliyor. Kendi küçük çözücüm tip 00/01/02/04
+   kayıtlarını okuyor, sağlama toplamı tutmayan satırı atlıyor.
+4. `UnoSimulator` sınıfı `CPU` (ATmega328P, 16 MHz), `timer0/1/2`, `AVRUSART` (USART0),
+   `AVRADC` ve B/C/D portlarını kuruyor. CPU'nun program belleğine hex baytları yazılıyor.
 5. Simülasyon döngüsü `requestAnimationFrame` içinde çalışıyor. Her karede geçen süreye göre
    çevrim bütçesi hesaplanıyor (16 MHz = 16.000 çevrim/ms), tek seferde en fazla 50 ms'lik
    çevrim işleniyor ve kare başına ~12 ms'lik bir süre sınırı var; böylece yoğun kodda arayüz
    donmuyor, simülasyon sadece yavaşlıyor.
-6. Pin durumları `pinOku` ile port durumundan okunuyor: çıkış HIGH/LOW, giriş ya da giriş
-   pull-up. LED parlaklığı son birkaç örneklemeye göre yumuşatılıyor; PWM'de timer pinin
-   seviyesini hızlı değiştirdiği için ortalama bir parlaklık çıkıyor (bu yüzden yaklaşık).
+6. Pin durumları port durumundan okunuyor: çıkış HIGH/LOW, giriş ya da giriş pull-up. LED
+   parlaklığı son birkaç örneklemeye göre yumuşatılıyor; PWM'de timer pinin seviyesini hızlı
+   değiştirdiği için ortalama bir parlaklık çıkıyor (bu yüzden yaklaşık).
+7. Seri porttan gelen baytlar her karede toplanıp 40 ms'de bir arayüzdeki seri monitöre
+   aktarılıyor.
 
 ### Pin eşlemesi
 `UNO_PIN_ESLESMESI` tablosu var: D0–D7 → PORTD0–7, D8–D13 → PORTB0–5, A0–A5 → PORTC0–5.
 Pinler `kartSimulasyonu.ts` içindeki `UNO_PIN_KONUMLARI` ile SVG üzerinde x/y alıyor.
+A0–A5 hem dijital pin olarak kullanılabiliyor hem de ADC kanalına (0–5) bağlı.
 
-### Butonlar
-Buton eklenince iki türlü bağlanabiliyor:
-- **GND (varsayılan):** boşta yüksek (INPUT_PULLUP), basılınca düşük. `setPin(bit, false)`.
-- **VCC:** boşta düşük (harici pull-down), basılınca yüksek.
+### 10 bileşen
 
-Butonu basılı tutmak `pointerdown` ile `basiliIdler` kümesine ekliyor; `girisSeviyeleri()`
-tüm pinler için dış seviyeyi hesaplıyor ve `sim.setPinLevels()` değişenleri AVR portuna
-yazıyor. Parmağı kaldırınca eski seviyeye dönüyor. Klavyeden Space/Enter da çalışıyor.
+| Bileşen | Pin(ler) | Simülasyonda ne yapıyor? |
+|---|---|---|
+| **LED** | 1 pin | Pin yüksekken yanar; PWM'de parlaklık yaklaşık ölçülür. |
+| **Buton** | 1 pin | GND (`INPUT_PULLUP`, basınca LOW) veya VCC (basınca HIGH); kart üstünden değiştirilebilir. |
+| **Röle** | 1 pin | Pin yüksekken "ÇEKTİ · kontak kapalı", değilse "BIRAKTI". |
+| **Buzzer** | 1 pin | `digitalWrite(HIGH)` aktif buzzer gibi "Çalıyor"; `tone()` ile sürülürse ölçülen frekansı Hz olarak gösterir. |
+| **Potansiyometre** | A0–A5 | %0–100 kaydırıcı; 0–5 V'a çevrilip `analogRead()` sonucunu değiştirir. |
+| **LDR** | A0–A5 | Işık seviyesi %0–100; yine analog kanala voltaj olarak gider. |
+| **Servo SG90** | 1 pin | `Servo.attach()` + `write()` nabız genişliğini ölçüp açıyı (0–180°) gösterir. |
+| **RGB LED** | R, G, B (PWM) | Üç pinin PWM parlaklığından renk karışımı hesaplanır; pinler değiştirilebilir. |
+| **HC-SR04** | TRIG + ECHO | Mesafe kaydırıcısı (2–400 cm); TRIG darbesine ECHO yanıtı üretilir, `pulseIn()` okur. |
+| **LCD 16×2** | RS, E, D4–D7 (6 pin) | `LiquidCrystal` 4 bit init komutlarını ve DDRAM yazımlarını taklit eder; iki satır panelde görünür. |
 
-### LED, röle, TX/RX
-LED, bağlı olduğu pinin parlaklığını gösteriyor; röle parlaklık %50'yi geçince "ÇEKTI" oluyor.
-Kartın üzerinde ayrıca Uno'nun kendi göstergeleri var: **L** (D13), **TX** ve **RX**.
-TX göstergesi `AVRUSART.onByteTransmit` sayacı her arttığında ~90 ms yanıp sönüyor; yani
-`Serial.println` çağrıları gerçekten görünüyor. RX tarafı şimdilik sadece çizim (seri porta
-dışarıdan veri gönderme arayüzü yok).
+- **Bileşen sınırı 12** (önceki sürümde 8'di). Çok pinli bileşenlerden aynı türden bir tane
+  eklenebilir. Potansiyometre/LDR yalnız A0–A5'e bağlanır; dijital pine eklenmek istenirse
+  panel uyarı verir.
+- **Pin atama editörü:** Çok pinli bileşenlerin (RGB LED, HC-SR04, LCD) rollerine göre
+  pinleri panelin üstündeki "Bileşen pinleri" bölümünden değiştirilebilir. Varsayılanlar:
+  RGB LED R=D9/G=D10/B=D11, HC-SR04 TRIG=D9/ECHO=D10, LCD RS=D12/E=D11/D4=D5/D5=D4/D6=D3/D7=D2.
+  Kullanıcı kendi devresine göre pinleri değiştirince simülatör çevresel ayarları tazeler.
+- **Kaydırıcılar:** potansiyometre, LDR ve HC-SR04 değerleri kartın içinde HTML range
+  girdisiyle değiştirilir (SVG içinde `foreignObject`); değerler localStorage'a kaydedilir.
+- **Kablolar:** her bileşenin her rolü için ayrı kablo çizilir; pinler tıklanarak seçilir,
+  kodda kullanılan pinler turuncu çerçeveli kalır.
 
-### Sınırlar
-- `analogRead`/ADC bağlanmadı; analog pinler dijital pin gibi kullanılabiliyor.
-- I2C/SPI ekran, sensör, servo gibi kütüphane modelleri yok. Kod bu kütüphaneleri çağırırsa
-  derleme geçer, simülasyonda ilgili çevresel birimler sessiz kalır.
+### Seri Monitör (simülasyon)
+
+- Panelin altında sabit duran bir bölüm var (Uno seçiliyken): yeşil zeminli çıktı alanı,
+  metin girişi, **Gönder** ve **Temizle** düğmeleri.
+- Çıktı `AVRUSART.onByteTransmit` üzerinden yakalanır; `Serial.print/println` ne yazarsa
+  aynen görünür (`\r\n` korunur). 20.000 karakterde eski kısım kırpılır.
+- Girişte yazılan metin sonuna `\n` eklenerek `AVRUSART.writeByte` ile AVR'ye gönderilir; kod
+  `Serial.available()` / `Serial.read()` ile okur. USART gerçekten meşgulse sıradaki bayt
+  bekletilir, bayt başına UBRR'a göre zaman harcanır.
+- Baud hızı koddaki `Serial.begin()` değerinden okunur. avr8js bazı hızlarda (ör. 9600 için
+  9615) yuvarlanmış değer döndürdüğü için `baudHizi()` standart hıza (%3 toleransla) yuvarlar;
+  panelde `9600 baud · TX ... · RX ...` olarak görünür. `Serial.begin` çağrılmadıysa
+  "Serial.begin bekleniyor" yazar.
+- **D0/D1 uyarısı:** bir bileşen D0 veya D1'e bağlanırsa panelde gerçek kartta USB seri
+  portuyla paylaşıldığı ve yükleme sırasında sökülmesi gerektiği yazar.
+
+### Gerçek kütüphanelerle doğrulama
+
+Aşağıdaki sketch'ler `arduino-cli` (Arduino AVR core 1.8.8) ile gerçekten derlendi; çıkan
+HEX'ler test fixture'ı olarak eklendi ve `UnoSimulator` üzerinde çalıştırıldı:
+
+| Fixture | Ne kullanıyor? | Testte ne doğrulanıyor? |
+|---|---|---|
+| `blink.uno.hex` | Arduino çekirdek (`pinMode`, `digitalRead/Write`) | D2 butonu → D13 LED |
+| `serial.uno.hex` | `Serial` (9600) | "HAZIR" çıktısı; gönderilen 'A' için "GELEN:A"; RX sayacı |
+| `analog.uno.hex` | `analogRead(A0)` | 2.5 V → ~512, 5 V → ~1023 |
+| `servo.uno.hex` | `#include <Servo.h>` | `attach(9); write(90)` sonrası D9 nabzı ~90° |
+| `buzzer.uno.hex` | `tone(8, 440)` | Buzzer çalıyor, frekans ~440 Hz |
+| `hcsr04.uno.hex` | `pulseIn()` + HC-SR04 modeli | 100 cm ayarında ~100 cm okunuyor |
+| `lcd.uno.hex` | `#include <LiquidCrystal.h>` | 4 bit init + "Merhaba" / "Dunya 123" satırları |
+
+Servo ve LiquidCrystal kütüphaneleri testlerin derlendiği ortamda kurulu olmalı. Proje
+kaynağında `docs/ornek-uno-tam-demo.ino` adlı tam demo sketch'i var; canlı testte bu sketch
+10 bileşenle (buton D2, LED D13, röle D8, buzzer D7, servo D9, RGB D5/D6/D3, pot A0, LDR A1,
+HC-SR04 D4/A5, LCD D10/D11/D12/A2/A3/A4) çalıştırıldı: butona basınca LED/röle/buzzer
+tepki verdi, pot kaydırılınca servo ve RGB kırmızısı, LDR kaydırılınca RGB yeşili değişti,
+HC-SR04 mesafesi LCD'ye yazıldı, seri monitöre "HAZIR", periyodik `BUTON/POT` satırları
+geldi ve gönderilen "Merhaba" harf harf `GELEN:M`, `GELEN:e`… olarak yankılandı.
+
+### Sınırlar (Uno)
+
+- **Desteklenen çevre birimler:** dijital/analog pinler, USART (Serial), ADC, Timer0/1/2
+  üzerinden `delay`/`millis`, Servo, LiquidCrystal (paralel 4 bit), `tone`/`noTone`,
+  `pulseIn`/HC-SR04 ve PWM çıkışı (yaklaşık parlaklık).
+- **Olmayanlar:** I2C (Wire) sensörler, OLED SSD1306, BME280, MPU6050, DS18B20, SPI
+  (SD/LoRa), NeoPixel (zaman kritik bit-bang), DHT22, EEPROM, Wi-Fi/Ethernet. Bu
+  kütüphanelerle derlenen kod çalışır ama ilgili çevresel birimler sessiz kalır.
+- LCD'de CGRAM özel karakterleri saklanmaz; yazdırılabilir ASCII ve `°` gösterilir. 64
+  baytlık gerçek seri alma tamponu taşması ve DTR otomatik reset gecikmesi ayrıca taklit
+  edilmez (Başlat temiz reset sayılır).
+- Timer çakışmaları gerçek karttaki gibidir: `Servo` Timer1'i (D9/D10 PWM), `tone()` Timer2'yi
+  (D3/D11 PWM) kullanır; kod bu pinlerde PWM bekliyorsa parlaklık bozulur.
 - `delay()` gerçek çevrimlerle çalışıyor (bloklayan döngü); uzun `delay` simülasyonu yavaşlatır.
 - Pencere arka planda kalırsa tarayıcı `requestAnimationFrame` çağrılarını durdurabiliyor;
-  bu durumda simülasyon duraklar, pencere öne gelince kaldığı yerden devam eder. Canlı testte
-  bunu bir kez gördüm, hata değil Chromium'un arka plan davranışı.
+  bu durumda simülasyon duraklar, pencere öne gelince kaldığı yerden devam eder.
 
 ## ESP32 DevKit (v0.2.1) — görsel pin testi
 
@@ -88,6 +163,15 @@ Amaç yine aynı: kartı gör, pine bir şey bağla, butona bas, pinin seviyesin
   pin profili kullanılıyor; ayrıca kaynak metninde `GPIOxx` geçen pinler de taranıyor.
 - UART/I2C/SPI veri yolu pinleri kodda kullanılıyorsa test sırasında etraflarında nabız gibi
   yanıp sönen bir halka çıkıyor.
+- **Basit kural motoru (v0.3.0):** Görsel modda kod hiç çalıştırılmıyordu; bu yüzden butona
+  basınca LED/röle kendi pinlerini değiştirmediği için tepki vermiyordu. Artık kaynaktaki
+  `if (digitalRead(PIN) ==/!= LOW/HIGH) { digitalWrite(...) } else { ... }` kalıpları ve
+  `const int BUTON = 4;` / `#define` pin tanımları okunuyor; buton girişine göre çıkış
+  pinleri hesaplanıyor. Kural motoru karmaşık C++ çalıştırmaz; yalnız bu basit kalıbı
+  destekler. Panelde "Koddaki basit digitalRead/digitalWrite kuralları uygulanıyor (N)"
+  yazar.
+- ESP32/Deneyap panelinde yine yalnız LED, buton ve röle bulunur; yeni çok pinli bileşenler
+  şimdilik yalnız Uno'da görünür.
 
 Neden gerçek simülasyon yok? ESP32'nin çift çekirdekli Xtensa işlemcisi, Wi-Fi/BT yığını,
 FreeRTOS zamanlayıcısı ve periferikleri tarayıcıda tekrar yazmak çok büyük bir iş. Wokwi gibi
@@ -116,20 +200,24 @@ D14, `digitalRead(GPKEY)` yazan kodda D13 turuncu çerçeveye giriyor.
 
 Görsel test ESP32'deki gibi: **Başlat** testi açar, pin tıklanınca çıkış HIGH/LOW olur,
 butona basılı tutulunca giriş değişir, LED ve röle bağlı pini izler. Kart üstünde RGB LED
-(D14/GPIO33) ve GPKEY (D13/GPIO0) çizimi var. GPIO numaraları ESP32-S2 olduğu için ESP32
-DevKit ile aynı değil; onun için ayrı tanım kullandım.
+(D14/GPIO33) ve GPKEY (D13/GPIO0) çizimi var. v0.3.0'daki basit kural motoru Deneyap'ın
+takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
 
 ## Ortak arayüz ve dosyalar
 
 - `src/shared/kartSimulasyonu.ts` — kart tanımları (Uno, ESP32, Deneyap), pin koordinatları,
-  bileşen ekleme kuralları (en fazla 8, aynı türe aynı pinde bir kez), `girisSeviyeleri()`,
-  `koddaKullanilanPinler()`.
+  10 bileşen tanımı ve pin rolleri, bileşen ekleme kuralları (en fazla 12, çok pinlilerde tek
+  kayıt), `girisSeviyeleri()`, `analogGirisleri()`, `basitKurallariCikar()`,
+  `kuralCikislariHesapla()`, `koddaKullanilanPinler()`.
 - `src/shared/avrHex.ts` — Intel HEX çözücü (sağlama toplamı kontrolü ile).
-- `src/renderer/src/components/simulation/UnoSimulator.ts` — avr8js ile ATmega328P motoru.
-- `src/renderer/src/components/simulation/KartCizimi.tsx` — SVG kartlar, pinler, kablolar,
-  LED/buton/röle kartları. Kart başına ayrı çizim (`UnoKarti`, `Esp32Karti`, `DeneyapKarti`).
+- `src/renderer/src/components/simulation/UnoSimulator.ts` — avr8js ile ATmega328P motoru;
+  dijital/analog pinler, USART TX/RX, ADC kanalları, zamanlayıcılar, LCD, HC-SR04, servo,
+  buzzer, `cevreAyarla()`.
+- `src/renderer/src/components/simulation/KartCizimi.tsx` — SVG kartlar, pinler, kablolar
+  ve 10 bileşen kartı (kaydırıcılar `foreignObject` ile). Kart başına ayrı çizim
+  (`UnoKarti`, `Esp32Karti`, `DeneyapKarti`).
 - `src/renderer/src/components/simulation/KartSimulasyonuPanel.tsx` — panel, durum yönetimi,
-  simülasyon döngüsü, localStorage.
+  simülasyon döngüsü, seri monitör, pin atama editörü, localStorage.
 - `src/main/services/ArduinoCliService.ts` → `simulasyonHex()`, `src/main/ipc/arduinoCliIpc.ts`
   → `compileHex` kanalı, `src/preload/index.ts` → API.
 - `src/renderer/src/components/layout/SagPanel.tsx` — sağ panel sekmeleri (`seri`, `kart`, `ai`).
@@ -137,24 +225,30 @@ DevKit ile aynı değil; onun için ayrı tanım kullandım.
   seçilince paneli otomatik açar; üst çubukta "Kart" düğmesi aç/kapat için duruyor.
 - Bileşen bağlantıları tarayıcıda `cloud_ide_sim_bilesen_uno`, `..._esp32`,
   `..._deneyap-mini-v2` anahtarlarıyla saklanıyor; sayfayı kapatıp açınca kaybolmuyor.
+- `docs/ornek-uno-tam-demo.ino` — 10 bileşeni aynı anda kullanan örnek sketch.
 
 ## Testler
 
 - `src/shared/kartSimulasyonu.test.ts`: FQBN eşleşmeleri, Uno/ESP32/Deneyap pin listeleri ve
-  koordinatları, bileşen sınırı/etiketleri, giriş seviyeleri (GND/VCC), Deneyap takma ad
-  taraması, kart yerleşimi.
+  koordinatları, bileşen sınırı/etiketleri, giriş seviyeleri (GND/VCC), çok pinli varsayılan
+  pinler, analog giriş eşlemesi, görsel kural motoru, Deneyap takma ad taraması, kart yerleşimi.
 - `src/shared/avrHex.test.ts`: veri kaydı, genişletilmiş adres (tip 04), bozuk sağlama toplamı.
-- `src/renderer/src/components/simulation/UnoSimulator.test.ts`: `blink.uno.hex` fixture'ı ile
-  gerçek AVR çalıştırma; D2 yüksekken D13 düşük, butona basınca yüksek, bırakınca düşük.
+- `src/renderer/src/components/simulation/UnoSimulator.test.ts` (9 test): buton→LED, Serial
+  TX/RX, `analogRead`, `Servo`, `tone`, HC-SR04, LiquidCrystal. Fixture HEX'ler
+  `__fixtures__/` altında; sketch kaynakları `__fixtures__/sketches/` altında.
 - `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` Fedora'da koşuyorum.
-- Elle doğrulama: uygulamayı Xvfb/X11 üzerinde açıp CDP ile tıklamaları yaptım; Uno için
+- Elle doğrulama: uygulamayı X11 üzerinde açıp CDP ile tıklamaları yaptım; Uno için
   arduino-cli ile gerçek derleme + avr8js, ESP32/Deneyap için pin tıklama/buton basma ve
-  ekran görüntüleri. (Ekran görüntülerinde kişisel bilgi yok.)
+  ekran görüntüleri. Canlı Uno demosunda (v0.3.0) 10 bileşen, seri gönderme/alma, pin
+  editörü, kaydırıcılar ve buton basılı tutma ayrı ayrı doğrulandı. (Ekran görüntülerinde
+  kişisel bilgi yok.)
 
 ## Bilinen sınırlar / notlar
 
 - Uno dışındaki kartlarda firmware çalıştırılmaz; bunu arayüzdeki açıklama da yazıyor.
-- Uno'da ADC, I2C/SPI cihaz modelleri yok; PWM parlaklığı örnekleme ortalaması.
+- Uno'da I2C/SPI cihaz modelleri ve Wi-Fi/Ethernet yok; PWM parlaklığı örnekleme ortalaması.
+- Gerçek seri tampon taşması, DTR reset gecikmesi ve fiziksel kablo/sürücü sorunları
+  simülasyonda yoktur; bunlar araştırma belgesindeki kontrol listesinde anlatılıyor.
 - Pencere gizlenince rAF duraklayabilir; simülasyon pencere öne gelince devam eder.
 - Kodda kullanılan pin taraması sezgisel: yorumları çıkarıyor, tanımlı pin adlarına ve Deneyap
   takma adlarına bakıyor; makro aritmetiği gibi karmaşık durumları çözmüyor.
@@ -167,10 +261,19 @@ DevKit ile aynı değil; onun için ayrı tanım kullandım.
   kart tanımına `motor`/`bilesenBaslangici` alanları.
 - **v0.2.2 — Deneyap Mini v2:** D0–D14 ve A0–A7 pinleri, GPKEY/RGB takma adları, görsel test,
   kırmızı Deneyap kart çizimi, kaynak metninden pin kullanımı taraması.
+- **v0.3.0 — Arduino Uno tam destek:** 10 bileşen (LED, buton, röle, buzzer, potansiyometre,
+  LDR, servo, RGB LED, HC-SR04, LCD 16×2), bileşen sınırı 12, çok pinli bileşenler için pin
+  atama editörü, gerçek ADC (`analogRead`), LCD HD44780 modeli, HC-SR04 + `pulseIn`, Servo,
+  `tone`, PWM RGB, **Seri Monitör (simülasyon)** (TX/RX, baud, metin gönderme), D0/D1 uyarısı,
+  `LiquidCrystal.h` kütüphane önerisi, yeni test fixture'ları ve demo sketch'i. Ayrıca ESP32 ve
+  Deneyap görsel testinde basit `digitalRead/digitalWrite` kural motoru (buton → LED/röle).
 
 ## Ekran görüntüleri
 
-- Arduino Uno (D2 butonu basılı, D13 LED ve D8 röle): ![](screenshots/kart-simulasyonu-uno.jpg)
+- Arduino Uno v0.3.0 (10 bileşen + seri monitör + pin editörü):
+  ![](screenshots/kart-simulasyonu-uno-v030.jpg)
+- Arduino Uno v0.2.0 (D2 butonu basılı, D13 LED ve D8 röle):
+  ![](screenshots/kart-simulasyonu-uno.jpg)
 - ESP32 DevKit (görsel pin testi): ![](screenshots/kart-simulasyonu-esp32.jpg)
 - Deneyap Mini v2 (görsel pin testi): ![](screenshots/kart-simulasyonu-deneyap.jpg)
 

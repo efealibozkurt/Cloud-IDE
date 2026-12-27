@@ -2,12 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { CircuitBoard, Play, Plus, RotateCcw, Square, X } from 'lucide-react'
 import {
   BILESEN_ADLARI,
+  BILESEN_TANIMLARI,
   BILESEN_TURLERI,
   EN_FAZLA_BILESEN,
+  analogGirisleri,
+  analogKanalNo,
+  basitKurallariCikar,
   bilesenEklenebilirMi,
+  bilesenPinHaritasi,
+  bilesenPinleri,
+  bilesenRolEtiketi,
+  cokPinliMi,
+  desteklenenBilesenler,
   girisSeviyeleri,
   kartSimulasyonuTanimla,
   koddaKullanilanPinler,
+  kuralCikislariHesapla,
+  varsayilanBilesenPinleri,
   yeniBilesen,
   type BilesenTuru,
   type KartSimulasyonTanimı,
@@ -20,10 +31,27 @@ import { usePinSorunlari } from '../../hooks/usePinSorunlari'
 import { useT } from '../../i18n'
 import { ayniDosyaMi } from '../../utils/paths'
 import { cn } from '../../utils/cn'
-import KartCizimi from './KartCizimi'
-import { UnoSimulator } from './UnoSimulator'
+import KartCizimi, { type BuzzerDurumu } from './KartCizimi'
+import { UnoSimulator, type LcdDurumu, type UnoSimulasyonAyari } from './UnoSimulator'
 
 const DEPO_ONEKI = 'cloud_ide_sim_bilesen_'
+
+/** Uno çevresel birim ayarını bileşen listesinden üretir (ADC, LCD, HC-SR04) */
+function cevreAyariOlustur(bilesenler: readonly SimBilesen[]): UnoSimulasyonAyari {
+  const lcdler: NonNullable<UnoSimulasyonAyari['lcdler']> = []
+  const hcsr04ler: NonNullable<UnoSimulasyonAyari['hcsr04ler']> = []
+  for (const b of bilesenler) {
+    const harita = bilesenPinHaritasi(b)
+    if (b.tur === 'lcd16x2') {
+      if (harita.rs && harita.e && harita.d4 && harita.d5 && harita.d6 && harita.d7) {
+        lcdler.push({ id: b.id, pinler: { ...harita } })
+      }
+    } else if (b.tur === 'hc-sr04' && harita.trig && harita.echo) {
+      hcsr04ler.push({ id: b.id, trigPin: harita.trig, echoPin: harita.echo, mesafeCm: b.deger ?? 100 })
+    }
+  }
+  return { analoglar: analogGirisleri(bilesenler), lcdler, hcsr04ler }
+}
 
 function kayitliBilesenler(tur: SimulasyonKartTuru): SimBilesen[] {
   try {
@@ -52,6 +80,14 @@ function kayitliBilesenler(tur: SimulasyonKartTuru): SimBilesen[] {
 
 type SimDurumu = 'bosta' | 'derleniyor' | 'calisiyor' | 'hata'
 
+interface SeriDurum {
+  baud: number
+  tx: number
+  rx: number
+}
+
+const BOS_SERI_DURUMU: SeriDurum = { baud: 0, tx: 0, rx: 0 }
+
 function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanimı; onKapat?: () => void }): ReactElement {
   const t = useT()
   const { state, saveAllTabs } = useAppState()
@@ -64,6 +100,12 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   const [hata, setHata] = useState<string | null>(null)
   const [pinDurumlari, setPinDurumlari] = useState<Record<string, boolean>>({})
   const [parlakliklar, setParlakliklar] = useState<Record<string, number>>({})
+  const [lcdDurumlari, setLcdDurumlari] = useState<Record<string, LcdDurumu | null>>({})
+  const [servoAcilari, setServoAcilari] = useState<Record<string, number | null>>({})
+  const [buzzerDurumlari, setBuzzerDurumlari] = useState<Record<string, BuzzerDurumu>>({})
+  const [seriDurum, setSeriDurum] = useState<SeriDurum>(BOS_SERI_DURUMU)
+  const [serialCikti, setSerialCikti] = useState('')
+  const [serialGirdi, setSerialGirdi] = useState('')
   const [txAktif, setTxAktif] = useState(false)
   const [basiliIdler, setBasiliIdler] = useState<Set<string>>(() => new Set())
   const [gorselCikislar, setGorselCikislar] = useState<Record<string, boolean>>({})
@@ -71,11 +113,18 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   const simRef = useRef<UnoSimulator | null>(null)
   const rafRef = useRef<number | null>(null)
   const calisiyorRef = useRef(false)
+  const bilesenlerRef = useRef(bilesenler)
   const sonZamanRef = useRef(0)
   const sonCizimRef = useRef(0)
   const parlaklikRef = useRef<Record<string, number>>({})
   const txOncekiRef = useRef(0)
   const txZamanRef = useRef(-1000)
+  const serialBekleyenRef = useRef('')
+  const serialCiktiRef = useRef<HTMLPreElement | null>(null)
+
+  useEffect(() => {
+    bilesenlerRef.current = bilesenler
+  }, [bilesenler])
 
   useEffect(() => {
     try {
@@ -85,16 +134,27 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
     }
   }, [bilesenler, tanim.tur])
 
+  useEffect(() => {
+    const el = serialCiktiRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [serialCikti])
+
   const durdurSimulasyon = useCallback((sifirla = true): void => {
     calisiyorRef.current = false
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
     rafRef.current = null
     simRef.current = null
     if (sifirla) {
+      serialBekleyenRef.current = ''
       setDurum('bosta')
       setHata(null)
       setPinDurumlari({})
       setParlakliklar({})
+      setLcdDurumlari({})
+      setServoAcilari({})
+      setBuzzerDurumlari({})
+      setSeriDurum(BOS_SERI_DURUMU)
+      setSerialCikti('')
       setTxAktif(false)
       setGorselCikislar({})
     }
@@ -111,10 +171,34 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
 
   // Buton basılı durumları veya bileşenler değişince simülatör girişlerini güncelle
   useEffect(() => {
-    if (simRef.current && calisiyorRef.current) {
-      simRef.current.setPinLevels(girisSeviyeleri(bilesenler, tanim.pinler, basiliIdler))
-    }
+    const sim = simRef.current
+    if (!sim || !calisiyorRef.current) return
+    sim.setPinLevels(girisSeviyeleri(bilesenler, tanim.pinler, basiliIdler))
   }, [bilesenler, basiliIdler, tanim.pinler])
+
+  // Bileşen değerleri / pin atamaları değişince ADC, LCD ve HC-SR04 ayarlarını tazele
+  useEffect(() => {
+    const sim = simRef.current
+    if (!sim || !calisiyorRef.current) return
+    if (tanim.motor !== 'avr') return
+    sim.cevreAyarla(cevreAyariOlustur(bilesenler))
+  }, [bilesenler, tanim.motor])
+
+  const kaynakKod = useMemo(() => {
+    const { info, workspaceSketches, activeSketchPath, tabs } = state.sketch
+    const aktif = (activeSketchPath ? workspaceSketches.find((s) => ayniDosyaMi(s.folderPath, activeSketchPath)) : null) ?? info
+    return aktif
+      ? tabs
+          .filter((t) => t.sketchFolderPath && ayniDosyaMi(t.sketchFolderPath, aktif.folderPath))
+          .map((t) => t.content)
+          .join('\n')
+      : ''
+  }, [state.sketch])
+
+  const basitKurallar = useMemo(
+    () => (tanim.motor === 'gorsel' ? basitKurallariCikar(kaynakKod, tanim) : []),
+    [kaynakKod, tanim]
+  )
 
   const kullanilanPinler = useMemo(() => {
     const sonuc = new Set<string>()
@@ -123,33 +207,29 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
       if (numaralar.has(p.numara)) sonuc.add(p.id)
     }
     // Deneyap gibi kart kimliği olmadan sayıya çözülemeyen adlar için kaynak taraması
-    const { info, workspaceSketches, activeSketchPath, tabs } = state.sketch
-    const aktif = (activeSketchPath ? workspaceSketches.find((s) => ayniDosyaMi(s.folderPath, activeSketchPath)) : null) ?? info
-    const kod = aktif
-      ? tabs
-          .filter((t) => t.sketchFolderPath && ayniDosyaMi(t.sketchFolderPath, aktif.folderPath))
-          .map((t) => t.content)
-          .join('\n')
-      : ''
-    for (const id of koddaKullanilanPinler(kod, tanim)) sonuc.add(id)
+    for (const id of koddaKullanilanPinler(kaynakKod, tanim)) sonuc.add(id)
     return sonuc
-  }, [ozet.kullanimlar, tanim, state.sketch])
+  }, [ozet.kullanimlar, tanim, kaynakKod])
 
   // Görsel pin testi: buton bağlı pinler giriş seviyesini, diğerleri kullanıcının
   // tıklayarak açtığı çıkış seviyesini gösterir (ESP32/Deneyap için firmware çalıştırılmaz).
   const gorselSeviyeler = useMemo(() => {
     if (tanim.motor !== 'gorsel' || durum !== 'calisiyor') return null
     const giris = girisSeviyeleri(bilesenler, tanim.pinler, basiliIdler)
+    const kuralCikis = basitKurallar.length > 0 ? kuralCikislariHesapla(basitKurallar, giris) : {}
     const pinDurum: Record<string, boolean> = {}
     const parlak: Record<string, number> = {}
     for (const pin of tanim.pinler) {
       const butonlu = bilesenler.some((b) => b.tur === 'buton' && b.pin === pin.id)
-      const deger = butonlu ? giris[pin.id] : Boolean(gorselCikislar[pin.id])
+      let deger: boolean
+      if (butonlu) deger = giris[pin.id]
+      else if (pin.id in kuralCikis) deger = kuralCikis[pin.id]
+      else deger = Boolean(gorselCikislar[pin.id])
       pinDurum[pin.id] = deger
       parlak[pin.id] = deger ? 1 : 0
     }
     return { pinDurumlari: pinDurum, parlakliklar: parlak }
-  }, [tanim.motor, tanim.pinler, durum, bilesenler, basiliIdler, gorselCikislar])
+  }, [tanim.motor, tanim.pinler, durum, bilesenler, basiliIdler, gorselCikislar, basitKurallar])
 
   const aktifSketch = useMemo(() => {
     const { info, workspaceSketches, activeSketchPath } = state.sketch
@@ -193,14 +273,21 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
       const sim = new UnoSimulator(sonuc.hex)
       simRef.current = sim
       sim.setPinLevels(girisSeviyeleri(bilesenler, tanim.pinler, basiliIdler))
+      sim.cevreAyarla(cevreAyariOlustur(bilesenler))
       parlaklikRef.current = Object.fromEntries(tanim.pinler.map((p) => [p.id, 0]))
       sonZamanRef.current = 0
       sonCizimRef.current = 0
       txOncekiRef.current = 0
       txZamanRef.current = -1000
+      serialBekleyenRef.current = ''
       calisiyorRef.current = true
       setPinDurumlari({})
       setParlakliklar({})
+      setLcdDurumlari({})
+      setServoAcilari({})
+      setBuzzerDurumlari({})
+      setSeriDurum(BOS_SERI_DURUMU)
+      setSerialCikti('')
       setTxAktif(false)
       setDurum('calisiyor')
 
@@ -224,6 +311,12 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
           kalanCevrim -= parca
           if (performance.now() - bas > 12) break
         }
+
+        const yeniTx = simAnlik.txAl()
+        if (yeniTx) {
+          serialBekleyenRef.current = (serialBekleyenRef.current + yeniTx).slice(-20000)
+        }
+
         const yeniParlak: Record<string, number> = { ...parlaklikRef.current }
         const yuksekler: Record<string, boolean> = {}
         for (const pin of tanim.pinler) {
@@ -242,6 +335,36 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
           setPinDurumlari(yuksekler)
           setParlakliklar(yeniParlak)
           setTxAktif(zaman - txZamanRef.current < 90)
+
+          const lcdYeni: Record<string, LcdDurumu | null> = {}
+          const servoYeni: Record<string, number | null> = {}
+          const buzzerYeni: Record<string, BuzzerDurumu> = {}
+          for (const b of bilesenlerRef.current) {
+            if (b.tur === 'lcd16x2') {
+              lcdYeni[b.id] = simAnlik.lcdMetni(b.id)
+            } else if (b.tur === 'servo') {
+              servoYeni[b.id] = simAnlik.servoAcisi(bilesenPinHaritasi(b).ana ?? b.pin)
+            } else if (b.tur === 'buzzer') {
+              buzzerYeni[b.id] = simAnlik.buzzerDurumu(bilesenPinHaritasi(b).ana ?? b.pin)
+            }
+          }
+          setLcdDurumlari(lcdYeni)
+          setServoAcilari(servoYeni)
+          setBuzzerDurumlari(buzzerYeni)
+
+          const bekleyen = serialBekleyenRef.current
+          if (bekleyen) {
+            serialBekleyenRef.current = ''
+            setSerialCikti((onceki) => (onceki + bekleyen).slice(-20000))
+          }
+          const yeniSeri: SeriDurum = {
+            baud: simAnlik.baudHizi(),
+            tx: simAnlik.txSayisi,
+            rx: simAnlik.rxSayisi
+          }
+          setSeriDurum((onceki) =>
+            onceki.baud === yeniSeri.baud && onceki.tx === yeniSeri.tx && onceki.rx === yeniSeri.rx ? onceki : yeniSeri
+          )
         }
         rafRef.current = requestAnimationFrame(calistir)
       }
@@ -255,6 +378,36 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   const bilesenEkle = (tur: BilesenTuru): void => {
     if (!seciliPin) {
       toastGoster(t('Önce karttan bir pin seçin'), 'hata')
+      return
+    }
+    if (!desteklenenBilesenler(tanim).includes(tur)) {
+      toastGoster(t('Bu bileşen şimdilik yalnız Arduino Uno simülasyonunda kullanılabilir.'), 'hata')
+      return
+    }
+    if (cokPinliMi(tur)) {
+      if (tanim.motor !== 'avr') {
+        toastGoster(t('Bu bileşen şimdilik yalnız Arduino Uno simülasyonunda kullanılabilir.'), 'hata')
+        return
+      }
+      const varsayilan = varsayilanBilesenPinleri(tur)
+      if (!varsayilan) {
+        toastGoster(t('Bu bileşen için varsayılan pinler tanımlı değil.'), 'hata')
+        return
+      }
+      const engel = bilesenEklenebilirMi(bilesenler, tur, Object.values(varsayilan)[0] ?? seciliPin)
+      if (engel) {
+        toastGoster(t(engel), 'hata')
+        return
+      }
+      setBilesenler((onceki) => [
+        ...onceki,
+        yeniBilesen(onceki, tur, Object.values(varsayilan)[0] ?? seciliPin, varsayilan)
+      ])
+      toastGoster(t('Pinler otomatik atandı; "Bileşen pinleri" bölümünden değiştirebilirsin.'), 'bilgi')
+      return
+    }
+    if ((tur === 'potansiyometre' || tur === 'ldr') && tanim.motor === 'avr' && analogKanalNo(seciliPin) === null) {
+      toastGoster(t('Potansiyometre ve LDR yalnız analog pinlere (A0–A5) bağlanır.'), 'hata')
       return
     }
     const engel = bilesenEklenebilirMi(bilesenler, tur, seciliPin)
@@ -273,6 +426,21 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
       return yeni
     })
     setBilesenler((onceki) => onceki.filter((b) => b.id !== id))
+  }
+
+  const pinDegistir = (id: string, rol: string, yeniPin: string): void => {
+    setBilesenler((onceki) =>
+      onceki.map((b) => {
+        if (b.id !== id) return b
+        const yeniHarita = { ...bilesenPinHaritasi(b), [rol]: yeniPin }
+        const ilkRol = BILESEN_TANIMLARI[b.tur].pinRolleri[0]?.rol ?? 'ana'
+        return { ...b, pinler: yeniHarita, pin: yeniHarita[ilkRol] ?? b.pin }
+      })
+    )
+  }
+
+  const degerDegistir = (id: string, deger: number): void => {
+    setBilesenler((onceki) => onceki.map((b) => (b.id === id ? { ...b, deger } : b)))
   }
 
   const butonBasla = (id: string): void => {
@@ -299,11 +467,29 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
     )
   }
 
+  const serialGonder = (): void => {
+    const sim = simRef.current
+    if (!sim || !calisiyorRef.current || serialGirdi.length === 0) return
+    sim.serialGonder(`${serialGirdi}\n`)
+    setSerialGirdi('')
+  }
+
+  const serialTemizle = (): void => {
+    serialBekleyenRef.current = ''
+    setSerialCikti('')
+  }
+
   const pinSec = (id: string): void => {
     setSeciliPin(id)
     if (durum === 'calisiyor' && tanim.motor === 'gorsel') {
       const butonlu = bilesenler.some((b) => b.tur === 'buton' && b.pin === id)
-      if (!butonlu) {
+      const kuralKontrollu = basitKurallar.some(
+        (k) =>
+          k.evetYazimlar.some((y) => y.pin === id) ||
+          k.hayirYazimlar.some((y) => y.pin === id) ||
+          k.girisPin === id
+      )
+      if (!butonlu && !kuralKontrollu) {
         setGorselCikislar((onceki) => ({ ...onceki, [id]: !onceki[id] }))
       }
     }
@@ -313,6 +499,12 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   const derleniyor = durum === 'derleniyor'
   const gosterilenPinDurumlari = gorselSeviyeler?.pinDurumlari ?? pinDurumlari
   const gosterilenParlakliklar = gorselSeviyeler?.parlakliklar ?? parlakliklar
+  const desteklenen = desteklenenBilesenler(tanim)
+  const cokPinliBilesenler = bilesenler.filter((b) => cokPinliMi(b.tur))
+  const seriPinCakismasi =
+    tanim.motor === 'avr' && bilesenler.some((b) => bilesenPinleri(b).some((p) => p === 'D0' || p === 'D1'))
+  const seriEtiket =
+    seriDurum.baud > 0 ? `${seriDurum.baud} baud` : calisiyor ? t('Serial.begin bekleniyor') : t('durduruldu')
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -371,13 +563,19 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
             {seciliPin ?? t('seçilmedi')}
           </span>
         </span>
-        {BILESEN_TURLERI.map((tur) => (
+        {desteklenen.map((tur) => (
           <button
             key={tur}
             type="button"
             onClick={() => bilesenEkle(tur)}
             disabled={!seciliPin || bilesenler.length >= EN_FAZLA_BILESEN}
-            title={seciliPin ? t(`${BILESEN_ADLARI[tur]} ekle`) : t('Önce karttan bir pin seçin')}
+            title={
+              !seciliPin
+                ? t('Önce karttan bir pin seçin')
+                : cokPinliMi(tur)
+                  ? `${t(BILESEN_ADLARI[tur])} — ${t('pinler otomatik atanır')}`
+                  : t(`${BILESEN_ADLARI[tur]} ekle`)
+            }
             className="flex h-6 items-center gap-1 rounded-control border border-hairline bg-elevated px-2 text-[10.5px] font-medium text-ink-secondary hover:border-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Plus className="h-3 w-3" />
@@ -398,6 +596,38 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
             {hata}
           </div>
         )}
+
+        {cokPinliBilesenler.length > 0 && (
+          <div className="mb-2 rounded-control border border-hairline bg-inset px-2.5 py-2">
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">{t('Bileşen pinleri')}</div>
+            {cokPinliBilesenler.map((b) => {
+              const harita = bilesenPinHaritasi(b)
+              return (
+                <div key={b.id} className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span className="min-w-[74px] text-[10px] font-semibold text-ink-secondary">{b.etiket}</span>
+                  {BILESEN_TANIMLARI[b.tur].pinRolleri.map((rol) => (
+                    <label key={rol.rol} className="flex items-center gap-1 text-[9.5px] text-ink-muted">
+                      <span>{t(bilesenRolEtiketi(b.tur, rol.rol))}</span>
+                      <select
+                        aria-label={`${b.etiket} ${bilesenRolEtiketi(b.tur, rol.rol)} pini`}
+                        value={harita[rol.rol] ?? ''}
+                        onChange={(e) => pinDegistir(b.id, rol.rol, e.target.value)}
+                        className="rounded border border-hairline bg-elevated px-1 py-0.5 font-mono text-[10px] text-ink"
+                      >
+                        {tanim.pinler.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.id}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+              )
+            })}
+          </div>
+        )}
+
         <KartCizimi
           tanim={tanim}
           bilesenler={bilesenler}
@@ -406,6 +636,9 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
           pinDurumlari={gosterilenPinDurumlari}
           parlakliklar={gosterilenParlakliklar}
           basiliIdler={basiliIdler}
+          lcdDurumlari={lcdDurumlari}
+          servoAcilari={servoAcilari}
+          buzzerDurumlari={buzzerDurumlari}
           txAktif={tanim.motor === 'gorsel' ? false : txAktif}
           calisiyor={calisiyor}
           onPinSec={pinSec}
@@ -413,7 +646,9 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
           onButonBirak={butonBirak}
           onBilesenSil={bilesenSil}
           onGerilimDegistir={gerilimDegistir}
+          onDegerDegistir={degerDegistir}
         />
+
         <div className="mt-2 rounded-control border border-hairline bg-inset px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-muted">
           {tanim.motor === 'gorsel' ? (
             <>
@@ -422,27 +657,102 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
                   ? t('Görsel pin testi açık: pini tıklayarak çıkış seviyesini HIGH/LOW yap; buton GND ise boşta yüksek, basınca düşüktür.')
                   : t('Başlat: görsel pin testini açar. Bu kart için firmware emülasyonu yoktur; pin ve bileşen davranışı elle test edilir.')}
               </p>
+              {basitKurallar.length > 0 && (
+                <p className="mt-1 text-accent-text">
+                  {t('Koddaki basit digitalRead/digitalWrite kuralları uygulanıyor')} ({basitKurallar.length})
+                </p>
+              )}
               <p className="mt-1 opacity-80">
                 {t('Kod çalıştırılmaz. Kodda kullanılan pinler turuncu çerçeveli; UART/I2C/SPI veri yolu pinleri simülasyonda nabız gibi yanıp söner.')}
               </p>
             </>
           ) : (
-            <p>
-              {calisiyor
-                ? t('Simülasyon çalışıyor. Butonu basılı tutarak girişi değiştir; LED ve röle çıkışları koda göre yanar. Kod değiştiyse Durdur → Başlat yap.')
-                : t('Başlat: kodu derler, ATmega328P üzerinde gerçek AVR simülasyonuyla çalıştırır (avr8js).')}
-            </p>
+            <>
+              <p>
+                {calisiyor
+                  ? t('Simülasyon çalışıyor. Butonu basılı tutarak girişi değiştir; LED, röle, buzzer, servo ve LCD koda göre canlanır. Kod değiştiyse Durdur → Başlat yap.')
+                  : t('Başlat: kodu derler, ATmega328P üzerinde gerçek AVR simülasyonuyla çalıştırır (avr8js).')}
+              </p>
+              <p className="mt-1">
+                {t('Bileşenler: LED, buton, röle, buzzer, potansiyometre, LDR, servo, RGB LED, HC-SR04 ve LCD 16×2.')}
+              </p>
+            </>
           )}
           <p className="mt-1">
             {t('Buton varsayılanı GND (INPUT_PULLUP); kart üzerindeki GND ↔ VCC düğmesiyle değiştirilebilir. Turuncu çerçeveli pinler kodda kullanılıyor demektir.')}
           </p>
+          {seriPinCakismasi && (
+            <p className="mt-1 text-amber-300">
+              {t('D0/D1 pinleri USB seri portuyla paylaşılır; gerçek kartta yükleme sırasında bu pinlerdeki bağlantıları sökün.')}
+            </p>
+          )}
           <p className="mt-1 opacity-80">
             {tanim.motor === 'gorsel'
               ? t('Sınır: firmware çalıştırılmaz; pin, buton, LED ve röle görsel olarak test edilir. Gerçek kod davranışı için Wokwi/gerçek kart kullanılmalıdır.')
-              : t('Sınır: dijital pinler, LED, buton, röle ve Seri TX göstergesi. analogRead, I2C/SPI ekran-sensör modelleri henüz yok; PWM LED parlaklığı yaklaşıktır.')}
+              : t('Sınır: dijital/analog pinler; Serial, Servo, LiquidCrystal (4 bit paralel LCD), tone/buzzer, pulseIn/HC-SR04 ve PWM LED yaklaşık olarak desteklenir. I2C/SPI sensörler, OLED ve Wi-Fi yoktur.')}
           </p>
         </div>
       </div>
+
+      {tanim.motor === 'avr' && (
+        <div className="shrink-0 border-t border-hairline bg-inset px-2.5 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10.5px] font-semibold text-ink-secondary">{t('Seri Monitör (simülasyon)')}</span>
+            <span className="font-mono text-[9.5px] text-ink-muted">
+              {seriEtiket} · TX {seriDurum.tx} · RX {seriDurum.rx}
+            </span>
+          </div>
+          <pre
+            ref={serialCiktiRef}
+            aria-label={t('Seri çıktı')}
+            className="mt-1.5 h-24 overflow-auto whitespace-pre-wrap break-words rounded border border-hairline bg-[#0b1220] px-2 py-1.5 font-mono text-[10.5px] leading-relaxed text-emerald-200"
+          >
+            {serialCikti ? (
+              serialCikti
+            ) : (
+              <span className="text-slate-500">
+                {t('Seri çıktı burada görünür. Başlat’a basınca Arduino’nun Serial yazıları buraya gelir.')}
+              </span>
+            )}
+          </pre>
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <input
+              type="text"
+              value={serialGirdi}
+              onChange={(e) => setSerialGirdi(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  serialGonder()
+                }
+              }}
+              disabled={!calisiyor}
+              placeholder={calisiyor ? t('Arduino’ya metin gönder…') : t('Önce simülasyonu başlat')}
+              aria-label={t('Seri porta gönderilecek metin')}
+              className="h-7 min-w-0 flex-1 rounded-control border border-hairline bg-elevated px-2 font-mono text-[10.5px] text-ink placeholder:text-ink-muted disabled:opacity-50"
+            />
+            <button
+              type="button"
+              onClick={serialGonder}
+              disabled={!calisiyor || serialGirdi.length === 0}
+              className="h-7 shrink-0 rounded-control border border-strong bg-elevated px-2 text-[10.5px] font-medium text-ink hover:bg-hover disabled:opacity-45"
+            >
+              {t('Gönder')}
+            </button>
+            <button
+              type="button"
+              onClick={serialTemizle}
+              disabled={!serialCikti}
+              className="h-7 shrink-0 rounded-control border border-hairline px-2 text-[10.5px] text-ink-muted hover:bg-hover disabled:opacity-45"
+            >
+              {t('Temizle')}
+            </button>
+          </div>
+          <p className="mt-1 text-[9.5px] leading-relaxed text-ink-muted">
+            {t('Gönderilen metnin sonuna otomatik satır sonu eklenir. Baud hızı koddaki Serial.begin değerinden gelir.')}
+          </p>
+        </div>
+      )}
     </div>
   )
 }

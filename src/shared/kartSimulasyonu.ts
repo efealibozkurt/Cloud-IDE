@@ -8,24 +8,159 @@ import { yorumlariTemizle } from './pinCheck'
 
 export type SimulasyonKartTuru = 'uno' | 'esp32' | 'deneyap-mini-v2'
 
-export const BILESEN_TURLERI = ['led', 'buton', 'role'] as const
+export const TEMEL_BILESEN_TURLERI = ['led', 'buton', 'role'] as const
+export const BILESEN_TURLERI = [
+  'led',
+  'buton',
+  'role',
+  'buzzer',
+  'potansiyometre',
+  'ldr',
+  'servo',
+  'rgb-led',
+  'hc-sr04',
+  'lcd16x2'
+] as const
 export type BilesenTuru = (typeof BILESEN_TURLERI)[number]
 
 export type LedRengi = 'kirmizi' | 'yesil' | 'sari' | 'mavi'
 export type ButonGerilimi = 'gnd' | 'vcc'
 
+export interface BilesenPinRolu {
+  rol: string
+  etiket: string
+}
+
+export interface BilesenTanim {
+  ad: string
+  kisa: string
+  pinRolleri: BilesenPinRolu[]
+}
+
+export const BILESEN_TANIMLARI: Record<BilesenTuru, BilesenTanim> = {
+  led: { ad: 'LED', kisa: 'Dijital çıkış LEDi', pinRolleri: [{ rol: 'ana', etiket: 'Anot (+)' }] },
+  buton: { ad: 'Buton', kisa: 'GND/VCC buton', pinRolleri: [{ rol: 'ana', etiket: 'Sinyal' }] },
+  role: { ad: 'Röle', kisa: '1 kanal röle modülü', pinRolleri: [{ rol: 'ana', etiket: 'IN' }] },
+  buzzer: { ad: 'Buzzer', kisa: 'Aktif/pasif buzzer', pinRolleri: [{ rol: 'ana', etiket: 'Sinyal' }] },
+  potansiyometre: {
+    ad: 'Potansiyometre',
+    kisa: '0–5V analog giriş (kaydırmalı)',
+    pinRolleri: [{ rol: 'ana', etiket: 'Orta uç (SIG)' }]
+  },
+  ldr: { ad: 'LDR (Işık)', kisa: 'Analog ışık sensörü', pinRolleri: [{ rol: 'ana', etiket: 'Sinyal' }] },
+  servo: { ad: 'Servo SG90', kisa: 'PWM servo motor', pinRolleri: [{ rol: 'ana', etiket: 'Sinyal (PWM)' }] },
+  'rgb-led': {
+    ad: 'RGB LED',
+    kisa: '3 pinli RGB LED (PWM)',
+    pinRolleri: [
+      { rol: 'r', etiket: 'Kırmızı' },
+      { rol: 'g', etiket: 'Yeşil' },
+      { rol: 'b', etiket: 'Mavi' }
+    ]
+  },
+  'hc-sr04': {
+    ad: 'HC-SR04',
+    kisa: 'Ultrasonik mesafe sensörü',
+    pinRolleri: [
+      { rol: 'trig', etiket: 'TRIG' },
+      { rol: 'echo', etiket: 'ECHO' }
+    ]
+  },
+  lcd16x2: {
+    ad: 'LCD 16×2',
+    kisa: 'HD44780 karakter LCD (4 bit)',
+    pinRolleri: [
+      { rol: 'rs', etiket: 'RS' },
+      { rol: 'e', etiket: 'E (Enable)' },
+      { rol: 'd4', etiket: 'D4' },
+      { rol: 'd5', etiket: 'D5' },
+      { rol: 'd6', etiket: 'D6' },
+      { rol: 'd7', etiket: 'D7' }
+    ]
+  }
+}
+
 export interface SimBilesen {
   id: string
   tur: BilesenTuru
-  /** Pin kimliği (ör. D13, A0, GPIO2) */
+  /** Pin kimliği (ör. D13, A0, GPIO2); çok pinli bileşenlerde ilk rolün pini */
   pin: string
   etiket: string
+  /** Çok pinli bileşenlerde rol → pin eşlemesi */
+  pinler?: Record<string, string>
   /** LED için renk */
   renk?: LedRengi
   /** Buton için basınca hangi seviyeye çektiği: GND (INPUT_PULLUP) ya da VCC (harici pull-down) */
   gerilim?: ButonGerilimi
+  /** Analog/potansiyometre veya mesafe gibi ayarlanabilir değer */
+  deger?: number
   /** Anlık basılı durumu (yalnızca arayüz durumu; kalıcı değildir) */
   basili?: boolean
+}
+
+/** Çok pinli bileşen mi? */
+export function cokPinliMi(tur: BilesenTuru): boolean {
+  return BILESEN_TANIMLARI[tur].pinRolleri.length > 1
+}
+
+/** Bileşenin rol → pin haritası (eski tek pinli kayıtlarla da uyumlu) */
+export function bilesenPinHaritasi(b: SimBilesen): Record<string, string> {
+  if (b.pinler && Object.keys(b.pinler).length > 0) return b.pinler
+  const roller = BILESEN_TANIMLARI[b.tur].pinRolleri
+  return { [roller[0]?.rol ?? 'ana']: b.pin }
+}
+
+/** Bileşenin bağlı olduğu tüm pin kimlikleri */
+export function bilesenPinleri(b: SimBilesen): string[] {
+  return Object.values(bilesenPinHaritasi(b)).filter(Boolean)
+}
+
+/** Bazı bileşenlerin önerilen varsayılan pinleri (kullanıcı değiştirebilir) */
+export const BILESEN_VARSAYILAN_PINLERI: Partial<Record<BilesenTuru, Record<string, string>>> = {
+  'rgb-led': { r: 'D9', g: 'D10', b: 'D11' },
+  'hc-sr04': { trig: 'D9', echo: 'D10' },
+  lcd16x2: { rs: 'D12', e: 'D11', d4: 'D5', d5: 'D4', d6: 'D3', d7: 'D2' }
+}
+
+/** Kartın motoruna göre panelde sunulan bileşenler (ESP32/Deneyap şimdilik temel üçlü) */
+export function desteklenenBilesenler(tanim: KartSimulasyonTanimı): readonly BilesenTuru[] {
+  return tanim.motor === 'avr' ? BILESEN_TURLERI : TEMEL_BILESEN_TURLERI
+}
+
+/** Çok pinli bileşenin varsayılan rol→pin kopyası; yoksa null */
+export function varsayilanBilesenPinleri(tur: BilesenTuru): Record<string, string> | null {
+  const varsayilan = BILESEN_VARSAYILAN_PINLERI[tur]
+  return varsayilan ? { ...varsayilan } : null
+}
+
+/** Bileşenin bir rolünün Türkçe etiketi (ör. LCD için "RS") */
+export function bilesenRolEtiketi(tur: BilesenTuru, rol: string): string {
+  return BILESEN_TANIMLARI[tur].pinRolleri.find((r) => r.rol === rol)?.etiket ?? rol
+}
+
+/** Uno analog pin kimliğini ADC kanalına çevirir (A0→0 … A5→5); analog değilse null */
+export function analogKanalNo(pinId: string): number | null {
+  const m = /^A([0-5])$/.exec(pinId.trim())
+  return m ? Number(m[1]) : null
+}
+
+/** Potansiyometre/LDR gibi analog giriş bileşenlerinden ADC kanal listesi üretir */
+export function analogGirisleri(bilesenler: readonly SimBilesen[]): Array<{ kanal: number; voltaj: number }> {
+  const kanallar = new Map<number, number>()
+  for (const b of bilesenler) {
+    if (b.tur !== 'potansiyometre' && b.tur !== 'ldr') continue
+    const kanal = analogKanalNo(b.pin)
+    if (kanal === null) continue
+    const oran = Math.max(0, Math.min(100, b.deger ?? 50)) / 100
+    kanallar.set(kanal, oran * 5)
+  }
+  return [...kanallar.entries()].map(([kanal, voltaj]) => ({ kanal, voltaj }))
+}
+
+export function bilesenDegerAraligi(tur: BilesenTuru): { min: number; max: number; varsayilan: number; birim: string } | null {
+  if (tur === 'potansiyometre' || tur === 'ldr') return { min: 0, max: 100, varsayilan: 50, birim: '%' }
+  if (tur === 'hc-sr04') return { min: 2, max: 400, varsayilan: 100, birim: 'cm' }
+  return null
 }
 
 export interface SimulasyonPini extends HaritaPini {
@@ -51,7 +186,14 @@ export interface KartSimulasyonTanimı {
 export const BILESEN_ADLARI: Record<BilesenTuru, string> = {
   led: 'LED',
   buton: 'Buton',
-  role: 'Röle'
+  role: 'Röle',
+  buzzer: 'Buzzer',
+  potansiyometre: 'Potansiyometre',
+  ldr: 'LDR (Işık)',
+  servo: 'Servo SG90',
+  'rgb-led': 'RGB LED',
+  'hc-sr04': 'HC-SR04',
+  lcd16x2: 'LCD 16×2'
 }
 
 export const LED_RENKLERI: Record<LedRengi, { ad: string; hex: string; parlakHex: string }> = {
@@ -61,7 +203,7 @@ export const LED_RENKLERI: Record<LedRengi, { ad: string; hex: string; parlakHex
   mavi: { ad: 'Mavi', hex: '#3b82f6', parlakHex: '#93c5fd' }
 }
 
-export const EN_FAZLA_BILESEN = 8
+export const EN_FAZLA_BILESEN = 12
 export const BILESEN_KART_GENISLIGI = 182
 export const BILESEN_KART_YUKSEKLIGI = 82
 export const BILESEN_ALAN_BASLANGICI = 318
@@ -295,22 +437,34 @@ export function bilesenEklenebilirMi(
   pin: string
 ): string | null {
   if (bilesenler.length >= EN_FAZLA_BILESEN) return `En fazla ${EN_FAZLA_BILESEN} bileşen eklenebilir`
+  if (cokPinliMi(tur)) {
+    if (bilesenler.some((b) => b.tur === tur)) return `${BILESEN_ADLARI[tur]} zaten ekli`
+    return null
+  }
   if (bilesenler.some((b) => b.tur === tur && b.pin === pin)) return `${BILESEN_ADLARI[tur]} bu pine zaten bağlı`
   return null
 }
 
-/** Yeni bileşen üretir (kimlik, etiket, varsayılan renk/gerilim) */
-export function yeniBilesen(bilesenler: readonly SimBilesen[], tur: BilesenTuru, pin: string): SimBilesen {
+/** Yeni bileşen üretir (kimlik, etiket, varsayılan renk/gerilim/değer) */
+export function yeniBilesen(
+  bilesenler: readonly SimBilesen[],
+  tur: BilesenTuru,
+  pin: string,
+  pinler?: Record<string, string>,
+  deger?: number
+): SimBilesen {
   const ayniTur = bilesenler.filter((b) => b.tur === tur).length
-  const etiket = ayniTur === 0 ? BILESEN_ADLARI[tur] : `${BILESEN_ADLARI[tur]} ${ayniTur + 1}`
   const temel: SimBilesen = {
     id: crypto.randomUUID(),
     tur,
-    pin,
-    etiket
+    pin: pinler ? (Object.values(pinler)[0] ?? pin) : pin,
+    etiket: ayniTur === 0 ? BILESEN_ADLARI[tur] : `${BILESEN_ADLARI[tur]} ${ayniTur + 1}`
   }
   if (tur === 'led') temel.renk = 'sari'
   if (tur === 'buton') temel.gerilim = 'gnd'
+  if (pinler) temel.pinler = { ...pinler }
+  const aralik = bilesenDegerAraligi(tur)
+  if (aralik) temel.deger = deger ?? aralik.varsayilan
   return temel
 }
 
@@ -340,6 +494,165 @@ export function girisSeviyeleri(
     }
   }
   return seviyeler
+}
+
+/** Görsel testte kullanılan basit kod kuralı: bir giriş pinine göre çıkış pinlerini yazar */
+export interface BasitKural {
+  girisPin: string
+  beklenen: 'LOW' | 'HIGH'
+  esitMi: boolean
+  evetYazimlar: Array<{ pin: string; seviye: 'HIGH' | 'LOW' }>
+  hayirYazimlar: Array<{ pin: string; seviye: 'HIGH' | 'LOW' }>
+}
+
+const ESP32_TAKMA_ADLAR: Record<string, string> = {
+  LED_BUILTIN: 'GPIO2',
+  BUILTIN_LED: 'GPIO2'
+}
+
+function pinIfadesiniCoz(
+  ifade: string,
+  tanim: KartSimulasyonTanimı,
+  degiskenler: ReadonlyMap<string, string>
+): string | null {
+  const ad = ifade.trim().replace(/^\((?:uint8_t|int|byte|gpio_num_t)\)\s*/i, '').trim()
+  if (!ad) return null
+  if (tanim.pinler.some((p) => p.id === ad)) return ad
+  if (tanim.tur === 'deneyap-mini-v2') {
+    for (const [pinId, adlar] of Object.entries(DENEYAP_TAKMA_ADLAR)) {
+      if (adlar.includes(ad)) return pinId
+    }
+  }
+  if (tanim.tur === 'esp32' && ESP32_TAKMA_ADLAR[ad]) return ESP32_TAKMA_ADLAR[ad]
+  if (degiskenler.has(ad)) return degiskenler.get(ad) ?? null
+  if (/^\d+$/.test(ad)) {
+    const numara = Number(ad)
+    return tanim.pinler.find((p) => p.numara === numara)?.id ?? null
+  }
+  return null
+}
+
+function degiskenleriTopla(temizKod: string, tanim: KartSimulasyonTanimı): Map<string, string> {
+  const ham = new Map<string, string>()
+  for (const m of temizKod.matchAll(/#\s*define\s+(\w+)\s+([A-Za-z_]\w*|\d+)\b/g)) {
+    ham.set(m[1], m[2])
+  }
+  for (const m of temizKod.matchAll(
+    /\b(?:static\s+)?(?:constexpr|const)\s+(?:unsigned\s+)?(?:int|byte|uint8_t|uint16_t|short|long|gpio_num_t)\s+(\w+)\s*=\s*([^;]+);/g
+  )) {
+    const deger = m[2].trim().replace(/^\((?:uint8_t|int|byte|gpio_num_t)\)\s*/i, '')
+    if (/^[A-Za-z_]\w*$|^\d+$/.test(deger)) ham.set(m[1], deger)
+  }
+  const cozulmus = new Map<string, string>()
+  for (const [ad, deger] of ham) {
+    const pin = pinIfadesiniCoz(deger, tanim, cozulmus)
+    if (pin) cozulmus.set(ad, pin)
+  }
+  // Zincirleme tanımlar (A = B; B = D4 gibi) için birkaç tur daha dene
+  for (let tur = 0; tur < 3; tur++) {
+    for (const [ad, deger] of ham) {
+      if (cozulmus.has(ad)) continue
+      const pin = pinIfadesiniCoz(deger, tanim, cozulmus)
+      if (pin) cozulmus.set(ad, pin)
+    }
+  }
+  return cozulmus
+}
+
+function blokSonuBul(kod: string, acilisIndeksi: number): number {
+  let derinlik = 0
+  for (let i = acilisIndeksi; i < kod.length; i++) {
+    if (kod[i] === '{') derinlik++
+    else if (kod[i] === '}') {
+      derinlik--
+      if (derinlik === 0) return i
+    }
+  }
+  return -1
+}
+
+function yazimlariCikar(
+  blok: string,
+  tanim: KartSimulasyonTanimı,
+  degiskenler: ReadonlyMap<string, string>
+): Array<{ pin: string; seviye: 'HIGH' | 'LOW' }> {
+  const sonuc: Array<{ pin: string; seviye: 'HIGH' | 'LOW' }> = []
+  for (const m of blok.matchAll(/\bdigitalWrite\s*\(\s*([^(),]+?)\s*,\s*(HIGH|LOW)\s*\)/g)) {
+    const pin = pinIfadesiniCoz(m[1], tanim, degiskenler)
+    if (pin) sonuc.push({ pin, seviye: m[2] as 'HIGH' | 'LOW' })
+  }
+  return sonuc
+}
+
+/**
+ * ESP32/Deneyap görsel testi için kaynaktaki basit `if (digitalRead(pin) == LOW/HIGH) {
+ * digitalWrite(çıkış, HIGH/LOW); } else { ... }` kalıplarını kurallara çevirir.
+ * Gerçek bir C++ yorumlayıcı değildir; amaç yaygın buton → LED/röle kodlarını çalıştırmaktır.
+ */
+export function basitKurallariCikar(kod: string, tanim: KartSimulasyonTanimı): BasitKural[] {
+  if (!kod.trim()) return []
+  const temiz = yorumlariTemizle(kod)
+  const degiskenler = degiskenleriTopla(temiz, tanim)
+  const kurallar: BasitKural[] = []
+  const desen = /\bif\s*\(\s*digitalRead\s*\(\s*([^()]+?)\s*\)\s*(==|!=)\s*(LOW|HIGH)\s*\)\s*/g
+  for (const m of temiz.matchAll(desen)) {
+    const indeks = (m.index ?? 0) + m[0].length
+    let evetBlok = ''
+    let sonraki = indeks
+    if (temiz[indeks] === '{') {
+      const son = blokSonuBul(temiz, indeks)
+      if (son < 0) continue
+      evetBlok = temiz.slice(indeks + 1, son)
+      sonraki = son + 1
+    } else {
+      const noktali = temiz.indexOf(';', indeks)
+      if (noktali < 0) continue
+      evetBlok = temiz.slice(indeks, noktali + 1)
+      sonraki = noktali + 1
+    }
+    let hayirBlok = ''
+    const kalan = temiz.slice(sonraki)
+    const elseEsleme = /^\s*else\s*/.exec(kalan)
+    if (elseEsleme) {
+      const bas = sonraki + elseEsleme[0].length
+      if (temiz[bas] === '{') {
+        const son = blokSonuBul(temiz, bas)
+        if (son > bas) hayirBlok = temiz.slice(bas + 1, son)
+      } else {
+        const noktali = temiz.indexOf(';', bas)
+        if (noktali > bas) hayirBlok = temiz.slice(bas, noktali + 1)
+      }
+    }
+    const girisPin = pinIfadesiniCoz(m[1], tanim, degiskenler)
+    if (!girisPin) continue
+    const evetYazimlar = yazimlariCikar(evetBlok, tanim, degiskenler)
+    const hayirYazimlar = yazimlariCikar(hayirBlok, tanim, degiskenler)
+    if (evetYazimlar.length === 0 && hayirYazimlar.length === 0) continue
+    kurallar.push({
+      girisPin,
+      beklenen: m[3] as 'LOW' | 'HIGH',
+      esitMi: m[2] === '==',
+      evetYazimlar,
+      hayirYazimlar
+    })
+  }
+  return kurallar
+}
+
+/** Kuralları giriş seviyelerine uygulayıp çıkış pinlerinin seviyelerini döner */
+export function kuralCikislariHesapla(
+  kurallar: readonly BasitKural[],
+  girisler: Readonly<Record<string, boolean>>
+): Record<string, boolean> {
+  const cikislar: Record<string, boolean> = {}
+  for (const k of kurallar) {
+    const yuksek = Boolean(girisler[k.girisPin])
+    const beklenenYuksek = k.beklenen === 'HIGH'
+    const kosul = k.esitMi ? yuksek === beklenenYuksek : yuksek !== beklenenYuksek
+    const yazimlar = kosul ? k.evetYazimlar : k.hayirYazimlar
+    for (const y of yazimlar) cikislar[y.pin] = y.seviye === 'HIGH'
+  }
+  return cikislar
 }
 
 export function pinOzellikleri(pin: SimulasyonPini): PinOzellik[] {
