@@ -7,6 +7,7 @@ import {
   bilesenEklenebilirMi,
   girisSeviyeleri,
   kartSimulasyonuTanimla,
+  koddaKullanilanPinler,
   yeniBilesen,
   type BilesenTuru,
   type KartSimulasyonTanimı,
@@ -116,9 +117,23 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   }, [bilesenler, basiliIdler, tanim.pinler])
 
   const kullanilanPinler = useMemo(() => {
+    const sonuc = new Set<string>()
     const numaralar = new Set(ozet.kullanimlar.map((k) => k.pin))
-    return new Set(tanim.pinler.filter((p) => numaralar.has(p.numara)).map((p) => p.id))
-  }, [ozet.kullanimlar, tanim.pinler])
+    for (const p of tanim.pinler) {
+      if (numaralar.has(p.numara)) sonuc.add(p.id)
+    }
+    // Deneyap gibi kart kimliği olmadan sayıya çözülemeyen adlar için kaynak taraması
+    const { info, workspaceSketches, activeSketchPath, tabs } = state.sketch
+    const aktif = (activeSketchPath ? workspaceSketches.find((s) => ayniDosyaMi(s.folderPath, activeSketchPath)) : null) ?? info
+    const kod = aktif
+      ? tabs
+          .filter((t) => t.sketchFolderPath && ayniDosyaMi(t.sketchFolderPath, aktif.folderPath))
+          .map((t) => t.content)
+          .join('\n')
+      : ''
+    for (const id of koddaKullanilanPinler(kod, tanim)) sonuc.add(id)
+    return sonuc
+  }, [ozet.kullanimlar, tanim, state.sketch])
 
   // Görsel pin testi: buton bağlı pinler giriş seviyesini, diğerleri kullanıcının
   // tıklayarak açtığı çıkış seviyesini gösterir (ESP32/Deneyap için firmware çalıştırılmaz).

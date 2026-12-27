@@ -1,4 +1,5 @@
 import { pinHaritasi, type HaritaPini, type PinOzellik } from './pinHaritasi'
+import { yorumlariTemizle } from './pinCheck'
 
 /**
  * Sağ paneldeki etkileşimli kart görünümü ve bileşen (LED, buton, röle) tanımları.
@@ -104,11 +105,64 @@ function esp32Konumu(numara: number): { x: number; y: number } | null {
   return null
 }
 
+const DENEYAP_PIN_TANIMLARI: Array<{ id: string; numara: number; ozellikler: PinOzellik[]; not?: string }> = [
+  { id: 'D0', numara: 44, ozellikler: ['uart'], not: 'RX (UART0)' },
+  { id: 'D1', numara: 43, ozellikler: ['uart'], not: 'TX (UART0)' },
+  { id: 'D2', numara: 42, ozellikler: ['pwm'] },
+  { id: 'D3', numara: 41, ozellikler: ['pwm'] },
+  { id: 'D4', numara: 40, ozellikler: ['pwm', 'spi'], not: 'SPI MOSI' },
+  { id: 'D5', numara: 39, ozellikler: ['pwm', 'spi'], not: 'SPI MISO' },
+  { id: 'D6', numara: 38, ozellikler: ['pwm', 'spi'], not: 'SPI SCK' },
+  { id: 'D7', numara: 37, ozellikler: ['pwm', 'i2c'], not: 'I2C SCL' },
+  { id: 'D8', numara: 36, ozellikler: ['pwm', 'i2c'], not: 'I2C SDA' },
+  { id: 'D9', numara: 26, ozellikler: ['pwm', 'adc'] },
+  { id: 'D10', numara: 21, ozellikler: ['pwm', 'spi'], not: 'SPI SS' },
+  { id: 'D11', numara: 18, ozellikler: ['pwm', 'dac'], not: 'DAC1' },
+  { id: 'D12', numara: 17, ozellikler: ['pwm', 'dac'], not: 'DAC0' },
+  { id: 'D13', numara: 0, ozellikler: ['pwm'], not: 'GPKEY; önyükleme pini' },
+  { id: 'D14', numara: 33, ozellikler: ['pwm'], not: 'Dahili RGB LED (RGB_BUILTIN)' },
+  ...[7, 8, 9, 10, 11, 12, 13, 16].map((numara, n) => ({
+    id: `A${n}`,
+    numara,
+    ozellikler: ['adc', 'pwm'] as PinOzellik[],
+    not: `Analog A${n}`
+  }))
+]
+
+const DENEYAP_TAKMA_ADLAR: Record<string, string[]> = {
+  D0: ['RX', 'RX1'],
+  D1: ['TX', 'TX1'],
+  D4: ['MOSI'],
+  D5: ['MISO'],
+  D6: ['SCK'],
+  D7: ['SCL'],
+  D8: ['SDA'],
+  D10: ['SS'],
+  D13: ['GPKEY', 'KEY_BUILTIN', 'BUILTIN_KEY', 'BT'],
+  D14: ['LED_BUILTIN', 'BUILTIN_LED', 'RGB_BUILTIN', 'RGBLED']
+}
+
+const DENEYAP_SOL_PINLER = ['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7']
+const DENEYAP_SAG_PINLER = ['D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14']
+const DENEYAP_ANALOG_PINLER = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7']
+const DENEYAP_BILESEN_BASLANGICI = 494
+
+function deneyapKonumu(id: string): { x: number; y: number } | null {
+  const sol = DENEYAP_SOL_PINLER.indexOf(id)
+  if (sol >= 0) return { x: 44, y: 100 + sol * 26 }
+  const sag = DENEYAP_SAG_PINLER.indexOf(id)
+  if (sag >= 0) return { x: 376, y: 100 + sag * 26 }
+  const analog = DENEYAP_ANALOG_PINLER.indexOf(id)
+  if (analog >= 0) return { x: 84 + analog * 36, y: 438 }
+  return null
+}
+
 /** FQBN'den desteklenen simülasyon kartını bulur */
 export function simulasyonKartTuru(fqbn: string | null | undefined): SimulasyonKartTuru | null {
   if (!fqbn) return null
   const f = fqbn.trim().toLowerCase()
   if (/^arduino:avr:uno(:|$)/.test(f)) return 'uno'
+  if (/^deneyap:esp32:deneyapminiv2(:|$)/.test(f)) return 'deneyap-mini-v2'
   const parca = f.split(':')
   if (parca[0] === 'esp32' && parca[1] === 'esp32' && !/(s2|s3|c2|c3|c5|c6|h2|p4)/.test(parca[2] ?? '')) {
     return 'esp32'
@@ -166,7 +220,51 @@ export function kartSimulasyonuTanimla(fqbn: string | null | undefined): KartSim
       pinler
     }
   }
+  if (tur === 'deneyap-mini-v2') {
+    const pinler: SimulasyonPini[] = []
+    for (const p of DENEYAP_PIN_TANIMLARI) {
+      const konum = deneyapKonumu(p.id)
+      if (!konum) continue
+      pinler.push({
+        id: p.id,
+        etiket: p.id,
+        numara: p.numara,
+        ozellikler: p.ozellikler,
+        not: p.not,
+        x: konum.x,
+        y: konum.y
+      })
+    }
+    return {
+      tur: 'deneyap-mini-v2',
+      ad: 'Deneyap Mini v2',
+      fqbn,
+      motor: 'gorsel',
+      genislik: SIMULASYON_GENISLIGI,
+      bilesenBaslangici: DENEYAP_BILESEN_BASLANGICI,
+      board: { x: 64, y: 54, w: 292, h: 360 },
+      pinler
+    }
+  }
   return null
+}
+
+/** Kod metninde geçen pin adlarını (D4, A0 ve Deneyap takma adları) bulur */
+export function koddaKullanilanPinler(kod: string, tanim: KartSimulasyonTanimı): Set<string> {
+  const sonuc = new Set<string>()
+  if (!kod.trim()) return sonuc
+  const temiz = yorumlariTemizle(kod)
+  for (const pin of tanim.pinler) {
+    const adaylar = [pin.id, ...(tanim.tur === 'deneyap-mini-v2' ? DENEYAP_TAKMA_ADLAR[pin.id] ?? [] : [])]
+    for (const ad of adaylar) {
+      const kacisli = ad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      if (new RegExp(`\\b${kacisli}\\b`).test(temiz)) {
+        sonuc.add(pin.id)
+        break
+      }
+    }
+  }
+  return sonuc
 }
 
 /** Bileşen kartlarının yerleşimi (2 sütun) */

@@ -268,6 +268,79 @@ function Esp32Karti({
   )
 }
 
+function DeneyapKarti({
+  board,
+  parlakliklar,
+  calisiyor
+}: {
+  board: { x: number; y: number; w: number; h: number }
+  parlakliklar: Readonly<Record<string, number>>
+  calisiyor: boolean
+}): ReactElement {
+  const rgb = parlakliklar.D14 ?? 0
+  return (
+    <g>
+      {/* USB-C (üstte) */}
+      <rect x={168} y={16} width={84} height={38} rx={12} fill="#94a3b8" stroke="#64748b" strokeWidth={1.2} />
+      <rect x={178} y={23} width={64} height={16} rx={8} fill="#cbd5e1" />
+      <text x={210} y={48} textAnchor="middle" fontSize={6.5} fontWeight={700} fill="#334155" fontFamily="Inter, system-ui, sans-serif">
+        USB-C
+      </text>
+      {/* Kırmızı PCB */}
+      <rect x={board.x} y={board.y} width={board.w} height={board.h} rx={14} fill="#8b1e26" stroke="#f87171" strokeWidth={1.6} />
+      <rect x={board.x + 8} y={board.y + 8} width={board.w - 16} height={board.h - 16} rx={10} fill="none" stroke="#a52a33" strokeWidth={1} />
+      <text x={210} y={77} textAnchor="middle" fontSize={12} fontWeight={800} letterSpacing={1.2} fill="#fff1f2" fontFamily="Inter, system-ui, sans-serif">
+        DENEYAP MINI v2
+      </text>
+
+      {/* ESP32-S2 modülü + anten */}
+      <g>
+        <rect x={152} y={92} width={116} height={198} rx={7} fill="#111827" stroke="#6b7280" strokeWidth={1.2} />
+        <path d="M 164 116 L 164 102 L 176 102 L 176 116 L 188 116 L 188 102 L 200 102 L 200 116 L 212 116 L 212 102 L 224 102 L 224 116 L 236 116 L 236 102 L 248 102 L 248 116 L 258 116 L 258 102" fill="none" stroke="#fbbf24" strokeWidth={1.5} strokeLinejoin="round" />
+        <text x={210} y={140} textAnchor="middle" fontSize={8.5} fontWeight={700} fill="#cbd5e1" fontFamily="ui-monospace, monospace">
+          ESP32-S2
+        </text>
+        <rect x={168} y={154} width={84} height={34} rx={3} fill="#1f2937" stroke="#475569" strokeWidth={0.8} />
+        <text x={210} y={170} textAnchor="middle" fontSize={6.5} fill="#94a3b8" fontFamily="ui-monospace, monospace">
+          240 MHz · Wi-Fi
+        </text>
+        <text x={210} y={181} textAnchor="middle" fontSize={6} fill="#64748b" fontFamily="ui-monospace, monospace">
+          T3 Deneyap Kart
+        </text>
+        <rect x={162} y={204} width={96} height={66} rx={3} fill="#0f172a" stroke="#334155" strokeWidth={0.8} />
+        <text x={210} y={232} textAnchor="middle" fontSize={7} fill="#94a3b8" fontFamily="ui-monospace, monospace">
+          Deneyap_IMU
+        </text>
+        <text x={210} y={244} textAnchor="middle" fontSize={6.5} fill="#64748b" fontFamily="ui-monospace, monospace">
+          LSM6DSM · sensörler
+        </text>
+      </g>
+
+      {/* Dahili RGB LED (D14 / GPIO33) */}
+      <circle cx={210} cy={356} r={15} fill={rgb > 0.08 ? '#38bdf8' : '#3b0d11'} opacity={calisiyor ? 0.18 + rgb * 0.45 : 0.12} />
+      <circle cx={210} cy={356} r={8} fill={calisiyor && rgb > 0.08 ? '#7dd3fc' : '#1f2937'} stroke="#fca5a5" strokeWidth={1} />
+      <text x={210} y={380} textAnchor="middle" fontSize={7} fill="#fecaca" fontFamily="ui-monospace, monospace">
+        RGB LED · D14
+      </text>
+
+      {/* GPKEY (D13 / GPIO0) butonu */}
+      <g>
+        <rect x={278} y={330} width={44} height={34} rx={5} fill="#1f2937" stroke="#9ca3af" strokeWidth={1} />
+        <circle cx={300} cy={347} r={8} fill="#6b7280" stroke="#e5e7eb" strokeWidth={1} />
+        <text x={300} y={378} textAnchor="middle" fontSize={6.5} fill="#fecaca" fontFamily="ui-monospace, monospace">
+          GPKEY · D13
+        </text>
+      </g>
+
+      {/* Analog pin grubu etiketi */}
+      <rect x={152} y={396} width={116} height={15} rx={3} fill="#5c1218" stroke="#a52a33" strokeWidth={0.8} />
+      <text x={210} y={407} textAnchor="middle" fontSize={6.5} fill="#fecaca" fontFamily="ui-monospace, monospace">
+        A0 – A7 · 12 bit ADC
+      </text>
+    </g>
+  )
+}
+
 /** Uno kartı, pinler, kablolar ve bileşenlerden oluşan SVG görünüm */
 function KartCizimi({
   tanim,
@@ -301,6 +374,8 @@ function KartCizimi({
       {/* Kart gövdesi */}
       {tanim.tur === 'esp32' ? (
         <Esp32Karti board={board} parlakliklar={parlakliklar} calisiyor={calisiyor} />
+      ) : tanim.tur === 'deneyap-mini-v2' ? (
+        <DeneyapKarti board={board} parlakliklar={parlakliklar} calisiyor={calisiyor} />
       ) : (
       <g>
         {/* USB ve güç girişi */}

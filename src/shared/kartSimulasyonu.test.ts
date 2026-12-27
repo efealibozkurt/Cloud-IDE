@@ -5,6 +5,7 @@ import {
   bilesenKartKutusu,
   girisSeviyeleri,
   kartSimulasyonuTanimla,
+  koddaKullanilanPinler,
   simulasyonKartTuru,
   simulasyonYuksekligi,
   yeniBilesen,
@@ -86,6 +87,31 @@ describe('kartSimulasyonu', () => {
     expect(girisSeviyeleri([vccButon], tanim.pinler, new Set([vccButon.id])).D3).toBe(true)
     // bileşen olmayan pinler boşta yüksek (pull-up varsayımı)
     expect(girisSeviyeleri([], tanim.pinler, new Set()).D4).toBe(true)
+  })
+
+  it('Deneyap Mini v2 tanımı 23 pini (D0-D14, A0-A7), görsel motor ve takma ad taramasını içerir', () => {
+    expect(simulasyonKartTuru('deneyap:esp32:deneyapminiv2')).toBe('deneyap-mini-v2')
+    expect(simulasyonKartTuru('deneyap:esp32:deneyapminiv2:PartitionScheme=default')).toBe('deneyap-mini-v2')
+    expect(simulasyonKartTuru('deneyap:esp32:deneyapmini')).toBeNull()
+    const tanim = kartSimulasyonuTanimla('deneyap:esp32:deneyapminiv2')!
+    expect(tanim).not.toBeNull()
+    expect(tanim.tur).toBe('deneyap-mini-v2')
+    expect(tanim.motor).toBe('gorsel')
+    expect(tanim.ad).toBe('Deneyap Mini v2')
+    expect(tanim.pinler).toHaveLength(23)
+    expect(tanim.pinler.find((p) => p.id === 'D0')).toMatchObject({ numara: 44 })
+    expect(tanim.pinler.find((p) => p.id === 'D14')).toMatchObject({ numara: 33 })
+    expect(tanim.pinler.find((p) => p.id === 'D13')).toMatchObject({ numara: 0 })
+    expect(tanim.pinler.find((p) => p.id === 'A7')).toMatchObject({ numara: 16 })
+    expect(tanim.pinler.find((p) => p.id === 'D7')!.ozellikler).toContain('i2c')
+    expect(tanim.pinler.find((p) => p.id === 'D4')!.ozellikler).toContain('spi')
+    expect(tanim.bilesenBaslangici).toBeGreaterThan(318)
+    const kod = 'void setup(){ pinMode(LED_BUILTIN, OUTPUT); digitalWrite(RGB_BUILTIN, HIGH); digitalRead(GPKEY); Serial.begin(115200); }'
+    const kullanilan = koddaKullanilanPinler(kod, tanim)
+    expect(kullanilan.has('D14')).toBe(true) // LED_BUILTIN / RGB_BUILTIN
+    expect(kullanilan.has('D13')).toBe(true) // GPKEY
+    expect(kullanilan.has('A0')).toBe(false)
+    expect(koddaKullanilanPinler('// D4 yorumda\nint x = 1;', tanim).has('D4')).toBe(false)
   })
 
   it('bileşen kartları iki sütunda yerleşir ve yükseklik büyür', () => {
