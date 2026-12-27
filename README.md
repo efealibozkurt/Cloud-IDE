@@ -13,7 +13,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Windows-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Platform" />
   <img src="https://img.shields.io/badge/Linux-deneysel-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux (deneysel)" />
-  <img src="https://img.shields.io/badge/versiyon-v0.1.9%20Stratus--BETA-0e7fc4?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/versiyon-v1.9.1%20Stratus--BETA-0e7fc4?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/lisans-GPL--3.0-3b82f6?style=flat-square" alt="Lisans" />
   <img src="https://img.shields.io/github/stars/efealibozkurt/Cloud-IDE?style=flat-square&color=eab308" alt="Stars" />
   <img src="https://img.shields.io/github/last-commit/efealibozkurt/Cloud-IDE?style=flat-square&color=06b6d4" alt="Last commit" />
@@ -289,7 +289,7 @@ Cloud-IDE/
 
 ## 🗺️ Yol Haritası
 
-**Şu anki durum: v0.1.9 "Stratus" (Beta)**
+**Şu anki durum: v1.9.1 "Stratus" (Beta)**
 Editör, derleme/yükleme, Cloud AI agent'ı ve canlı kod yazımı, pin denetimi, bağlantı kılavuzu, sürüm geçmişi, şablonlar, notlar, Türkçe/İngilizce arayüz ve tek tıkla sorun bildirme bu sürümde. Linux desteği deneysel.
 
 **Sırada**
@@ -300,7 +300,7 @@ Editör, derleme/yükleme, Cloud AI agent'ı ve canlı kod yazımı, pin denetim
 - Simülasyondan donanımın fiziksel testine kadar
 - Baştan sona **Full AI destekli** otonom geliştirme modu
 
-Her sürüm bir bulut adı taşır (Stratus → Cumulus → Altostratus → Nimbostratus → Cumulonimbus); proje geliştikçe bulut yükselir.
+Sürüm numarası `büyük.işlevsel.mini` biçimindedir: son sayı küçük düzeltmelerde, ortadaki güçlü yeni özelliklerde, ilk sayı dev güncellemelerde artar. Her büyük sürüm bir bulut adı taşır (1.x Stratus → 2.x Cumulus → 3.x Altostratus → 4.x Nimbostratus → 5.x Cumulonimbus); proje geliştikçe bulut yükselir.
 
 ## 🤝 Katkıda Bulunma
 Katkılar memnuniyetle karşılanır! Bir [issue](https://github.com/efealibozkurt/Cloud-IDE/issues) açabilir veya doğrudan pull request gönderebilirsiniz. Beta sürüm olduğu için her türlü geri bildirim çok değerlidir.

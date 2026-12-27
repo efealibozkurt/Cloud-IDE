@@ -2,6 +2,10 @@
 
 Bu belge sağ panele eklenen kart simülasyonu çalışmasının notları. Sıra şöyle ilerledi:
 önce Arduino Uno (v0.2.0), sonra ESP32 DevKit (v0.2.1), en son Deneyap Mini v2 (v0.2.2).
+Not: Dal, upstream `main` (paket sürümü **1.9.1**) tabanına birleştirildi; aşağıdaki
+v0.2.x–v0.5.x numaraları simülasyon özelliğinin kendi kilometre taşlarıdır, uygulama
+paket sürümü 1.9.1'dir.
+
 Ardından kullanıcı isteğiyle asıl odak Arduino Uno'ya döndü ve Uno tarafı v0.3.0'da
 tamamlandı: 10 bileşen, gerçek kütüphaneler (Serial, Servo, LiquidCrystal, tone, pulseIn,
 ADC, PWM), seri monitör ve bileşen pin atama editörü. ESP32 ve Deneyap görsel test olarak

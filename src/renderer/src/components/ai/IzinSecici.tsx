@@ -8,7 +8,7 @@ import { cn } from '../../utils/cn'
 const IZIN_SECENEKLERI: Array<{ id: AgentPermissionMode; ad: string; aciklama: string; Ikon: typeof Zap }> = [
   { id: 'ask', ad: 'Onaylı', aciklama: 'Dosya yazmadan önce farkı gösterir ve onayınızı bekler', Ikon: ShieldCheck },
   { id: 'auto-edit', ad: 'Yarı otomatik', aciklama: 'Dosya yazar; silme, yeniden adlandırma ve kütüphane kurulumunu sorar', Ikon: PenLine },
-  { id: 'full-auto', ad: 'Tam otomatik', aciklama: 'Hiçbir işlem için sormaz. Değişiklikler yine geri alınabilir', Ikon: Zap }
+  { id: 'full-auto', ad: 'Tam otomatik', aciklama: 'Dosya değişikliklerinde sormaz; karta yükleme ve OTA yine onayınızı ister', Ikon: Zap }
 ]
 
 /** Asistanın dosyalara ne kadar sormadan dokunacağı; her seçenek ne yaptığını açıklar */

@@ -13,7 +13,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Windows-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Platform" />
   <img src="https://img.shields.io/badge/Linux-experimental-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux (experimental)" />
-  <img src="https://img.shields.io/badge/version-v0.1.9%20Stratus--BETA-0e7fc4?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/version-v1.9.1%20Stratus--BETA-0e7fc4?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/license-GPL--3.0-3b82f6?style=flat-square" alt="License" />
   <img src="https://img.shields.io/github/stars/efealibozkurt/Cloud-IDE?style=flat-square&color=eab308" alt="Stars" />
   <img src="https://img.shields.io/github/last-commit/efealibozkurt/Cloud-IDE?style=flat-square&color=06b6d4" alt="Last commit" />
@@ -289,7 +289,7 @@ Cloud-IDE/
 
 ## 🗺️ Roadmap
 
-**Current status: v0.1.9 "Stratus" (Beta)**
+**Current status: v1.9.1 "Stratus" (Beta)**
 This version includes the editor, build/upload, the Cloud AI agent with live code writing, pin checking, the wiring guide, version history, templates, notes, an English/Turkish interface and one-click problem reporting. Linux support is experimental.
 
 **Next**
@@ -300,7 +300,7 @@ This version includes the editor, build/upload, the Cloud AI agent with live cod
 - From simulation to physical hardware testing
 - A **fully AI-assisted** autonomous development mode from start to finish
 
-Every version carries the name of a cloud (Stratus → Cumulus → Altostratus → Nimbostratus → Cumulonimbus); as the project grows, the cloud rises.
+Version numbers follow `major.feature.patch`: the last number goes up for small fixes, the middle one for substantial new features, the first one for huge updates. Every major version carries the name of a cloud (1.x Stratus → 2.x Cumulus → 3.x Altostratus → 4.x Nimbostratus → 5.x Cumulonimbus); as the project grows, the cloud rises.
 
 ## 🤝 Contributing
 Contributions are welcome! You can open an [issue](https://github.com/efealibozkurt/Cloud-IDE/issues) or send a pull request directly. Since this is a beta, every bit of feedback is very valuable.

@@ -815,7 +815,7 @@ export const EN: Record<string, string> = {
   'Yarı otomatik': 'Semi-auto',
   'Dosya yazar; silme, yeniden adlandırma ve kütüphane kurulumunu sorar': 'Writes files; asks before deleting, renaming and installing libraries',
   'Tam otomatik': 'Full auto',
-  'Hiçbir işlem için sormaz. Değişiklikler yine geri alınabilir': 'Doesn\'t ask for anything. Changes can still be undone',
+  'Dosya değişikliklerinde sormaz; karta yükleme ve OTA yine onayınızı ister': 'Doesn\'t ask for file changes; board upload and OTA still need your approval',
   'Düşük': 'Low',
   'Orta': 'Medium',
   'Yüksek': 'High',
