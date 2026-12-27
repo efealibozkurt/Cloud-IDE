@@ -182,6 +182,51 @@ geldi ve gönderilen "Merhaba" harf harf `GELEN:M`, `GELEN:e`… olarak yankıla
 - Kütüphane–model eşlemeleri: `Adafruit BME280 Library` ↔ `bme280`, `Adafruit BMP280 Library` ↔ `bmp280`, `Adafruit MPU6050` ↔ `mpu6050`, `Adafruit HMC5883 Unified` ↔ `hmc5883l`, `QMC5883LCompass` ↔ `qmc5883l`, `TinyGPSPlus` ↔ `gps-neo6m`. DHT22/DS18B20 gibi tek hat zamanlamalı modeller henüz katalogda yoktur.
 - Ayrıntılar, model ekleme rehberi ve sınırlar: [`simulasyon-modelleri.md`](simulasyon-modelleri.md).
 
+## Arduino Mega 2560 — tak-tanı ve görsel pin testi (v0.6.0)
+
+Mega 2560 eklendi; hem otomatik tanıma hem de sağ panelde görsel pin testi var.
+
+### Tak-tanı (bootloader imzası)
+- Klon Mega'larda USB köprüsü CH340 olduğu için `arduino-cli` kartı tanıyamaz
+  (`matching_boards` boş). Bu yüzden `ArduinoCliService.probeBoard(port)` avrdude ile
+  **yalnız imza okur** (yazma yapmaz): `avrdude -c wiring -p m2560 -P <port> -b 115200
+  -U signature:r:<geçici>:h`.
+- Okunan imza `src/shared/kartImza.ts` içinde eşlenir:
+  - `1e 98 01` → **Arduino Mega 2560** (`arduino:avr:mega`, ATmega2560)
+  - `1e 97 03` → Arduino Mega 1280 (`arduino:avr:mega`, ATmega1280)
+- `KartTanimaBandi` uygulama açılışında mevcut USB-seri portlarını sessizce yoklar; seçili
+  karttan farklı bir kart bulursa "`/dev/ttyUSB0` portunda Arduino Mega 2560 bulundu" şeridi
+  ve **Bu kartı kullan** düğmesi çıkar. Yeni port takıldığında da aynı akış çalışır.
+- Üst çubuktaki **Kartı tanı** düğmesi (USB ikonu) aynı yoklamayı elle başlatır; seri monitör
+  açıkken uyarı verir (port meşgulken imza okunamaz).
+- Port USB kimliğiyle bilinen bir kart değilse ve imza da okunamazsa eski davranış korunur:
+  USB çipi (ör. CH340) açıklamasıyla bilgi şeridi gösterilir.
+
+### Kart tanımı ve özellikler
+- FQBN: `arduino:avr:mega` (`megaADK` da eşleşir); kart adı **Arduino Mega 2560**.
+- **70 pin:** D0–D53 (54 dijital) + A0–A15 (16 analog). Pin özellikleri `pinHaritasi.ts`
+  Mega profiline göre: UART D0/D1 ve D14–D19, I2C D20 (SDA)/D21 (SCL), SPI D50–D53
+  (MISO/MOSI/SCK/SS), PWM D2–D13 ve D44–D46, kesme D2/D3/D18–D21.
+- **Donanım:** ATmega2560, 16 MHz, 256 KB Flash, 8 KB SRAM, 4 KB EEPROM, 4 UART, 15 PWM,
+  USB-B, DC giriş 7–12 V veya USB 5 V.
+- **Görsel pin testi:** `motor: 'gorsel'`. Bileşenler: **LED, buton, röle, buzzer** (Mega'ya
+  özel 4'lü set). Pin tıklanınca çıkış HIGH/LOW olur; buton GND/VCC; LED/röle/buzzer pin
+  seviyesini izler; koddaki basit `digitalRead`/`digitalWrite` kuralları uygulanır.
+- **Sınır:** Mega 2560 için gerçek AVR firmware emülasyonu yoktur (avr8js'in Mega 2560
+  zamanlayıcı/USART/ADC yapılandırmaları bu sürümde eklenmedi). Analog sensör, servo, LCD,
+  HC-SR04, I2C/SPI modelleri ve `Model Ekle` modelleri şimdilik yalnız Uno simülasyonunda
+  çalışır; Mega'da gerçek kart veya Uno simülasyonu kullanılmalıdır.
+- Derleme, yükleme ve Seri Monitör Mega 2560 için normal `arduino-cli` yoluyla çalışır
+  (kart paketi kuruluysa) ve pin denetimi Mega profilini kullanır.
+
+### Canlı doğrulama (gerçek Mega 2560, CH340, `/dev/ttyUSB0`)
+- Cloud IDE açılışta Mega'yı otomatik tanıdı ve "Bu kartı kullan" şeridi çıktı; tıklanınca
+  üst çubuk "Arduino Mega or Mega 2560" oldu, sağ panelde Mega kartı göründü.
+- Cloud IDE'nin **Yükle** düğmesiyle demo sketch Mega'ya yüklendi (6.7 KB Flash, %3);
+  seri porttan `HAZIR`, `BUTON:0 POT:...` satırları okundu.
+- Görsel testte D13'e LED, D8'e buzzer eklendi; Başlat sonrası pinlere tıklanınca
+  LED "Yanıyor · %100", buzzer "Çalıyor" oldu.
+
 ## ESP32 DevKit (v0.2.1) — görsel pin testi
 
 ESP32'de gerçek firmware çalıştırmadığımız için buradaki "simülasyon" bir pin/bileşen testi.
@@ -252,6 +297,7 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
   10 bileşen tanımı ve pin rolleri, bileşen ekleme kuralları (en fazla 12, çok pinlilerde tek
   kayıt), `girisSeviyeleri()`, `analogGirisleri()`, `basitKurallariCikar()`,
   `kuralCikislariHesapla()`, `koddaKullanilanPinler()`.
+- `src/shared/kartImza.ts` — AVR bootloader imzası → kart eşlemesi (ATmega2560 → Mega 2560).
 - `src/shared/avrHex.ts` — Intel HEX çözücü (sağlama toplamı kontrolü ile).
 - `src/renderer/src/components/simulation/UnoSimulator.ts` — avr8js ile ATmega328P motoru;
   dijital/analog pinler, USART TX/RX, ADC kanalları, zamanlayıcılar, LCD, HC-SR04, servo,
@@ -278,6 +324,7 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
 - `src/shared/avrHex.test.ts`: veri kaydı, genişletilmiş adres (tip 04), bozuk sağlama toplamı.
 - `src/shared/simulasyonModelleri.test.ts`, `src/main/services/SimulasyonModelService.test.ts`:
   katalog/eşleme/dönüşüm, model kurulum manifesti.
+- `src/shared/kartImza.test.ts`: Mega 2560/1280 imza eşlemesi ve bozuk imza testleri.
 - `src/renderer/src/components/simulation/UnoSimulator.test.ts` (17 test): buton→LED, Serial
   TX/RX, `analogRead`, `Servo`, `tone`, HC-SR04, LiquidCrystal. Fixture HEX'ler
   `__fixtures__/` altında; sketch kaynakları `__fixtures__/sketches/` altında.
@@ -306,6 +353,8 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
   kart tanımına `motor`/`bilesenBaslangici` alanları.
 - **v0.2.2 — Deneyap Mini v2:** D0–D14 ve A0–A7 pinleri, GPKEY/RGB takma adları, görsel test,
   kırmızı Deneyap kart çizimi, kaynak metninden pin kullanımı taraması.
+- **v0.6.0 — Arduino Mega 2560:** bootloader imzasıyla tak-tanı (ATmega2560), kart özellikleri,
+  70 pinli görsel kart, LED/buton/röle/buzzer görsel testi, elle "Kartı tanı" düğmesi.
 - **v0.5.1 — Bakımcı geri bildirimi:** Panel kapatma/derleme yarışı düzeltildi; EEPROM
   modeli eklendi; Wire/I2C tarama donmaması doğrulandı; desteklenmeyen özellikler için panel
   uyarısı; README bağlantı saklama ifadesi kart türüne göre düzeltildi; PR metni güncellendi.
@@ -324,6 +373,10 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
 
 ## Ekran görüntüleri
 
+- Arduino Mega 2560 (70 pin, kart özellikleri, tak-tanı şeridi):
+  ![](screenshots/kart-simulasyonu-mega.jpg)
+- Arduino Mega 2560 görsel test (D13 LED + D8 buzzer):
+  ![](screenshots/mega-gorsel-test.jpg)
 - Arduino Uno v0.3.0 (10 bileşen + seri monitör + pin editörü):
   ![](screenshots/kart-simulasyonu-uno-v030.jpg)
 - Arduino Uno v0.2.0 (D2 butonu basılı, D13 LED ve D8 röle):

@@ -861,6 +861,14 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
                   ? t('Görsel pin testi açık: pini tıklayarak çıkış seviyesini HIGH/LOW yap; buton GND ise boşta yüksek, basınca düşüktür.')
                   : t('Başlat: görsel pin testini açar. Bu kart için firmware emülasyonu yoktur; pin ve bileşen davranışı elle test edilir.')}
               </p>
+              {tanim.tur === 'mega' && (
+                <>
+                  <p className="mt-1 text-ink-secondary">
+                    {t('Arduino Mega 2560: ATmega2560, 16 MHz, 256 KB Flash, 8 KB SRAM, 4 KB EEPROM; 54 dijital, 16 analog, 4 UART, I2C (D20/D21), SPI (D50–D53), 15 PWM (D2–D13, D44–D46).')}
+                  </p>
+                  <p className="mt-1">{t('Mega 2560 görsel test bileşenleri: LED, buton, röle ve buzzer.')}</p>
+                </>
+              )}
               {basitKurallar.length > 0 && (
                 <p className="mt-1 text-accent-text">
                   {t('Koddaki basit digitalRead/digitalWrite kuralları uygulanıyor')} ({basitKurallar.length})
@@ -895,7 +903,9 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
           )}
           <p className="mt-1 opacity-80">
             {tanim.motor === 'gorsel'
-              ? t('Sınır: firmware çalıştırılmaz; pin, buton, LED ve röle görsel olarak test edilir. Gerçek kod davranışı için Wokwi/gerçek kart kullanılmalıdır.')
+              ? tanim.tur === 'mega'
+                ? t('Sınır: Mega 2560 için firmware emülasyonu yoktur; pinler, LED, buton, röle ve buzzer görsel test edilir; koddaki basit digitalRead/digitalWrite kuralları uygulanır. Diğer çevre birimleri için gerçek kart kullanılmalıdır.')
+                : t('Sınır: firmware çalıştırılmaz; pin, buton, LED ve röle görsel olarak test edilir. Gerçek kod davranışı için Wokwi/gerçek kart kullanılmalıdır.')
               : t('Sınır: dijital/analog pinler, Serial, EEPROM, Wire (I2C), Servo, LiquidCrystal, tone/buzzer, pulseIn/HC-SR04, PWM ve indirilebilir I2C/GPS modelleri desteklenir. SPI, SoftwareSerial, OLED/LoRa/SD/NeoPixel, DHT/OneWire ve Wi-Fi yoktur; desteklenmeyen bir şey kullanılırsa panel uyarı gösterir.')}
           </p>
         </div>

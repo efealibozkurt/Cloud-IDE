@@ -17,9 +17,11 @@ import {
   LibraryUpdateInfo,
   PlatformSearchResult,
   PlatformSummary,
+  KartTanimaSonucu,
   SimulasyonDerlemeSonucu,
   UploadResult
 } from '@shared/types'
+import { imzadanKart } from '@shared/kartImza'
 import { kartKimligiOku, psramGuvenliFqbn } from './kartKimligi'
 import type { PinKimlikBilgisi } from '@shared/pinCheck'
 import { kartTestiKodu } from '@shared/kartTesti'
@@ -32,6 +34,15 @@ import { baslikEksikligiDeseniMi, tumToolchainBaslikYollariniOnar } from '../uti
 import { SettingsService } from './SettingsService'
 import { GCC_HATA_DESENI, boyutuAyikla, stderrdenHatalariCikar } from './compileInfo'
 import { BILINEN_BASLIKLAR, KART_PAKETI_BASLIKLARI } from './headerLibraries'
+
+function execFileBekle(dosya: string, args: string[], timeoutMs: number): Promise<{ stdout: string; stderr: string }> {
+  return new Promise((cozum, red) => {
+    execFile(dosya, args, { timeout: timeoutMs, windowsHide: true }, (hata, stdout, stderr) => {
+      if (hata) red(hata)
+      else cozum({ stdout: String(stdout), stderr: String(stderr) })
+    })
+  })
+}
 
 /** Kullanıcı bir işlemi iptal ettiğinde fırlatılan özel hata türü */
 export class OperationCancelledError extends Error {
@@ -537,6 +548,58 @@ export class ArduinoCliService {
       platformId: k.platform.metadata.id,
       platformName: k.platform.release.name
     }))
+  }
+
+  /** İzole arduino-cli veri dizinindeki avrdude ikilisini bulur */
+  private async avrdudeBul(): Promise<string | null> {
+    const veri = this.ortam?.dataDir
+    if (!veri) return null
+    const ad = process.platform === 'win32' ? 'avrdude.exe' : 'avrdude'
+    try {
+      const kok = join(veri, 'packages', 'arduino', 'tools', 'avrdude')
+      const surumler = await readdir(kok, { withFileTypes: true })
+      for (const s of surumler) {
+        if (!s.isDirectory()) continue
+        const aday = join(kok, s.name, 'bin', ad)
+        if (existsSync(aday)) return aday
+      }
+    } catch {
+      // avrdude yoksa tak-tanı sessizce devre dışı kalır
+    }
+    return null
+  }
+
+  /**
+   * Seri porttaki AVR bootloader imzasını avrdude ile okur (yalnız imza okur, yazma yapmaz).
+   * Mega 2560 STK500v2 ("wiring") kullanır; CH340 klonlarında kart modeli USB'den
+   * anlaşılamadığı için bu yolla ATmega2560 olduğu doğrulanır.
+   */
+  async probeBoard(port: string): Promise<KartTanimaSonucu | null> {
+    const avrdude = await this.avrdudeBul()
+    if (!avrdude) return null
+    const denemeler = [
+      { protokol: 'wiring', mcu: 'm2560', hiz: '115200' },
+      { protokol: 'stk500v2', mcu: 'm2560', hiz: '115200' }
+    ]
+    for (const d of denemeler) {
+      const gecici = await mkdtemp(join(tmpdir(), 'cloudide-probe-'))
+      const dosya = join(gecici, 'sig.hex')
+      try {
+        await execFileBekle(
+          avrdude,
+          ['-c', d.protokol, '-p', d.mcu, '-P', port, '-b', d.hiz, '-U', `signature:r:${dosya}:h`],
+          6000
+        )
+        const icerik = await readFile(dosya, 'utf8')
+        const kart = imzadanKart(icerik)
+        if (kart) return kart
+      } catch {
+        // bu protokol cevap vermediyse sonraki denemeye geç
+      } finally {
+        await rm(gecici, { recursive: true, force: true }).catch(() => undefined)
+      }
+    }
+    return null
   }
 
   // ── Kütüphane yönetimi ──

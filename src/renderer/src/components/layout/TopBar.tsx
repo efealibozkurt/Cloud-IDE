@@ -1,7 +1,7 @@
 import AracMenusu from '../tools/AracMenusu'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AppWindow, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, CircuitBoard, Compass, MessageSquareText, Moon, MoreHorizontal, RefreshCw, Settings, Sun, TerminalSquare, Wifi, Search } from 'lucide-react'
+import { AppWindow, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, CircuitBoard, Compass, MessageSquareText, Moon, MoreHorizontal, RefreshCw, Settings, Sun, TerminalSquare, Usb, Wifi, Search } from 'lucide-react'
 import { BAUD_RATES, type BaudRate } from '@shared/types'
 import { tumKartlariDuzlestir, useAppState } from '../../state/AppStateContext'
 import { useYardim } from '../../state/HelpContext'
@@ -328,6 +328,16 @@ function TopBar({
             className="hidden h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:enabled:bg-hover hover:enabled:text-ink disabled:cursor-not-allowed disabled:opacity-40 min-[1180px]:flex"
           >
             <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event('cloudide:kart-tani'))}
+            disabled={busy || !status?.found}
+            title={t('Kartı tanı (bootloader imzası)')}
+            aria-label={t('Kartı tanı')}
+            className="hidden h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:enabled:bg-hover hover:enabled:text-ink disabled:cursor-not-allowed disabled:opacity-40 min-[1180px]:flex"
+          >
+            <Usb className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 

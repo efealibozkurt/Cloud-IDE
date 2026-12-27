@@ -57,6 +57,7 @@ export const IPC_CHANNELS = {
     uninstallCore: 'arduinoCli:uninstallCore',
     listPorts: 'arduinoCli:listPorts',
     listAllBoards: 'arduinoCli:listAllBoards',
+    probeBoard: 'arduinoCli:probeBoard',
     listLibraries: 'arduinoCli:listLibraries',
     getLibrarySymbols: 'arduinoCli:getLibrarySymbols',
     searchLibraries: 'arduinoCli:searchLibraries',
@@ -237,6 +238,13 @@ export interface DetectedPort {
 }
 
 /** Kurulu bir çekirdeğin sağladığı, seçilebilir tek bir kart */
+/** Bootloader imzasından tanınan kart sonucu (tak-tanı) */
+export interface KartTanimaSonucu {
+  fqbn: string
+  ad: string
+  mcu: string
+}
+
 export interface BoardOption {
   name: string
   fqbn: string
@@ -730,6 +738,8 @@ export interface ArduinoCliAPI {
   uninstallCore: (id: string) => Promise<void>
   listPorts: () => Promise<DetectedPort[]>
   listAllBoards: () => Promise<BoardOption[]>
+  /** Seri porttaki AVR bootloader imzasını okuyup kartı tanır (ör. CH340 klon Mega 2560) */
+  probeBoard: (port: string) => Promise<KartTanimaSonucu | null>
   listLibraries: (force?: boolean) => Promise<LibraryInfo[]>
   /** Kurulu kütüphanelerin başlıklarından çıkarılan çevrimdışı IntelliSense sembollerini döner */
   getLibrarySymbols: (force?: boolean) => Promise<KutuphaneSembolIndeksi>

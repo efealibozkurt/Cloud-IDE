@@ -159,6 +159,7 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 
 - Sağ panelde **Kart** sekmesi: seçili kart pinleriyle görünür; LED, buton, röle, buzzer, potansiyometre, LDR, servo SG90, RGB LED, HC-SR04 ve 16×2 LCD eklenebilir (en fazla 12 bileşen)
 - **Başlat** kodu `arduino-cli` ile derler ve `avr8js` ile ATmega328P üzerinde gerçek AVR simülasyonu çalıştırır (16 MHz)
+- **Arduino Mega 2560:** CH340 klon kartlarda bootloader imzası okunarak otomatik tanınır (**tak-tanı** + üst çubukta **Kartı tanı**); 70 pinli görsel kart, kart özellikleri ve LED/buton/röle/buzzer görsel testi; derleme/yükleme/Seri Monitör Mega 2560 ile çalışır
 - Butona basılı tutunca giriş pini değişir; LED/röle/buzzer/servo/LCD çıkışları koda göre canlanır; `analogRead`, `Servo`, `LiquidCrystal`, `tone`, `pulseIn` ve PWM çalışır
 - Panelde **Seri Monitör (simülasyon)**: `Serial.print/println` çıktısını gösterir, baud hızını koddan okur, Arduino'ya metin gönderir (`Serial.available`/`Serial.read`)
 - **Kütüphane + simülatör modeli birlikte:** kütüphane kurarken eşleşen model varsa “Simülatör modeli de indirilsin mi?” diye sorar; **İkisini de kur** seçilirse ikisi birlikte yüklenir. Sağ paneldeki **Model Ekle** (Simülatör Model Merkezi) ile 18 model tek tıkla indirilebilir: analog/dijital sensörler, gerçek I2C **BME280 / BMP280 / MPU6050 / HMC5883L / QMC5883L** ve UART **GPS (NEO-6M)**

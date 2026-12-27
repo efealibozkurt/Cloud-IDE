@@ -121,6 +121,12 @@ export function arduinoCliIpcKaydet(
 
   ipcMain.handle(C.listPorts, () => service.listPorts())
   ipcMain.handle(C.listAllBoards, () => service.listAllBoards())
+  ipcMain.handle(C.probeBoard, (_e, port: unknown) => {
+    if (typeof port !== 'string' || !/^[A-Za-z0-9_./:\\-]{2,120}$/.test(port)) {
+      throw new Error('Geçersiz seri port adı')
+    }
+    return service.probeBoard(port)
+  })
 
   ipcMain.handle(C.listLibraries, (_e, force?: boolean) => service.listLibraries(force))
   ipcMain.handle(C.getLibrarySymbols, (_e, force?: unknown) =>

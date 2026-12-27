@@ -50,6 +50,7 @@ const arduinoCli: ArduinoCliAPI = {
   uninstallCore: (id) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.uninstallCore, id),
   listPorts: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listPorts),
   listAllBoards: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listAllBoards),
+  probeBoard: (port) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.probeBoard, port),
   listLibraries: (force) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listLibraries, force),
   getLibrarySymbols: (force) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.getLibrarySymbols, force),
   searchLibraries: (query) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.searchLibraries, query),

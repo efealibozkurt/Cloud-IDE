@@ -6,9 +6,10 @@ import { yorumlariTemizle } from './pinCheck'
  * Saf veri ve kurallar burada tutulur; çizim ve simülasyon renderer tarafındadır.
  */
 
-export type SimulasyonKartTuru = 'uno' | 'esp32' | 'deneyap-mini-v2'
+export type SimulasyonKartTuru = 'uno' | 'mega' | 'esp32' | 'deneyap-mini-v2'
 
 export const TEMEL_BILESEN_TURLERI = ['led', 'buton', 'role'] as const
+export const MEGA_BILESEN_TURLERI = ['led', 'buton', 'role', 'buzzer'] as const
 export const BILESEN_TURLERI = [
   'led',
   'buton',
@@ -195,9 +196,11 @@ export const BILESEN_VARSAYILAN_PINLERI: Partial<Record<BilesenTuru, Record<stri
   lcd16x2: { rs: 'D12', e: 'D11', d4: 'D5', d5: 'D4', d6: 'D3', d7: 'D2' }
 }
 
-/** Kartın motoruna göre panelde sunulan bileşenler (ESP32/Deneyap şimdilik temel üçlü) */
+/** Kartın motoruna göre panelde sunulan bileşenler */
 export function desteklenenBilesenler(tanim: KartSimulasyonTanimı): readonly BilesenTuru[] {
-  return tanim.motor === 'avr' ? BILESEN_TURLERI : TEMEL_BILESEN_TURLERI
+  if (tanim.motor === 'avr') return BILESEN_TURLERI
+  if (tanim.tur === 'mega') return MEGA_BILESEN_TURLERI
+  return TEMEL_BILESEN_TURLERI
 }
 
 /** Çok pinli bileşenin varsayılan rol→pin kopyası; yoksa null */
@@ -380,11 +383,36 @@ function deneyapKonumu(id: string): { x: number; y: number } | null {
   return null
 }
 
+const MEGA_PIN_Y_BAS = 116
+const MEGA_PIN_ADIM = 17
+const MEGA_BOARD = { x: 56, y: 52, w: 308, h: 668 }
+const MEGA_BILESEN_BASLANGICI = 740
+
+function megaKonumu(id: string): { x: number; y: number } | null {
+  const d = /^D(\d+)$/.exec(id)
+  if (d) {
+    const n = Number(d[1])
+    if (n >= 0 && n <= 27) return { x: 46, y: MEGA_PIN_Y_BAS + n * MEGA_PIN_ADIM }
+    if (n >= 28 && n <= 53) return { x: 374, y: MEGA_PIN_Y_BAS + (n - 28) * MEGA_PIN_ADIM }
+  }
+  const a = /^A(\d+)$/.exec(id)
+  if (a) {
+    const n = Number(a[1])
+    if (n >= 0 && n <= 15) {
+      const satir = Math.floor(n / 8)
+      const sutun = n % 8
+      return { x: 86 + sutun * 36, y: 672 + satir * 22 }
+    }
+  }
+  return null
+}
+
 /** FQBN'den desteklenen simülasyon kartını bulur */
 export function simulasyonKartTuru(fqbn: string | null | undefined): SimulasyonKartTuru | null {
   if (!fqbn) return null
   const f = fqbn.trim().toLowerCase()
   if (/^arduino:avr:uno(:|$)/.test(f)) return 'uno'
+  if (/^arduino:avr:mega(?:adk)?(:|$)/.test(f)) return 'mega'
   if (/^deneyap:esp32:deneyapminiv2(:|$)/.test(f)) return 'deneyap-mini-v2'
   const parca = f.split(':')
   if (parca[0] === 'esp32' && parca[1] === 'esp32' && !/(s2|s3|c2|c3|c5|c6|h2|p4)/.test(parca[2] ?? '')) {
@@ -416,6 +444,28 @@ export function kartSimulasyonuTanimla(fqbn: string | null | undefined): KartSim
       genislik: SIMULASYON_GENISLIGI,
       bilesenBaslangici: BILESEN_ALAN_BASLANGICI,
       board: { x: 56, y: 50, w: 308, h: 206 },
+      pinler
+    }
+  }
+  if (tur === 'mega') {
+    const harita = pinHaritasi(fqbn)
+    if (!harita) return null
+    const pinler: SimulasyonPini[] = []
+    for (const grup of harita.gruplar) {
+      for (const p of grup.pinler) {
+        const konum = megaKonumu(p.etiket)
+        if (!konum) continue
+        pinler.push({ ...p, id: p.etiket, x: konum.x, y: konum.y })
+      }
+    }
+    return {
+      tur: 'mega',
+      ad: 'Arduino Mega 2560',
+      fqbn,
+      motor: 'gorsel',
+      genislik: SIMULASYON_GENISLIGI,
+      bilesenBaslangici: MEGA_BILESEN_BASLANGICI,
+      board: MEGA_BOARD,
       pinler
     }
   }
@@ -486,6 +536,21 @@ export function koddaKullanilanPinler(kod: string, tanim: KartSimulasyonTanimı)
         break
       }
     }
+  }
+  // Sayıyla yazılan pinler: digitalWrite(13, ...) → D13; analogRead(0) → A0
+  for (const m of temiz.matchAll(/\b(analogRead|analogWrite|pinMode|digitalWrite|digitalRead)\s*\(\s*(\d+|A\d+)\b/g)) {
+    const fonksiyon = m[1]
+    const ham = m[2]
+    let pinId: string | null = null
+    if (/^A\d+$/.test(ham)) {
+      pinId = tanim.pinler.some((p) => p.id === ham) ? ham : null
+    } else if (fonksiyon === 'analogRead' && tanim.tur === 'mega') {
+      pinId = tanim.pinler.some((p) => p.id === `A${ham}`) ? `A${ham}` : null
+    } else {
+      const numara = Number(ham)
+      pinId = tanim.pinler.find((p) => p.numara === numara || p.id === `D${numara}`)?.id ?? null
+    }
+    if (pinId) sonuc.add(pinId)
   }
   return sonuc
 }

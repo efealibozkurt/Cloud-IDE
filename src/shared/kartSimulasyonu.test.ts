@@ -48,6 +48,27 @@ describe('kartSimulasyonu', () => {
     expect(bilesenKartKutusu(0, tanim.bilesenBaslangici).y).toBe(tanim.bilesenBaslangici)
   })
 
+  it('Arduino Mega 2560 tanımı 70 pini, görsel motoru ve 4 bileşeni içerir', () => {
+    expect(simulasyonKartTuru('arduino:avr:mega')).toBe('mega')
+    expect(simulasyonKartTuru('arduino:avr:megaADK')).toBe('mega')
+    const tanim = kartSimulasyonuTanimla('arduino:avr:mega')!
+    expect(tanim).not.toBeNull()
+    expect(tanim.tur).toBe('mega')
+    expect(tanim.ad).toBe('Arduino Mega 2560')
+    expect(tanim.motor).toBe('gorsel')
+    expect(tanim.pinler).toHaveLength(70)
+    expect(tanim.pinler.find((p) => p.id === 'D53')).toBeDefined()
+    expect(tanim.pinler.find((p) => p.id === 'A15')).toBeDefined()
+    expect(tanim.pinler.find((p) => p.id === 'D20')!.ozellikler).toContain('i2c')
+    expect(tanim.pinler.find((p) => p.id === 'D21')!.ozellikler).toContain('i2c')
+    expect(tanim.pinler.find((p) => p.id === 'D53')!.ozellikler).toContain('spi')
+    expect(desteklenenBilesenler(tanim)).toEqual(['led', 'buton', 'role', 'buzzer'])
+    const kod = 'pinMode(13, OUTPUT); digitalWrite(13, HIGH); int x = analogRead(A0); Serial1.begin(9600);'
+    const kullanilan = koddaKullanilanPinler(kod, tanim)
+    expect(kullanilan.has('D13')).toBe(true)
+    expect(kullanilan.has('A0')).toBe(true)
+  })
+
   it('Uno tanımı 20 pini (D0-D13, A0-A5) doğru konumlarla içerir', () => {
     const tanim = kartSimulasyonuTanimla('arduino:avr:uno')
     expect(tanim).not.toBeNull()

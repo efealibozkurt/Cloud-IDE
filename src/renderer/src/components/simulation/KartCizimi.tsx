@@ -418,7 +418,7 @@ function BilesenKarti({
   }
   const rgbRenk = `rgb(${Math.round(rgbParlak.r * 255)}, ${Math.round(rgbParlak.g * 255)}, ${Math.round(rgbParlak.b * 255)})`
   const rgbAcik = Math.max(rgbParlak.r, rgbParlak.g, rgbParlak.b) > 0.08
-  const buzzerCalıyor = buzzerDurumu?.caliyor ?? false
+  const buzzerCalıyor = buzzerDurumu?.caliyor ?? parlak > 0.08
 
   let durumMetni = ''
   let aktif = false
@@ -725,6 +725,86 @@ function BilesenKarti({
   )
 }
 
+function MegaKarti({
+  board,
+  parlakliklar,
+  calisiyor
+}: {
+  board: { x: number; y: number; w: number; h: number }
+  parlakliklar: Readonly<Record<string, number>>
+  calisiyor: boolean
+}): ReactElement {
+  const d13 = parlakliklar.D13 ?? 0
+  const { x, y, w, h } = board
+  return (
+    <g>
+      {/* USB-B ve DC güç girişi */}
+      <rect x={x + 20} y={y - 34} width={66} height={40} rx={4} fill="#94a3b8" stroke="#64748b" strokeWidth={1.2} />
+      <rect x={x + 28} y={y - 28} width={50} height={16} rx={2} fill="#cbd5e1" />
+      <text x={x + 53} y={y - 15} textAnchor="middle" fontSize={7.5} fontWeight={700} fill="#334155" fontFamily="Inter, system-ui, sans-serif">
+        USB-B
+      </text>
+      <rect x={x + w - 92} y={y - 22} width={50} height={34} rx={6} fill="#1f2937" stroke="#475569" strokeWidth={1.2} />
+      <circle cx={x + w - 67} cy={y - 5} r={8} fill="#0f172a" stroke="#64748b" strokeWidth={1.2} />
+      <circle cx={x + w - 67} cy={y - 5} r={2.8} fill="#94a3b8" />
+      <rect x={x + w - 136} y={y - 18} width={26} height={26} rx={4} fill="#ef4444" stroke="#b91c1c" strokeWidth={1.2} />
+      <text x={x + w - 123} y={y + 20} textAnchor="middle" fontSize={6.5} fill="#d1fae5" fontFamily="ui-monospace, monospace">
+        RESET
+      </text>
+
+      {/* PCB */}
+      <rect x={x} y={y} width={w} height={h} rx={14} fill="#0b6670" stroke="#1ca7b0" strokeWidth={1.6} />
+      <rect x={x + 8} y={y + 8} width={w - 16} height={h - 16} rx={10} fill="none" stroke="#0e7f88" strokeWidth={1} />
+      <text x={x + w / 2} y={y + 30} textAnchor="middle" fontSize={11.5} fontWeight={800} letterSpacing={1.1} fill="#d1fae5" fontFamily="Inter, system-ui, sans-serif">
+        ARDUINO MEGA 2560
+      </text>
+
+      {/* L / TX / RX göstergeleri */}
+      <g>
+        <circle cx={x + 174} cy={y + 48} r={6} fill="#facc15" opacity={calisiyor ? 0.12 + d13 * 0.35 : 0.06} />
+        <circle cx={x + 174} cy={y + 48} r={3.8} fill={calisiyor && d13 > 0.08 ? '#fde047' : '#0f3d42'} stroke="#0f172a" strokeWidth={0.8} />
+        <text x={x + 174} y={y + 60} textAnchor="middle" fontSize={6} fill="#d1fae5" fontFamily="ui-monospace, monospace">L</text>
+        <circle cx={x + 192} cy={y + 48} r={3.8} fill="#0f3d42" stroke="#0f172a" strokeWidth={0.8} />
+        <text x={x + 192} y={y + 60} textAnchor="middle" fontSize={6} fill="#d1fae5" fontFamily="ui-monospace, monospace">TX</text>
+        <circle cx={x + 210} cy={y + 48} r={3.8} fill="#0f3d42" stroke="#0f172a" strokeWidth={0.8} />
+        <text x={x + 210} y={y + 60} textAnchor="middle" fontSize={6} fill="#d1fae5" fontFamily="ui-monospace, monospace">RX</text>
+      </g>
+
+      {/* ATmega2560 */}
+      <g>
+        <rect x={x + 86} y={y + 82} width={136} height={74} rx={4} fill="#141920" stroke="#334155" strokeWidth={1.2} />
+        {Array.from({ length: 10 }).map((_, i) => (
+          <g key={i}>
+            <rect x={x + 78} y={y + 88 + i * 6.4} width={6} height={2.6} fill="#94a3b8" opacity={0.8} />
+            <rect x={x + 224} y={y + 88 + i * 6.4} width={6} height={2.6} fill="#94a3b8" opacity={0.8} />
+          </g>
+        ))}
+        <circle cx={x + 94} cy={y + 91} r={2} fill="#475569" />
+        <text x={x + 154} y={y + 118} textAnchor="middle" fontSize={9.5} fontWeight={700} fill="#cbd5e1" fontFamily="ui-monospace, monospace">
+          ATMEGA2560
+        </text>
+        <text x={x + 154} y={y + 131} textAnchor="middle" fontSize={6.5} fill="#64748b" fontFamily="ui-monospace, monospace">
+          16 MHz · 256 KB Flash
+        </text>
+      </g>
+
+      {/* Kart özellikleri (pin etiketlerinin arasında kalan merkez alan) */}
+      <g fill="#d1fae5" fontSize={8} textAnchor="middle" fontFamily="Inter, system-ui, sans-serif" opacity={0.92}>
+        <text x={x + w / 2} y={y + 222}>54 dijital G/Ç · 16 analog giriş</text>
+        <text x={x + w / 2} y={y + 240}>4 donanımsal UART</text>
+        <text x={x + w / 2} y={y + 258}>I2C: D20 (SDA) / D21 (SCL)</text>
+        <text x={x + w / 2} y={y + 276}>SPI: D50–D53 (MISO/MOSI/SCK/SS)</text>
+        <text x={x + w / 2} y={y + 294}>15 PWM: D2–D13, D44–D46</text>
+        <text x={x + w / 2} y={y + 312}>8 KB SRAM · 4 KB EEPROM</text>
+        <text x={x + w / 2} y={y + 340}>Güç: 7–12 V (VIN) veya USB 5 V</text>
+      </g>
+      <text x={x + w / 2} y={y + 600} textAnchor="middle" fontSize={7} fill="#a7f3d0" fontFamily="ui-monospace, monospace">
+        ANALOG IN: A0 – A15
+      </text>
+    </g>
+  )
+}
+
 function Esp32Karti({
   board,
   parlakliklar,
@@ -902,7 +982,9 @@ function KartCizimi({
       aria-label={`${tanim.ad} etkileşimli kart simülasyonu`}
     >
       {/* Kart gövdesi */}
-      {tanim.tur === 'esp32' ? (
+      {tanim.tur === 'mega' ? (
+        <MegaKarti board={board} parlakliklar={parlakliklar} calisiyor={calisiyor} />
+      ) : tanim.tur === 'esp32' ? (
         <Esp32Karti board={board} parlakliklar={parlakliklar} calisiyor={calisiyor} />
       ) : tanim.tur === 'deneyap-mini-v2' ? (
         <DeneyapKarti board={board} parlakliklar={parlakliklar} calisiyor={calisiyor} />
@@ -1071,7 +1153,7 @@ function KartCizimi({
       {bilesenler.length === 0 && (
         <g>
           <text x={210} y={baslangic + 8} textAnchor="middle" fontSize={11} fill="var(--text-muted)" fontFamily="Inter, system-ui, sans-serif">
-            {tanim.motor === 'avr' ? 'Bir pin seçip bileşen ekleyin.' : 'Bir pin seçip LED, buton veya röle ekleyin.'}
+            {tanim.motor === 'avr' ? 'Bir pin seçip bileşen ekleyin.' : 'Bir pin seçip bileşen ekleyin.'}
           </text>
         </g>
       )}
