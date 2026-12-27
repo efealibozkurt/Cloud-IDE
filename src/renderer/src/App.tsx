@@ -26,6 +26,7 @@ import DilSecimi from './components/common/DilSecimi'
 import { dilSecilmisMi, cevir } from './i18n'
 import DeveloperMessageModal from './components/common/DeveloperMessageModal'
 import { ToastProvider } from './state/ToastContext'
+import { SimulasyonModelleriProvider } from './state/SimulasyonModelContext'
 import { AppStateProvider, useAppState } from './state/AppStateContext'
 import { SerialProvider } from './state/SerialContext'
 import { AgentProvider } from './state/AgentContext'
@@ -45,13 +46,15 @@ function kayitliSeriKonumu(): SeriKonum {
 function App(): ReactElement {
   return (
     <ToastProvider>
-      <AppStateProvider>
-        <SerialProvider>
-          <AgentProvider>
-            <AppShell />
-          </AgentProvider>
-        </SerialProvider>
-      </AppStateProvider>
+      <SimulasyonModelleriProvider>
+        <AppStateProvider>
+          <SerialProvider>
+            <AgentProvider>
+              <AppShell />
+            </AgentProvider>
+          </SerialProvider>
+        </AppStateProvider>
+      </SimulasyonModelleriProvider>
     </ToastProvider>
   )
 }

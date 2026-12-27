@@ -7,6 +7,7 @@ import type { DerlemeHatasi, LibrarySuggestionResult } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
 import { useAgent } from '../../state/AgentContext'
 import { useToast } from '../../state/ToastContext'
+import { useSimulasyonModelleri } from '../../state/SimulasyonModelContext'
 import { ayniDosyaMi } from '../../utils/paths'
 import { kutuphaneSembolleriniYenile } from '../editor/arduinoIntelliSense'
 import { useT } from '../../i18n'
@@ -251,6 +252,7 @@ function EksikKutuphane({ baslik }: { baslik: string }): ReactElement {
   const t = useT()
   const { compileActive } = useAppState()
   const { toastGoster } = useToast()
+  const { kutuphaneKur } = useSimulasyonModelleri()
   const [sonuc, setSonuc] = useState<LibrarySuggestionResult | null | 'hata'>(null)
   const [kuruluyor, setKuruluyor] = useState<string | null>(null)
 
@@ -268,9 +270,17 @@ function EksikKutuphane({ baslik }: { baslik: string }): ReactElement {
   const kur = async (ad: string, sonraDerle: boolean): Promise<void> => {
     setKuruluyor(ad)
     try {
-      await window.api.arduinoCli.installLibrary(ad, undefined, crypto.randomUUID())
+      const sonucKur = await kutuphaneKur(ad, { operationId: crypto.randomUUID() })
+      if (sonucKur.durum === 'iptal') return
       void kutuphaneSembolleriniYenile(true)
-      toastGoster(t('“{ad}” kuruldu', { ad }), 'basari')
+      if (sonucKur.modelKuruldu && sonucKur.model) {
+        toastGoster(t('“{ad}” ve {model} simülatör modeli kuruldu', { ad, model: sonucKur.model.ad }), 'basari')
+      } else {
+        toastGoster(t('“{ad}” kuruldu', { ad }), 'basari')
+      }
+      if (sonucKur.modelHata) {
+        toastGoster(t('“{ad}” kuruldu ama simülatör modeli kurulamadı: {hata}', { ad, hata: sonucKur.modelHata }), 'hata')
+      }
       setSonuc((s) => (s && s !== 'hata' ? { ...s, adaylar: s.adaylar.map((a) => (a.name === ad ? { ...a, installed: true } : a)) } : s))
       if (sonraDerle) await compileActive()
     } catch (hata) {

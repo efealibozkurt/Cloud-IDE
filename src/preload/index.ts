@@ -20,6 +20,7 @@ import type {
   SettingsAPI,
   SketchAPI,
   SkillsAPI,
+  SimulasyonModelleriAPI,
   WindowAPI
 } from '@shared/types'
 import { IPC_CHANNELS } from '@shared/types'
@@ -76,6 +77,12 @@ const arduinoCli: ArduinoCliAPI = {
   onOperationEvent: (dinleyici) =>
     olayaAbolOl<ArduinoOperationEvent>(IPC_CHANNELS.arduinoCli.onOperationEvent, dinleyici),
   onBusyChanged: (dinleyici) => olayaAbolOl<boolean>(IPC_CHANNELS.arduinoCli.onBusyChanged, dinleyici)
+}
+
+const simulasyonModelleri: SimulasyonModelleriAPI = {
+  list: () => ipcRenderer.invoke(IPC_CHANNELS.simulasyonModelleri.list),
+  install: (id) => ipcRenderer.invoke(IPC_CHANNELS.simulasyonModelleri.install, id),
+  uninstall: (id) => ipcRenderer.invoke(IPC_CHANNELS.simulasyonModelleri.uninstall, id)
 }
 
 const sketch: SketchAPI = {
@@ -255,7 +262,8 @@ const api: DretAPI = {
   agent,
   skills,
   window: windowApi,
-  ota
+  ota,
+  simulasyonModelleri
 }
 
 contextBridge.exposeInMainWorld('api', api)

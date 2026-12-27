@@ -10,6 +10,12 @@ duruyor; onlara v0.3.0'da küçük bir "basit kural motoru" eklendi (buton → L
 Kod tarafında ortak bir "kart tanımı" ve SVG çizimi var; kartın motoru farklıysa (Uno'da
 gerçek AVR, diğerlerinde görsel test) panel aynı yerde duruyor, sadece davranış değişiyor.
 
+**v0.4.0 eki — indirilebilir modeller:** Kullanıcı "kütüphane eklerken simülatör modeli de
+indirilsin mi?" diye sorulmasını ve modellerin sağ panelden eklenebilmesini istedi. Bunun
+için model kataloğu, Model Ekle / Simülatör Model Merkezi, kütüphane kurulumuyla ortak onay
+akışı ve gerçek I2C BME280 modeli eklendi. Ayrıntılı belge:
+[`simulasyon-modelleri.md`](simulasyon-modelleri.md).
+
 ## Neden böyle bir şey yaptım
 
 Arduino IDE'de bir kodu yazarken pinlerin kartın neresinde olduğunu, hangi pinin kullanıldığını
@@ -147,6 +153,31 @@ geldi ve gönderilen "Merhaba" harf harf `GELEN:M`, `GELEN:e`… olarak yankıla
 - Pencere arka planda kalırsa tarayıcı `requestAnimationFrame` çağrılarını durdurabiliyor;
   bu durumda simülasyon duraklar, pencere öne gelince kaldığı yerden devam eder.
 
+## İndirilebilir modeller (v0.4.0)
+
+- Sağ panelde **Model Ekle** düğmesi **Simülatör Model Merkezi**'ni açar. Katalogda 13
+  model var: 7 analog sensör (NTC sıcaklık, MQ-2 gaz, toprak nemi, yağmur, ses, FSR kuvvet,
+  flex esneme), 5 dijital sensör (alev, IR engel, Hall, titreşim, eğim anahtarı) ve
+  **BME280 (I2C)**.
+- Kurulan model panelde bileşen düğmesi olarak çıkar; analog model A0–A5'e kaydırıcıyla
+  voltaj verir, dijital model karta tıklanınca HIGH/LOW olur, BME280 üç kaydırıcıyla
+  sıcaklık/nem/basınç üretir.
+- **Kütüphane kurarken model sorusu:** Kütüphane Yöneticisi, Modül Ekle, derleme hatasındaki
+  eksik kütüphane önerisi ve şablon sihirbazı ortak `SimulasyonModelContext` akışını kullanır.
+  Kütüphaneye bağlı model henüz kurulu değilse "İkisini de kur / Yalnız kütüphane / Vazgeç"
+  penceresi açılır. "İkisini de kur" kütüphaneyi (bağımlılıklarıyla) ve modeli birlikte kurar.
+- **BME280 gerçek kütüphaneyle çalışır:** `UnoSimulator` artık `AVRTWI` kullanıyor;
+  `I2CVeriyolu` ve `Bme280Cihazi` sınıfları 0x76/0x77 adresli sanal BME280'i oluşturur.
+  Kalibrasyon katsayıları ve hedef sıcaklık/nem/basınç için ham ADC değerleri BigInt ile
+  tersine çözülür; `Adafruit BME280 Library` gerçek ölçüm gibi değer okur.
+- Model kurulumları kullanıcı verisinde `simulasyon-modelleri/kurulu.json` ve
+  `simulasyon-modelleri/<id>.json` olarak tutulur. Katalog şimdilik uygulamayla gömülüdür;
+  uzak katalog altyapısı aynı `list/install/uninstall` arayüzüyle sonradan eklenebilir.
+- Kütüphane–model eşlemesi şu an `Adafruit BME280 Library` ↔ `bme280` içindir. Diğer
+  kütüphanelerde (DHT22, MPU6050, GPS, DallasTemperature…) model eklendiğinde aynı soru
+  otomatik çıkar; bu sürümde o modeller henüz katalogda yoktur.
+- Ayrıntılar, model ekleme rehberi ve sınırlar: [`simulasyon-modelleri.md`](simulasyon-modelleri.md).
+
 ## ESP32 DevKit (v0.2.1) — görsel pin testi
 
 ESP32'de gerçek firmware çalıştırmadığımız için buradaki "simülasyon" bir pin/bileşen testi.
@@ -205,6 +236,14 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
 
 ## Ortak arayüz ve dosyalar
 
+- `src/shared/simulasyonModelleri.ts` — indirilebilir model kataloğu (13 model) ve yardımcıları.
+- `src/main/services/SimulasyonModelService.ts`, `src/main/ipc/simulasyonModelleriIpc.ts` —
+  kurulu model durumu, manifest yazımı, IPC.
+- `src/renderer/src/state/SimulasyonModelContext.tsx` — kütüphane + model kurulum akışı ve
+  onay penceresi; `components/simulation/ModelKurulumOnayi.tsx`,
+  `SimulasyonModelMerkezi.tsx`.
+- `src/renderer/src/components/simulation/I2CVeriyolu.ts`, `Bme280Cihazi.ts` — sanal I2C
+  hattı ve BME280 aygıt modeli.
 - `src/shared/kartSimulasyonu.ts` — kart tanımları (Uno, ESP32, Deneyap), pin koordinatları,
   10 bileşen tanımı ve pin rolleri, bileşen ekleme kuralları (en fazla 12, çok pinlilerde tek
   kayıt), `girisSeviyeleri()`, `analogGirisleri()`, `basitKurallariCikar()`,
@@ -233,7 +272,9 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
   koordinatları, bileşen sınırı/etiketleri, giriş seviyeleri (GND/VCC), çok pinli varsayılan
   pinler, analog giriş eşlemesi, görsel kural motoru, Deneyap takma ad taraması, kart yerleşimi.
 - `src/shared/avrHex.test.ts`: veri kaydı, genişletilmiş adres (tip 04), bozuk sağlama toplamı.
-- `src/renderer/src/components/simulation/UnoSimulator.test.ts` (9 test): buton→LED, Serial
+- `src/shared/simulasyonModelleri.test.ts`, `src/main/services/SimulasyonModelService.test.ts`:
+  katalog/eşleme/dönüşüm, model kurulum manifesti.
+- `src/renderer/src/components/simulation/UnoSimulator.test.ts` (10 test): buton→LED, Serial
   TX/RX, `analogRead`, `Servo`, `tone`, HC-SR04, LiquidCrystal. Fixture HEX'ler
   `__fixtures__/` altında; sketch kaynakları `__fixtures__/sketches/` altında.
 - `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` Fedora'da koşuyorum.
@@ -261,6 +302,10 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
   kart tanımına `motor`/`bilesenBaslangici` alanları.
 - **v0.2.2 — Deneyap Mini v2:** D0–D14 ve A0–A7 pinleri, GPKEY/RGB takma adları, görsel test,
   kırmızı Deneyap kart çizimi, kaynak metninden pin kullanımı taraması.
+- **v0.4.0 — Kütüphane + simülatör modeli birlikte:** Kütüphane kurulumunda "Simülatör
+  modeli de indirilsin mi?" onayı; Model Ekle / Simülatör Model Merkezi; 13 modelli katalog
+  (analog/dijital sensörler + gerçek I2C BME280); `AVRTWI` + BME280 cihaz modeli; Model
+  Servisi + IPC; BME280 için gerçek Adafruit kütüphanesiyle test.
 - **v0.3.0 — Arduino Uno tam destek:** 10 bileşen (LED, buton, röle, buzzer, potansiyometre,
   LDR, servo, RGB LED, HC-SR04, LCD 16×2), bileşen sınırı 12, çok pinli bileşenler için pin
   atama editörü, gerçek ADC (`analogRead`), LCD HD44780 modeli, HC-SR04 + `pulseIn`, Servo,

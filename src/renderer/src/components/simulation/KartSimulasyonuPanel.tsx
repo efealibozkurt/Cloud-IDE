@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { CircuitBoard, Play, Plus, RotateCcw, Square, X } from 'lucide-react'
+import { CircuitBoard, Cpu, PackagePlus, Play, Plus, RotateCcw, Square, X } from 'lucide-react'
 import {
   BILESEN_ADLARI,
   BILESEN_TANIMLARI,
   BILESEN_TURLERI,
   EN_FAZLA_BILESEN,
+  MODEL_BILESEN_TURLERI,
   analogGirisleri,
   analogKanalNo,
   basitKurallariCikar,
@@ -27,12 +28,15 @@ import {
 } from '@shared/kartSimulasyonu'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
+import { useSimulasyonModelleri } from '../../state/SimulasyonModelContext'
 import { usePinSorunlari } from '../../hooks/usePinSorunlari'
 import { useT } from '../../i18n'
 import { ayniDosyaMi } from '../../utils/paths'
 import { cn } from '../../utils/cn'
 import KartCizimi, { type BuzzerDurumu } from './KartCizimi'
+import SimulasyonModelMerkezi from './SimulasyonModelMerkezi'
 import { UnoSimulator, type LcdDurumu, type UnoSimulasyonAyari } from './UnoSimulator'
+import type { SimulasyonModeli } from '@shared/simulasyonModelleri'
 
 const DEPO_ONEKI = 'cloud_ide_sim_bilesen_'
 
@@ -40,6 +44,7 @@ const DEPO_ONEKI = 'cloud_ide_sim_bilesen_'
 function cevreAyariOlustur(bilesenler: readonly SimBilesen[]): UnoSimulasyonAyari {
   const lcdler: NonNullable<UnoSimulasyonAyari['lcdler']> = []
   const hcsr04ler: NonNullable<UnoSimulasyonAyari['hcsr04ler']> = []
+  const bme280ler: NonNullable<UnoSimulasyonAyari['bme280ler']> = []
   for (const b of bilesenler) {
     const harita = bilesenPinHaritasi(b)
     if (b.tur === 'lcd16x2') {
@@ -48,9 +53,17 @@ function cevreAyariOlustur(bilesenler: readonly SimBilesen[]): UnoSimulasyonAyar
       }
     } else if (b.tur === 'hc-sr04' && harita.trig && harita.echo) {
       hcsr04ler.push({ id: b.id, trigPin: harita.trig, echoPin: harita.echo, mesafeCm: b.deger ?? 100 })
+    } else if (b.tur === 'bme280') {
+      const d = b.modelDegerleri ?? {}
+      bme280ler.push({
+        id: b.id,
+        sicaklik: d.sicaklik ?? 24,
+        nem: d.nem ?? 50,
+        basinc: d.basinc ?? 1013
+      })
     }
   }
-  return { analoglar: analogGirisleri(bilesenler), lcdler, hcsr04ler }
+  return { analoglar: analogGirisleri(bilesenler), lcdler, hcsr04ler, bme280ler }
 }
 
 function kayitliBilesenler(tur: SimulasyonKartTuru): SimBilesen[] {
@@ -59,7 +72,7 @@ function kayitliBilesenler(tur: SimulasyonKartTuru): SimBilesen[] {
     if (!ham) return []
     const dizi = JSON.parse(ham) as unknown
     if (!Array.isArray(dizi)) return []
-    const gecerliTurler = new Set<string>(BILESEN_TURLERI)
+    const gecerliTurler = new Set<string>([...BILESEN_TURLERI, ...MODEL_BILESEN_TURLERI])
     return dizi
       .filter((x): x is SimBilesen => {
         if (!x || typeof x !== 'object') return false
@@ -69,7 +82,9 @@ function kayitliBilesenler(tur: SimulasyonKartTuru): SimBilesen[] {
           typeof b.tur === 'string' &&
           gecerliTurler.has(b.tur) &&
           typeof b.pin === 'string' &&
-          typeof b.etiket === 'string'
+          typeof b.etiket === 'string' &&
+          (b.tur !== 'bme280' || typeof b.modelId === 'string') &&
+          (!['analog-sensor', 'dijital-sensor'].includes(b.tur) || typeof b.modelId === 'string')
         )
       })
       .slice(0, EN_FAZLA_BILESEN)
@@ -93,6 +108,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   const { state, saveAllTabs } = useAppState()
   const { toastGoster } = useToast()
   const { ozet } = usePinSorunlari()
+  const { kuruluModeller } = useSimulasyonModelleri()
 
   const [bilesenler, setBilesenler] = useState<SimBilesen[]>(() => kayitliBilesenler(tanim.tur))
   const [seciliPin, setSeciliPin] = useState<string | null>(null)
@@ -109,6 +125,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   const [txAktif, setTxAktif] = useState(false)
   const [basiliIdler, setBasiliIdler] = useState<Set<string>>(() => new Set())
   const [gorselCikislar, setGorselCikislar] = useState<Record<string, boolean>>({})
+  const [modelMerkeziAcik, setModelMerkeziAcik] = useState(false)
 
   const simRef = useRef<UnoSimulator | null>(null)
   const rafRef = useRef<number | null>(null)
@@ -418,6 +435,88 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
     setBilesenler((onceki) => [...onceki, yeniBilesen(onceki, tur, seciliPin)])
   }
 
+  const modelBileseniEkle = (model: SimulasyonModeli): void => {
+    if (bilesenler.length >= EN_FAZLA_BILESEN) {
+      toastGoster(t('En fazla {n} bileşen eklenebilir', { n: EN_FAZLA_BILESEN }), 'hata')
+      return
+    }
+    const ayniModel = bilesenler.filter((b) => b.modelId === model.id).length
+    const etiket = ayniModel === 0 ? model.ad : `${model.ad} ${ayniModel + 1}`
+    if (model.bilesenTuru === 'analog-sensor') {
+      if (!seciliPin) {
+        toastGoster(t('Önce A0–A5 arasından bir analog pin seçin'), 'hata')
+        return
+      }
+      if (analogKanalNo(seciliPin) === null) {
+        toastGoster(t('Analog sensörler yalnız A0–A5 pinlerine bağlanır'), 'hata')
+        return
+      }
+      const engel = bilesenEklenebilirMi(bilesenler, 'analog-sensor', seciliPin)
+      if (engel) {
+        toastGoster(t(engel), 'hata')
+        return
+      }
+      const a = model.analog
+      const yuzde = a && a.max !== a.min ? ((a.varsayilan - a.min) / (a.max - a.min)) * 100 : 50
+      setBilesenler((onceki) => [
+        ...onceki,
+        {
+          id: crypto.randomUUID(),
+          tur: 'analog-sensor',
+          modelId: model.id,
+          pin: seciliPin,
+          etiket,
+          deger: Math.max(0, Math.min(100, yuzde))
+        }
+      ])
+      return
+    }
+    if (model.bilesenTuru === 'dijital-sensor') {
+      if (!seciliPin) {
+        toastGoster(t('Önce bir dijital pin seçin'), 'hata')
+        return
+      }
+      const engel = bilesenEklenebilirMi(bilesenler, 'dijital-sensor', seciliPin)
+      if (engel) {
+        toastGoster(t(engel), 'hata')
+        return
+      }
+      setBilesenler((onceki) => [
+        ...onceki,
+        { id: crypto.randomUUID(), tur: 'dijital-sensor', modelId: model.id, pin: seciliPin, etiket, deger: 0 }
+      ])
+      return
+    }
+    const pinler = model.varsayilanPinler ?? { sda: 'A4', scl: 'A5' }
+    const engel = bilesenEklenebilirMi(bilesenler, 'bme280', pinler.sda ?? 'A4')
+    if (engel) {
+      toastGoster(t(engel), 'hata')
+      return
+    }
+    const degerler: Record<string, number> = {}
+    for (const alan of model.degerAlanlari ?? []) degerler[alan.anahtar] = alan.varsayilan
+    setBilesenler((onceki) => [
+      ...onceki,
+      {
+        id: crypto.randomUUID(),
+        tur: 'bme280',
+        modelId: model.id,
+        pin: pinler.sda ?? 'A4',
+        pinler: { ...pinler },
+        etiket,
+        modelDegerleri: degerler
+      }
+    ])
+  }
+
+  const modelDegerDegistir = (id: string, anahtar: string, deger: number): void => {
+    setBilesenler((onceki) =>
+      onceki.map((b) =>
+        b.id === id ? { ...b, modelDegerleri: { ...(b.modelDegerleri ?? {}), [anahtar]: deger } } : b
+      )
+    )
+  }
+
   const bilesenSil = (id: string): void => {
     setBasiliIdler((onceki) => {
       if (!onceki.has(id)) return onceki
@@ -500,7 +599,9 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   const gosterilenPinDurumlari = gorselSeviyeler?.pinDurumlari ?? pinDurumlari
   const gosterilenParlakliklar = gorselSeviyeler?.parlakliklar ?? parlakliklar
   const desteklenen = desteklenenBilesenler(tanim)
-  const cokPinliBilesenler = bilesenler.filter((b) => cokPinliMi(b.tur))
+  const cokPinliBilesenler = bilesenler.filter(
+    (b) => cokPinliMi(b.tur) && !(MODEL_BILESEN_TURLERI as readonly string[]).includes(b.tur)
+  )
   const seriPinCakismasi =
     tanim.motor === 'avr' && bilesenler.some((b) => bilesenPinleri(b).some((p) => p === 'D0' || p === 'D1'))
   const seriEtiket =
@@ -582,6 +683,41 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
             {t(BILESEN_ADLARI[tur])}
           </button>
         ))}
+        {tanim.motor === 'avr' &&
+          kuruluModeller.map((model) => {
+            const pinGerekli = model.bilesenTuru !== 'bme280'
+            const pinYok = pinGerekli && !seciliPin
+            return (
+              <button
+                key={model.id}
+                type="button"
+                onClick={() => modelBileseniEkle(model)}
+                disabled={bilesenler.length >= EN_FAZLA_BILESEN || pinYok}
+                title={
+                  bilesenler.length >= EN_FAZLA_BILESEN
+                    ? t('En fazla {n} bileşen eklenebilir', { n: EN_FAZLA_BILESEN })
+                    : pinYok
+                      ? t('Önce karttan bir pin seçin')
+                      : `${model.ad} ${t('ekle')}`
+                }
+                className="flex h-6 items-center gap-1 rounded-control border border-accent-border bg-accent-soft px-2 text-[10.5px] font-medium text-accent-text hover:border-accent disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <Cpu className="h-3 w-3" />
+                {model.ad}
+              </button>
+            )
+          })}
+        {tanim.motor === 'avr' && (
+          <button
+            type="button"
+            onClick={() => setModelMerkeziAcik(true)}
+            title={t('Simülatör modellerini indir / yönet')}
+            className="flex h-6 items-center gap-1 rounded-control border border-accent-border bg-accent-soft px-2 text-[10.5px] font-medium text-accent-text hover:border-accent"
+          >
+            <PackagePlus className="h-3 w-3" />
+            {t('Model Ekle')}
+          </button>
+        )}
         {bilesenler.length > 0 && (
           <span className="ml-auto text-[10px] text-ink-muted">
             {bilesenler.length}/{EN_FAZLA_BILESEN}
@@ -647,6 +783,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
           onBilesenSil={bilesenSil}
           onGerilimDegistir={gerilimDegistir}
           onDegerDegistir={degerDegistir}
+          onModelDegerDegistir={modelDegerDegistir}
         />
 
         <div className="mt-2 rounded-control border border-hairline bg-inset px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-muted">
@@ -675,6 +812,9 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
               </p>
               <p className="mt-1">
                 {t('Bileşenler: LED, buton, röle, buzzer, potansiyometre, LDR, servo, RGB LED, HC-SR04 ve LCD 16×2.')}
+              </p>
+              <p className="mt-1">
+                {t('Ek sensörler için “Model Ekle” ile model indirebilir veya kütüphane kurarken modeli de kurabilirsin.')}
               </p>
             </>
           )}
@@ -753,6 +893,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
           </p>
         </div>
       )}
+      {modelMerkeziAcik && <SimulasyonModelMerkezi onKapat={() => setModelMerkeziAcik(false)} />}
     </div>
   )
 }

@@ -21,7 +21,9 @@ export const BILESEN_TURLERI = [
   'hc-sr04',
   'lcd16x2'
 ] as const
-export type BilesenTuru = (typeof BILESEN_TURLERI)[number]
+export const MODEL_BILESEN_TURLERI = ['analog-sensor', 'dijital-sensor', 'bme280'] as const
+export type ModelBilesenTuru = (typeof MODEL_BILESEN_TURLERI)[number]
+export type BilesenTuru = (typeof BILESEN_TURLERI)[number] | ModelBilesenTuru
 
 export type LedRengi = 'kirmizi' | 'yesil' | 'sari' | 'mavi'
 export type ButonGerilimi = 'gnd' | 'vcc'
@@ -77,6 +79,24 @@ export const BILESEN_TANIMLARI: Record<BilesenTuru, BilesenTanim> = {
       { rol: 'd6', etiket: 'D6' },
       { rol: 'd7', etiket: 'D7' }
     ]
+  },
+  'analog-sensor': {
+    ad: 'Analog Sensör',
+    kisa: 'İndirilebilir model: analog giriş (A0–A5)',
+    pinRolleri: [{ rol: 'ana', etiket: 'Sinyal' }]
+  },
+  'dijital-sensor': {
+    ad: 'Dijital Sensör',
+    kisa: 'İndirilebilir model: dijital giriş',
+    pinRolleri: [{ rol: 'ana', etiket: 'Sinyal' }]
+  },
+  bme280: {
+    ad: 'BME280',
+    kisa: 'İndirilebilir model: I2C sıcaklık / nem / basınç',
+    pinRolleri: [
+      { rol: 'sda', etiket: 'SDA' },
+      { rol: 'scl', etiket: 'SCL' }
+    ]
   }
 }
 
@@ -94,6 +114,10 @@ export interface SimBilesen {
   gerilim?: ButonGerilimi
   /** Analog/potansiyometre veya mesafe gibi ayarlanabilir değer */
   deger?: number
+  /** İndirilebilir model bileşenlerinde model kimliği (ör. ntc-sicaklik, bme280) */
+  modelId?: string
+  /** Çok değerli model bileşenlerinde anahtar → değer (ör. BME280 sıcaklık/nem/basınç) */
+  modelDegerleri?: Record<string, number>
   /** Anlık basılı durumu (yalnızca arayüz durumu; kalıcı değildir) */
   basili?: boolean
 }
@@ -148,7 +172,7 @@ export function analogKanalNo(pinId: string): number | null {
 export function analogGirisleri(bilesenler: readonly SimBilesen[]): Array<{ kanal: number; voltaj: number }> {
   const kanallar = new Map<number, number>()
   for (const b of bilesenler) {
-    if (b.tur !== 'potansiyometre' && b.tur !== 'ldr') continue
+    if (b.tur !== 'potansiyometre' && b.tur !== 'ldr' && b.tur !== 'analog-sensor') continue
     const kanal = analogKanalNo(b.pin)
     if (kanal === null) continue
     const oran = Math.max(0, Math.min(100, b.deger ?? 50)) / 100
@@ -193,7 +217,10 @@ export const BILESEN_ADLARI: Record<BilesenTuru, string> = {
   servo: 'Servo SG90',
   'rgb-led': 'RGB LED',
   'hc-sr04': 'HC-SR04',
-  lcd16x2: 'LCD 16×2'
+  lcd16x2: 'LCD 16×2',
+  'analog-sensor': 'Analog Sensör',
+  'dijital-sensor': 'Dijital Sensör',
+  bme280: 'BME280'
 }
 
 export const LED_RENKLERI: Record<LedRengi, { ad: string; hex: string; parlakHex: string }> = {
@@ -476,6 +503,11 @@ export function girisSeviyeleri(
 ): Record<string, boolean> {
   const seviyeler: Record<string, boolean> = {}
   for (const pin of pinler) {
+    const dijitalSensor = bilesenler.find((b) => b.tur === 'dijital-sensor' && b.pin === pin.id)
+    if (dijitalSensor) {
+      seviyeler[pin.id] = (dijitalSensor.deger ?? 0) >= 50
+      continue
+    }
     const butonlar = bilesenler.filter((b) => b.tur === 'buton' && b.pin === pin.id)
     if (butonlar.length === 0) {
       // Boşta kalan giriş: dahili pull-up varsayımıyla yüksek

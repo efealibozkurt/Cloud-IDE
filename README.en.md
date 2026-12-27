@@ -161,10 +161,11 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 - **Start** compiles the code with `arduino-cli` and runs real AVR simulation of the ATmega328P using `avr8js` (16 MHz)
 - Holding a button changes the input pin; LED/relay/buzzer/servo/LCD outputs come alive according to the code; `analogRead`, `Servo`, `LiquidCrystal`, `tone`, `pulseIn` and PWM work
 - **Serial Monitor (simulation)** in the panel: shows `Serial.print/println` output, reads the baud rate from the sketch and sends text to the Arduino (`Serial.available`/`Serial.read`)
+- **Library + simulator model together:** when installing a library with a matching model it asks “Also download the simulator model?”; choosing **Install both** installs both. The **Add Model** (Simulator Model Center) in the right panel downloads analog/digital sensor models and a real I2C **BME280** model in one click
 - Pins of multi-pin components can be changed in the panel; potentiometers/LDRs connect only to A0–A5; using D0/D1 shows a USB serial port warning
 - Pins used by the code are marked with an amber ring; button wiring can be switched between GND (INPUT_PULLUP) and VCC
 - Connections are kept in local storage; supported boards: Arduino Uno (real AVR simulation), ESP32 DevKit and Deneyap Mini v2 (visual pin test; firmware is not executed, simple `digitalRead/digitalWrite` rules are applied)
-- Detailed notes, design decisions and limits: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) · Arduino issues and serial port research: [`docs/arduino-arastirma.md`](docs/arduino-arastirma.md) — these contributions are open source and free of charge; they may not be monetized, only voluntary donations are welcome
+- Detailed notes, design decisions and limits: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) · Arduino issues and serial port research: [`docs/arduino-arastirma.md`](docs/arduino-arastirma.md) · simulator models: [`docs/simulasyon-modelleri.md`](docs/simulasyon-modelleri.md) — these contributions are open source and free of charge; they may not be monetized, only voluntary donations are welcome
 
 ### 🌍 Language support
 - **English** and **Turkish** interface; the language is asked on first launch and can be changed later in **Settings › General**

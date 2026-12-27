@@ -2,10 +2,12 @@ import {
   AVRADC,
   AVRIOPort,
   AVRTimer,
+  AVRTWI,
   AVRUSART,
   CPU,
   PinState,
   adcConfig,
+  twiConfig,
   avrInstruction,
   portBConfig,
   portCConfig,
@@ -16,6 +18,8 @@ import {
   usart0Config
 } from 'avr8js'
 import { intelHexCoz } from '@shared/avrHex'
+import { Bme280Cihazi } from './Bme280Cihazi'
+import { I2CVeriyolu } from './I2CVeriyolu'
 
 /** Arduino Uno (ATmega328P) pin → port/bit eşlemesi */
 export const UNO_PIN_ESLESMESI: Record<string, { port: 'B' | 'C' | 'D'; bit: number }> = {
@@ -67,6 +71,7 @@ export interface UnoSimulasyonAyari {
   lcdler?: Array<{ id: string; pinler: Record<string, string> }>
   hcsr04ler?: Array<{ id: string; trigPin: string; echoPin: string; mesafeCm: number }>
   analoglar?: Array<{ kanal: number; voltaj: number }>
+  bme280ler?: Array<{ id?: string; sicaklik: number; nem: number; basinc: number }>
 }
 
 interface LcdIciDurum {
@@ -108,6 +113,9 @@ export class UnoSimulator {
   private sonFrekans: Record<string, { hz: number; cevrim: number }> = {}
   private lcdler = new Map<string, LcdIciDurum>()
   private hcsr04ler = new Map<string, { trigPin: string; echoPin: string; mesafeCm: number; trigOnceki: boolean }>()
+  private twi: AVRTWI
+  private i2c: I2CVeriyolu
+  private bme280: Bme280Cihazi | null = null
 
   /** Seri porta yazılan toplam bayt (TX etkinliği göstergesi için) */
   txSayisi = 0
@@ -129,6 +137,9 @@ export class UnoSimulator {
     new AVRTimer(this.cpu, timer2Config)
     this.adc = new AVRADC(this.cpu, adcConfig)
     this.usart = new AVRUSART(this.cpu, usart0Config, 16_000_000)
+    this.twi = new AVRTWI(this.cpu, twiConfig, 16_000_000)
+    this.i2c = new I2CVeriyolu(this.twi)
+    this.twi.eventHandler = this.i2c
     this.usart.onByteTransmit = (deger: number) => {
       this.txSayisi++
       this.txTampon += String.fromCharCode(deger)
@@ -213,6 +224,17 @@ export class UnoSimulator {
         })
       }
       for (const id of [...this.hcsr04ler.keys()]) if (!yeni.has(id)) this.hcsr04ler.delete(id)
+    }
+    if (ayar.bme280ler && ayar.bme280ler.length > 0) {
+      if (!this.bme280) {
+        this.bme280 = new Bme280Cihazi()
+        this.i2c.cihazEkle(this.bme280)
+      }
+      const b = ayar.bme280ler[0]
+      this.bme280.degerleriAyarla(b.sicaklik, b.nem, b.basinc)
+    } else if (this.bme280) {
+      this.i2c.cihazKaldir(this.bme280)
+      this.bme280 = null
     }
   }
 

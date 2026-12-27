@@ -5,6 +5,7 @@ import { isCustomProvider, type CustomAIProvider, type CustomAIProviderId } from
 export * from './ozelSaglayici'
 
 import type { SistemBilgisi, TemizlemeBaglami } from './tanilama'
+import type { SimulasyonModelDurumu } from './simulasyonModelleri'
 /**
  * Main, preload ve renderer arasında paylaşılan ortak tip tanımları.
  * Preload katmanının contextBridge ile expose ettiği API'nin tek doğruluk
@@ -36,6 +37,11 @@ export interface AppInfoAPI {
 export const IPC_CHANNELS = {
   app: {
     getVersion: 'app:getVersion'
+  },
+  simulasyonModelleri: {
+    list: 'simulasyonModelleri:list',
+    install: 'simulasyonModelleri:install',
+    uninstall: 'simulasyonModelleri:uninstall'
   },
   arduinoCli: {
     getStatus: 'arduinoCli:getStatus',
@@ -699,6 +705,16 @@ export interface AppSettings {
 // ────────────────────────────────────────────────────────────────────────
 // Preload API yüzeyi
 // ────────────────────────────────────────────────────────────────────────
+
+/** İndirilebilir simülasyon modelleri (sağ panel sensör modelleri) */
+export interface SimulasyonModelleriAPI {
+  /** Katalogdaki tüm modeller ve kurulu olup olmadıkları */
+  list: () => Promise<SimulasyonModelDurumu[]>
+  /** Model paketini kurar (gerekirse önce kütüphanesi çağıran tarafından kurulur) */
+  install: (id: string) => Promise<SimulasyonModelDurumu[]>
+  /** Kurulu modeli kaldırır */
+  uninstall: (id: string) => Promise<SimulasyonModelDurumu[]>
+}
 
 export interface ArduinoCliAPI {
   getStatus: () => Promise<ArduinoCliStatus>
@@ -1401,5 +1417,6 @@ export interface DretAPI {
   skills: SkillsAPI
   window: WindowAPI
   ota: OtaAPI
+  simulasyonModelleri: SimulasyonModelleriAPI
 }
 

@@ -216,5 +216,30 @@ describe('kartSimulasyonu', () => {
     // Dijital pine bağlı potansiyometre analog kanal üretmez
     const yanlis = yeniBilesen([], 'potansiyometre', 'D7')
     expect(analogGirisleri([yanlis])).toEqual([])
+
+    // İndirilebilir analog sensör modeli 0–100 değerini ADC voltajına çevirir
+    const ntc: SimBilesen = {
+      id: 'm1',
+      tur: 'analog-sensor',
+      modelId: 'ntc-sicaklik',
+      pin: 'A2',
+      etiket: 'NTC Sıcaklık Sensörü',
+      deger: 50
+    }
+    expect(analogGirisleri([ntc])).toEqual([{ kanal: 2, voltaj: 2.5 }])
+  })
+
+  it('dijital sensör modeli pin seviyesini degerine göre HIGH/LOW yapar', () => {
+    const tanim = kartSimulasyonuTanimla('arduino:avr:uno')!
+    const sensor: SimBilesen = {
+      id: 'd1',
+      tur: 'dijital-sensor',
+      modelId: 'alev-sensoru',
+      pin: 'D7',
+      etiket: 'Alev Sensörü',
+      deger: 0
+    }
+    expect(girisSeviyeleri([sensor], tanim.pinler, new Set()).D7).toBe(false)
+    expect(girisSeviyeleri([{ ...sensor, deger: 100 }], tanim.pinler, new Set()).D7).toBe(true)
   })
 })

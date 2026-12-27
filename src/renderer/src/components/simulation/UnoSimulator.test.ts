@@ -12,6 +12,7 @@ const SERVO_HEX = hexDosyasi('servo')
 const BUZZER_HEX = hexDosyasi('buzzer')
 const HCSR04_HEX = hexDosyasi('hcsr04')
 const LCD_HEX = hexDosyasi('lcd')
+const BME280_HEX = hexDosyasi('bme280')
 
 // blink.uno.hex kaynağı: D2 INPUT_PULLUP buton, D13 çıkış; buton basılıysa D13 yanar.
 describe('UnoSimulator', () => {
@@ -108,6 +109,20 @@ describe('UnoSimulator', () => {
     const okunan = sayilar[sayilar.length - 1]
     expect(okunan).toBeGreaterThanOrEqual(98)
     expect(okunan).toBeLessThanOrEqual(102)
+  })
+
+  it('BME280 I2C modeli: Adafruit kütüphanesi sıcaklık/nem/basınç okur', () => {
+    const sim = new UnoSimulator(BME280_HEX)
+    sim.cevreAyarla({ bme280ler: [{ id: 'b1', sicaklik: 25, nem: 60, basinc: 1008 }] })
+    sim.runFor(9_000_000) // setup + birkaç ölçüm (~560 ms)
+    const metin = sim.txAl()
+    expect(metin).toContain('OK')
+    const satirlar = metin.split(/\r?\n/).filter((x) => /^-?\d+[.,]\d+,-?\d+[.,]\d+,-?\d+[.,]\d+$/.test(x.trim()))
+    expect(satirlar.length).toBeGreaterThan(0)
+    const [sicaklik, nem, basinc] = satirlar[satirlar.length - 1].split(',').map((x) => Number(x.replace(',', '.')))
+    expect(sicaklik).toBeCloseTo(25, 0)
+    expect(nem).toBeCloseTo(60, 0)
+    expect(basinc).toBeCloseTo(1008, 0)
   })
 
   it('LiquidCrystal 16x2: iki satıra yazılan metin LCD tamponunda görünür', () => {

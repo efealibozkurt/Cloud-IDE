@@ -15,6 +15,7 @@ import {
 } from '@shared/sablonlar'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
+import { useSimulasyonModelleri } from '../../state/SimulasyonModelContext'
 import { GIRDI_SINIFI, SECICI_SINIFI, Tus } from '../common/Tus'
 import { Alert } from '../ui/Alert'
 import { cn } from '../../utils/cn'
@@ -24,6 +25,7 @@ const KATEGORILER: SablonKategorisi[] = ['Temel', 'Sensör', 'Hareket', 'Ekran',
 function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
   const { state, addSketchToWorkspace } = useAppState()
   const { toastGoster } = useToast()
+  const { kutuphaneKur } = useSimulasyonModelleri()
   const fqbn = state.arduinoCli.selectedFqbn
   const { aile, taninan } = useMemo(() => kartAilesiBul(fqbn), [fqbn])
 
@@ -70,7 +72,11 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
     try {
       for (const k of eksikler) {
         setMesgul(`“${k}” kuruluyor…`)
-        await window.api.arduinoCli.installLibrary(k, undefined, crypto.randomUUID())
+        const sonuc = await kutuphaneKur(k, { operationId: crypto.randomUUID() })
+        if (sonuc.durum === 'iptal') {
+          setMesgul(null)
+          return
+        }
       }
       setMesgul('Proje oluşturuluyor…')
       const info = await window.api.sketch.createFromTemplate(ad, kod)

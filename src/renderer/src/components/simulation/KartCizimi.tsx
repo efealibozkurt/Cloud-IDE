@@ -10,6 +10,7 @@ import {
   type SimBilesen,
   type SimulasyonPini
 } from '@shared/kartSimulasyonu'
+import { modelDegerMetni, simulasyonModeliBul, type SimulasyonModeli } from '@shared/simulasyonModelleri'
 import type { LcdDurumu } from './UnoSimulator'
 
 export interface BuzzerDurumu {
@@ -36,6 +37,7 @@ interface Props {
   onBilesenSil: (id: string) => void
   onGerilimDegistir: (id: string) => void
   onDegerDegistir: (id: string, deger: number) => void
+  onModelDegerDegistir: (id: string, anahtar: string, deger: number) => void
 }
 
 function kabloYolu(pin: SimulasyonPini, kart: { x: number; y: number; w: number; h: number }): string {
@@ -51,6 +53,8 @@ function kabloYolu(pin: SimulasyonPini, kart: { x: number; y: number; w: number;
 }
 
 function kabloRengi(b: SimBilesen, rol?: string): string {
+  const model = b.modelId ? simulasyonModeliBul(b.modelId) : undefined
+  if (model) return model.renk ?? '#a78bfa'
   if (b.tur === 'led') return LED_RENKLERI[b.renk ?? 'sari'].hex
   if (b.tur === 'buton') return b.gerilim === 'vcc' ? '#f97316' : '#38bdf8'
   if (b.tur === 'rgb-led') {
@@ -100,6 +104,256 @@ function DegerKaydirici({
   )
 }
 
+function ModelIkonu({ model, aktif }: { model?: SimulasyonModeli; aktif?: boolean }): ReactElement {
+  const renk = model?.renk ?? '#a78bfa'
+  const ikon = model?.ikon ?? 'cips'
+  return (
+    <g transform="translate(28 42)">
+      <circle r={22} fill={renk} opacity={aktif ? 0.25 : 0.12} />
+      {ikon === 'isi' && (
+        <g>
+          <rect x={-4} y={-17} width={8} height={22} rx={4} fill="#1f2937" stroke={renk} strokeWidth={1.4} />
+          <circle cy={9} r={8} fill={renk} stroke="#0f172a" strokeWidth={1.1} />
+          <line x1={0} y1={-10} x2={0} y2={8} stroke={renk} strokeWidth={2.4} strokeLinecap="round" />
+        </g>
+      )}
+      {ikon === 'alev' && (
+        <path d="M 0 -18 C 10 -8 14 0 10 9 C 7 17 -7 17 -10 9 C -14 0 -7 -6 0 -18 Z" fill={renk} opacity={0.85} stroke="#0f172a" strokeWidth={1} />
+      )}
+      {(ikon === 'nem' || ikon === 'yagmur' || ikon === 'gaz') && (
+        <g>
+          <path d="M 0 -17 C 8 -5 13 1 13 7 C 13 15 6 18 0 18 C -6 18 -13 15 -13 7 C -13 1 -8 -5 0 -17 Z" fill={renk} opacity={0.8} stroke="#0f172a" strokeWidth={1} />
+          {ikon === 'gaz' && (
+            <g fill="none" stroke="#e2e8f0" strokeWidth={1.3} strokeLinecap="round" opacity={0.8}>
+              <path d="M -7 4 Q 0 0 7 4" />
+              <path d="M -8 9 Q 0 5 8 9" />
+            </g>
+          )}
+        </g>
+      )}
+      {ikon === 'ses' && (
+        <g>
+          <rect x={-15} y={-10} width={12} height={20} rx={5} fill="#1f2937" stroke={renk} strokeWidth={1.3} />
+          <path d="M 0 -11 L 10 -17 L 10 17 L 0 11 Z" fill={renk} opacity={0.8} />
+          <path d="M 15 -8 Q 21 0 15 8 M 19 -12 Q 27 0 19 12" fill="none" stroke={renk} strokeWidth={1.5} strokeLinecap="round" />
+        </g>
+      )}
+      {!['isi', 'alev', 'nem', 'yagmur', 'gaz', 'ses'].includes(ikon) && (
+        <g>
+          <rect x={-14} y={-13} width={28} height={26} rx={4} fill="#1b2430" stroke={renk} strokeWidth={1.4} />
+          {[-8, -3, 2, 7].map((x) => (
+            <g key={x} stroke={renk} strokeWidth={1.4} strokeLinecap="round">
+              <line x1={x} y1={-16} x2={x} y2={-13} />
+              <line x1={x} y1={13} x2={x} y2={16} />
+            </g>
+          ))}
+          <circle r={5} fill={renk} opacity={aktif ? 0.95 : 0.5} />
+        </g>
+      )}
+    </g>
+  )
+}
+
+function ModelSatirKaydirici({
+  etiket,
+  deger,
+  min,
+  max,
+  adim,
+  onDegistir
+}: {
+  etiket: string
+  deger: number
+  min: number
+  max: number
+  adim: number
+  onDegistir: (deger: number) => void
+}): ReactElement {
+  return (
+    <foreignObject x={48} y={-4} width={74} height={18}>
+      <div className="flex h-full w-full items-center">
+        <input
+          type="range"
+          aria-label={etiket}
+          min={min}
+          max={max}
+          step={adim}
+          value={deger}
+          onChange={(e) => onDegistir(Number(e.target.value))}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="h-4 w-full cursor-pointer"
+          style={{ accentColor: 'var(--accent)' }}
+        />
+      </div>
+    </foreignObject>
+  )
+}
+
+/** İndirilebilir model bileşenlerinin kartı (analog sensör, dijital sensör, BME280) */
+function ModelKarti({
+  bilesen,
+  sira,
+  baslangic,
+  onDegerDegistir,
+  onModelDegerDegistir,
+  onSil
+}: {
+  bilesen: SimBilesen
+  sira: number
+  baslangic: number
+  onDegerDegistir: (deger: number) => void
+  onModelDegerDegistir: (anahtar: string, deger: number) => void
+  onSil: () => void
+}): ReactElement {
+  const kutu = bilesenKartKutusu(sira, baslangic)
+  const { x, y, w, h } = kutu
+  const model = bilesen.modelId ? simulasyonModeliBul(bilesen.modelId) : undefined
+  const harita = bilesenPinHaritasi(bilesen)
+  const roller = BILESEN_TANIMLARI[bilesen.tur].pinRolleri
+  const pinEtiketi =
+    roller.length > 1 ? roller.map((r) => harita[r.rol] ?? '—').join(' · ') : (harita[roller[0]?.rol ?? 'ana'] ?? bilesen.pin)
+  const renk = model?.renk ?? '#a78bfa'
+
+  const silDugmesi = (
+    <g
+      role="button"
+      aria-label={`${bilesen.etiket} bileşenini kaldır`}
+      onClick={(e) => {
+        e.stopPropagation()
+        onSil()
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      className="cursor-pointer"
+    >
+      <circle cx={w - 14} cy={14} r={9} fill="var(--bg-inset)" stroke="var(--border-hairline)" strokeWidth={1} />
+      <text x={w - 14} y={18.5} textAnchor="middle" fontSize={14} fill="var(--text-muted)">
+        ×
+      </text>
+    </g>
+  )
+
+  if (bilesen.tur === 'bme280') {
+    const alanlar = model?.degerAlanlari ?? []
+    return (
+      <g transform={`translate(${x} ${y})`}>
+        <g>
+          <rect width={w} height={h} rx={10} fill="var(--bg-elevated)" stroke="var(--border-strong)" strokeWidth={1.2} />
+          <rect x={0} y={10} width={3} height={h - 20} rx={1.5} fill={renk} opacity={0.85} />
+          <text x={8} y={14} fill="var(--text-primary)" fontSize={10.5} fontWeight={600} fontFamily="Inter, system-ui, sans-serif">
+            {bilesen.etiket}
+          </text>
+          <text x={w - 26} y={14} textAnchor="end" fill="var(--text-muted)" fontSize={8.5} fontFamily="ui-monospace, monospace">
+            I2C {pinEtiketi.replace(' · ', '/')}
+          </text>
+          {alanlar.map((alan, i) => {
+            const satirY = 33 + i * 18
+            const deger = bilesen.modelDegerleri?.[alan.anahtar] ?? alan.varsayilan
+            const ondalik = alan.adim < 1 ? 1 : 0
+            return (
+              <g key={alan.anahtar}>
+                <text x={8} y={satirY + 3} fill="var(--text-muted)" fontSize={8} fontFamily="Inter, system-ui, sans-serif">
+                  {alan.etiket}
+                </text>
+                <g transform={`translate(0 ${satirY})`}>
+                  <ModelSatirKaydirici
+                    etiket={`${bilesen.etiket} ${alan.etiket}`}
+                    deger={deger}
+                    min={alan.min}
+                    max={alan.max}
+                    adim={alan.adim}
+                    onDegistir={(d) => onModelDegerDegistir(alan.anahtar, d)}
+                  />
+                </g>
+                <text x={w - 8} y={satirY + 3} textAnchor="end" fill="var(--accent-text)" fontSize={7.8} fontWeight={600} fontFamily="Inter, system-ui, sans-serif">
+                  {deger.toFixed(ondalik)} {alan.birim}
+                </text>
+              </g>
+            )
+          })}
+          {silDugmesi}
+        </g>
+      </g>
+    )
+  }
+
+  const analogMu = bilesen.tur === 'analog-sensor'
+  const yuzde = bilesen.deger ?? 50
+  const dijitalAktif = !analogMu && yuzde >= 50
+  const durumMetni = analogMu ? (model ? modelDegerMetni(model, yuzde) : `%${Math.round(yuzde)}`) : dijitalAktif ? 'Algılandı' : 'Normal'
+  const degistir = (): void => {
+    if (!analogMu) onDegerDegistir(dijitalAktif ? 0 : 100)
+  }
+  const pinRozetGenislik = Math.max(34, Math.min(120, pinEtiketi.length * 5.5 + 10))
+
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <g
+        role={analogMu ? undefined : 'button'}
+        tabIndex={analogMu ? undefined : 0}
+        aria-label={analogMu ? undefined : `${bilesen.etiket} · ${bilesen.pin} sensörü; durumu değiştirmek için tıkla`}
+        aria-pressed={analogMu ? undefined : dijitalAktif}
+        onClick={analogMu ? undefined : (e) => {
+          e.stopPropagation()
+          degistir()
+        }}
+        onKeyDown={
+          analogMu
+            ? undefined
+            : (e) => {
+                if (e.key === ' ' || e.key === 'Enter') {
+                  e.preventDefault()
+                  degistir()
+                }
+              }
+        }
+        className={analogMu ? undefined : 'cursor-pointer outline-none'}
+      >
+        <rect
+          width={w}
+          height={h}
+          rx={10}
+          fill="var(--bg-elevated)"
+          stroke={dijitalAktif ? 'var(--accent)' : 'var(--border-strong)'}
+          strokeWidth={1.2}
+        />
+        <rect x={0} y={10} width={3} height={h - 20} rx={1.5} fill={renk} opacity={0.85} />
+        <ModelIkonu model={model} aktif={dijitalAktif || analogMu} />
+        <text x={54} y={23} fill="var(--text-primary)" fontSize={11} fontWeight={600} fontFamily="Inter, system-ui, sans-serif">
+          {bilesen.etiket}
+        </text>
+        <g transform="translate(54 29)">
+          <rect width={pinRozetGenislik} height={15} rx={4} fill="var(--bg-inset)" stroke="var(--border-hairline)" strokeWidth={1} />
+          <text x={pinRozetGenislik / 2} y={11} textAnchor="middle" fill="var(--accent-text)" fontSize={9.2} fontFamily="ui-monospace, monospace" fontWeight={600}>
+            {pinEtiketi}
+          </text>
+        </g>
+        {analogMu ? (
+          <>
+            <text x={w - 12} y={40} textAnchor="end" fill="var(--accent-text)" fontSize={10} fontWeight={600} fontFamily="Inter, system-ui, sans-serif">
+              {durumMetni}
+            </text>
+            <DegerKaydirici
+              etiket={bilesen.etiket}
+              deger={yuzde}
+              min={0}
+              max={100}
+              adim={1}
+              birim="%"
+              onDegistir={onDegerDegistir}
+            />
+          </>
+        ) : (
+          <text x={54} y={63} fill={dijitalAktif ? 'var(--accent-text)' : 'var(--text-muted)'} fontSize={10} fontFamily="Inter, system-ui, sans-serif">
+            {durumMetni}
+          </text>
+        )}
+        {silDugmesi}
+      </g>
+    </g>
+  )
+}
+
 function BilesenKarti({
   bilesen,
   sira,
@@ -114,7 +368,8 @@ function BilesenKarti({
   onButonBirak,
   onSil,
   onGerilimDegistir,
-  onDegerDegistir
+  onDegerDegistir,
+  onModelDegerDegistir
 }: {
   bilesen: SimBilesen
   sira: number
@@ -130,7 +385,20 @@ function BilesenKarti({
   onSil: () => void
   onGerilimDegistir: () => void
   onDegerDegistir: (deger: number) => void
+  onModelDegerDegistir: (anahtar: string, deger: number) => void
 }): ReactElement {
+  if (bilesen.tur === 'analog-sensor' || bilesen.tur === 'dijital-sensor' || bilesen.tur === 'bme280') {
+    return (
+      <ModelKarti
+        bilesen={bilesen}
+        sira={sira}
+        baslangic={baslangic}
+        onDegerDegistir={onDegerDegistir}
+        onModelDegerDegistir={onModelDegerDegistir}
+        onSil={onSil}
+      />
+    )
+  }
   const kutu = bilesenKartKutusu(sira, baslangic)
   const { x, y, w, h } = kutu
   const harita = bilesenPinHaritasi(bilesen)
@@ -606,7 +874,8 @@ function KartCizimi({
   onButonBirak,
   onBilesenSil,
   onGerilimDegistir,
-  onDegerDegistir
+  onDegerDegistir,
+  onModelDegerDegistir
 }: Props): ReactElement {
   const baslangic = tanim.bilesenBaslangici
   const yukseklik = simulasyonYuksekligi(bilesenler.length, baslangic)
@@ -821,6 +1090,7 @@ function KartCizimi({
           onSil={() => onBilesenSil(b.id)}
           onGerilimDegistir={() => onGerilimDegistir(b.id)}
           onDegerDegistir={(deger) => onDegerDegistir(b.id, deger)}
+          onModelDegerDegistir={(anahtar, deger) => onModelDegerDegistir(b.id, anahtar, deger)}
         />
       ))}
     </svg>
