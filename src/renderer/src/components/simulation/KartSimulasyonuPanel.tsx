@@ -37,6 +37,7 @@ import KartCizimi, { type BuzzerDurumu } from './KartCizimi'
 import SimulasyonModelMerkezi from './SimulasyonModelMerkezi'
 import { UnoSimulator, type LcdDurumu, type UnoSimulasyonAyari } from './UnoSimulator'
 import type { SimulasyonModeli } from '@shared/simulasyonModelleri'
+import { desteklenmeyenOzellikler } from '@shared/simulasyonUyarilari'
 
 const DEPO_ONEKI = 'cloud_ide_sim_bilesen_'
 
@@ -147,6 +148,8 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   const txZamanRef = useRef(-1000)
   const serialBekleyenRef = useRef('')
   const serialCiktiRef = useRef<HTMLPreElement | null>(null)
+  const monteRef = useRef(true)
+  const baslatmaRef = useRef(0)
 
   useEffect(() => {
     bilesenlerRef.current = bilesenler
@@ -166,6 +169,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   }, [serialCikti])
 
   const durdurSimulasyon = useCallback((sifirla = true): void => {
+    baslatmaRef.current++
     calisiyorRef.current = false
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
     rafRef.current = null
@@ -187,7 +191,9 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   }, [])
 
   useEffect(() => {
+    monteRef.current = true
     return () => {
+      monteRef.current = false
       calisiyorRef.current = false
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
       rafRef.current = null
@@ -224,6 +230,11 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   const basitKurallar = useMemo(
     () => (tanim.motor === 'gorsel' ? basitKurallariCikar(kaynakKod, tanim) : []),
     [kaynakKod, tanim]
+  )
+
+  const desteklenmeyenler = useMemo(
+    () => (tanim.motor === 'avr' ? desteklenmeyenOzellikler(kaynakKod) : []),
+    [tanim.motor, kaynakKod]
   )
 
   const kullanilanPinler = useMemo(() => {
@@ -286,11 +297,16 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
       return
     }
     durdurSimulasyon(false)
+    const baslatmaNo = ++baslatmaRef.current
     setHata(null)
     setDurum('derleniyor')
     try {
       await saveAllTabs()
+      // Panel bu arada kapatıldıysa/başka başlatma yapıldıysa derlemeye devam etmeyiz
+      if (!monteRef.current || baslatmaNo !== baslatmaRef.current) return
       const sonuc = await window.api.arduinoCli.compileHex(aktifSketch.folderPath, fqbn, crypto.randomUUID())
+      // compileHex beklenirken panel kapatılmış olabilir; döngüyü başlatma!
+      if (!monteRef.current || baslatmaNo !== baslatmaRef.current) return
       if (!sonuc.success || !sonuc.hex) {
         setHata(sonuc.error || t('Derleme başarısız oldu; simülasyon başlatılamadı.'))
         setDurum('hata')
@@ -396,6 +412,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
       }
       rafRef.current = requestAnimationFrame(calistir)
     } catch (err) {
+      if (!monteRef.current || baslatmaNo !== baslatmaRef.current) return
       setHata(err instanceof Error ? err.message : t('Simülasyon başlatılamadı.'))
       setDurum('hata')
     }
@@ -772,6 +789,16 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
             {hata}
           </div>
         )}
+        {desteklenmeyenler.length > 0 && (
+          <div role="status" className="mb-2 rounded-control border border-status-warn/40 bg-status-warn-soft px-2.5 py-1.5 text-[11px] leading-relaxed text-ink">
+            <p className="font-semibold text-status-warn">
+              {t('Bu sketch simülasyonda desteklenmeyen özellik kullanıyor: {liste}', { liste: desteklenmeyenler.join(', ') })}
+            </p>
+            <p className="mt-0.5 text-ink-muted">
+              {t('Bu bölümler çalışmayabilir veya simülasyon donabilir. EEPROM, Wire/I2C, analogRead, Serial, Servo, LiquidCrystal, tone ve pulseIn desteklenir.')}
+            </p>
+          </div>
+        )}
 
         {cokPinliBilesenler.length > 0 && (
           <div className="mb-2 rounded-control border border-hairline bg-inset px-2.5 py-2">
@@ -869,7 +896,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
           <p className="mt-1 opacity-80">
             {tanim.motor === 'gorsel'
               ? t('Sınır: firmware çalıştırılmaz; pin, buton, LED ve röle görsel olarak test edilir. Gerçek kod davranışı için Wokwi/gerçek kart kullanılmalıdır.')
-              : t('Sınır: dijital/analog pinler; Serial, Servo, LiquidCrystal (4 bit paralel LCD), tone/buzzer, pulseIn/HC-SR04 ve PWM LED yaklaşık olarak desteklenir. I2C/SPI sensörler, OLED ve Wi-Fi yoktur.')}
+              : t('Sınır: dijital/analog pinler, Serial, EEPROM, Wire (I2C), Servo, LiquidCrystal, tone/buzzer, pulseIn/HC-SR04, PWM ve indirilebilir I2C/GPS modelleri desteklenir. SPI, SoftwareSerial, OLED/LoRa/SD/NeoPixel, DHT/OneWire ve Wi-Fi yoktur; desteklenmeyen bir şey kullanılırsa panel uyarı gösterir.')}
           </p>
         </div>
       </div>

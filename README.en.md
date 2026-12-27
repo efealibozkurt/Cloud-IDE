@@ -164,7 +164,7 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 - **Library + simulator model together:** when installing a library with a matching model it asks “Also download the simulator model?”; choosing **Install both** installs both. The **Add Model** (Simulator Model Center) in the right panel downloads 18 models in one click: analog/digital sensors, real I2C **BME280 / BMP280 / MPU6050 / HMC5883L / QMC5883L** and UART **GPS (NEO-6M)**
 - Pins of multi-pin components can be changed in the panel; potentiometers/LDRs connect only to A0–A5; using D0/D1 shows a USB serial port warning
 - Pins used by the code are marked with an amber ring; button wiring can be switched between GND (INPUT_PULLUP) and VCC
-- Connections are kept in local storage; supported boards: Arduino Uno (real AVR simulation), ESP32 DevKit and Deneyap Mini v2 (visual pin test; firmware is not executed, simple `digitalRead/digitalWrite` rules are applied)
+- Connections are kept **per board type** in local storage (separate keys for Arduino Uno, ESP32 and Deneyap; shared by all sketches on the same board); supported boards: Arduino Uno (real AVR simulation), ESP32 DevKit and Deneyap Mini v2 (visual pin test; firmware is not executed, simple `digitalRead/digitalWrite` rules are applied)
 - Detailed notes, design decisions and limits: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) · Arduino issues and serial port research: [`docs/arduino-arastirma.md`](docs/arduino-arastirma.md) · simulator models: [`docs/simulasyon-modelleri.md`](docs/simulasyon-modelleri.md) — these contributions are open source and free of charge; they may not be monetized, only voluntary donations are welcome
 
 ### 🌍 Language support

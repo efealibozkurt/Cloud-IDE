@@ -164,7 +164,7 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 - **Kütüphane + simülatör modeli birlikte:** kütüphane kurarken eşleşen model varsa “Simülatör modeli de indirilsin mi?” diye sorar; **İkisini de kur** seçilirse ikisi birlikte yüklenir. Sağ paneldeki **Model Ekle** (Simülatör Model Merkezi) ile 18 model tek tıkla indirilebilir: analog/dijital sensörler, gerçek I2C **BME280 / BMP280 / MPU6050 / HMC5883L / QMC5883L** ve UART **GPS (NEO-6M)**
 - Çok pinli bileşenlerin pinleri panelden değiştirilebilir; potansiyometre/LDR yalnız A0–A5'e bağlanır; D0/D1 kullanılırsa USB seri portu uyarısı çıkar
 - Kodda kullanılan pinler turuncu çerçeveyle işaretlenir; buton bağlantısı GND (INPUT_PULLUP) veya VCC olarak değiştirilebilir
-- Bağlantılar sketch başına tarayıcıda saklanır; desteklenen kartlar: Arduino Uno (gerçek AVR simülasyonu), ESP32 DevKit ve Deneyap Mini v2 (görsel pin testi; firmware çalıştırılmaz, basit `digitalRead/digitalWrite` kuralları uygulanır)
+- Bağlantılar **kart türüne göre** tarayıcıda saklanır (Arduino Uno, ESP32 ve Deneyap için ayrı anahtarlar; aynı kartın tüm sketch'lerinde ortaktır); desteklenen kartlar: Arduino Uno (gerçek AVR simülasyonu), ESP32 DevKit ve Deneyap Mini v2 (görsel pin testi; firmware çalıştırılmaz, basit `digitalRead/digitalWrite` kuralları uygulanır)
 - Ayrıntılı açıklama, tasarım notları ve sınırlar: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) · Arduino sorunları ve seri port araştırması: [`docs/arduino-arastirma.md`](docs/arduino-arastirma.md) · simülatör modelleri: [`docs/simulasyon-modelleri.md`](docs/simulasyon-modelleri.md) — bu katkılar açık kaynak ve ücretsizdir; ücretlendirilemez, yalnızca gönüllü bağış/yardım istenebilir
 
 ### 🌍 Dil desteği

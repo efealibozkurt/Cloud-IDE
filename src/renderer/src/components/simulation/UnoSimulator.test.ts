@@ -18,6 +18,8 @@ const MPU6050_HEX = hexDosyasi('mpu6050')
 const HMC5883L_HEX = hexDosyasi('hmc5883l')
 const QMC5883L_HEX = hexDosyasi('qmc5883l')
 const GPS_HEX = hexDosyasi('gps')
+const EEPROM_HEX = hexDosyasi('eeprom')
+const WIRE_HEX = hexDosyasi('wire-tarama')
 
 // blink.uno.hex kaynağı: D2 INPUT_PULLUP buton, D13 çıkış; buton basılıysa D13 yanar.
 describe('UnoSimulator', () => {
@@ -200,6 +202,30 @@ describe('UnoSimulator', () => {
     expect(enlem).toBeCloseTo(41.01, 1)
     expect(boylam).toBeCloseTo(29.01, 1)
     expect(hiz).toBeCloseTo(10, 0)
+  })
+
+  it('EEPROM kütüphanesi donmadan okur/yazar', () => {
+    const sim = new UnoSimulator(EEPROM_HEX)
+    sim.runFor(6_000_000)
+    const metin = sim.txAl()
+    expect(metin).toContain('ONCE:255')
+    expect(metin).toContain('SONRA:42')
+    expect(metin).toContain('IKI:123')
+  })
+
+  it('Wire (I2C) taraması aygıt yokken donmaz, BME280 varken 0x76 adresini bulur', () => {
+    const bos = new UnoSimulator(WIRE_HEX)
+    bos.runFor(6_000_000)
+    const bosMetin = bos.txAl()
+    expect(bosMetin).toContain('TARAMA_BITTI:0')
+
+    const dolu = new UnoSimulator(WIRE_HEX)
+    dolu.cevreAyarla({ bme280ler: [{ id: 'b', sicaklik: 25, nem: 50, basinc: 1013 }] })
+    dolu.runFor(6_000_000)
+    const doluMetin = dolu.txAl()
+    expect(doluMetin).toContain('BULUNDU:118')
+    expect(doluMetin).toContain('BULUNDU:119')
+    expect(doluMetin).toContain('TARAMA_BITTI:2')
   })
 
   it('LiquidCrystal 16x2: iki satıra yazılan metin LCD tamponunda görünür', () => {

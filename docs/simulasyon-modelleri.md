@@ -1,7 +1,8 @@
 # Simülatör Modelleri — kütüphaneyle birlikte model indirme (v0.5.0)
 
 Bu belge, "kütüphane ekleyince sağdaki simülasyon da o ekipmanı tanısın" isteğiyle eklenen
-model sistemini anlatır. Kısa cevap: **kütüphane kurmak kodu derler; sensörün simülasyonda
+model sistemini anlatır. v0.5.1 eki: EEPROM desteği, Wire/I2C tarama doğrulaması,
+desteklenmeyen özellik uyarısı ve panel kapatma/derleme yarışı düzeltmesi. Kısa cevap: **kütüphane kurmak kodu derler; sensörün simülasyonda
 da canlanması için model gerekir.** Artık model ayrı bir adım değil: kütüphane kurulurken
 eşleşen bir model varsa soruluyor, kabul edilirse ikisi birlikte indiriliyor.
 
@@ -159,7 +160,7 @@ eşleşen bir model varsa soruluyor, kabul edilirse ikisi birlikte indiriliyor.
   kurulum/kaldırma, geçersiz kimlik reddi.
 - `src/shared/kartSimulasyonu.test.ts`: analog sensörün ADC'ye bağlanması, dijital sensörün
   HIGH/LOW davranışı.
-- `UnoSimulator.test.ts` (15 test): BME280, BMP280, MPU6050, HMC5883L, QMC5883L ve GPS (TinyGPSPlus) gerçek kütüphane fixture'larıyla; ayrıca önceki 9 test.
+- `UnoSimulator.test.ts` (17 test): BME280, BMP280, MPU6050, HMC5883L, QMC5883L ve GPS (TinyGPSPlus) gerçek kütüphane fixture'larıyla; EEPROM okuma/yazma; Wire/I2C taraması (aygıt yokken donmeme + BME280'de 0x76/0x77 bulma); ayrıca önceki testler.
 - Canlı doğrulama (v0.4.0): Model Merkezi'nden NTC indirilip A0'a eklendi (kart 25.0 °C gösterdi);
   Kütüphane Yöneticisi'nden `Adafruit BME280 Library` kurulurken "Simülatör modeli de
   indirilsin mi?" penceresi çıktı, "İkisini de kur" denince kütüphane + BusIO + Unified

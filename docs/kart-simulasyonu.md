@@ -141,9 +141,11 @@ geldi ve gönderilen "Merhaba" harf harf `GELEN:M`, `GELEN:e`… olarak yankıla
 - **Desteklenen çevre birimler:** dijital/analog pinler, USART (Serial), ADC, Timer0/1/2
   üzerinden `delay`/`millis`, Servo, LiquidCrystal (paralel 4 bit), `tone`/`noTone`,
   `pulseIn`/HC-SR04 ve PWM çıkışı (yaklaşık parlaklık).
-- **Olmayanlar:** I2C (Wire) sensörler, OLED SSD1306, BME280, MPU6050, DS18B20, SPI
-  (SD/LoRa), NeoPixel (zaman kritik bit-bang), DHT22, EEPROM, Wi-Fi/Ethernet. Bu
-  kütüphanelerle derlenen kod çalışır ama ilgili çevresel birimler sessiz kalır.
+- **Olmayanlar:** SPI (SD/LoRa/MAX6675), SoftwareSerial, OLED SSD1306, I2C LCD (PCF8574),
+  DHT22, DS18B20/OneWire, NeoPixel (zaman kritik bit-bang), Wi-Fi/Ethernet. Kaynakta
+  bunlardan biri kullanılıyorsa panelde "desteklenmeyen özellik" uyarısı çıkar.
+- **v0.5.1 ile eklenenler:** `EEPROM.h` (1024 baytlık EEPROM modeli), `Wire.h` / I2C taraması
+  (aygıt yokken NACK ile donmadan biter), `analogRead` (ADC) — bunlar artık desteklenir.
 - LCD'de CGRAM özel karakterleri saklanmaz; yazdırılabilir ASCII ve `°` gösterilir. 64
   baytlık gerçek seri alma tamponu taşması ve DTR otomatik reset gecikmesi ayrıca taklit
   edilmez (Başlat temiz reset sayılır).
@@ -272,7 +274,7 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
 - `src/shared/avrHex.test.ts`: veri kaydı, genişletilmiş adres (tip 04), bozuk sağlama toplamı.
 - `src/shared/simulasyonModelleri.test.ts`, `src/main/services/SimulasyonModelService.test.ts`:
   katalog/eşleme/dönüşüm, model kurulum manifesti.
-- `src/renderer/src/components/simulation/UnoSimulator.test.ts` (15 test): buton→LED, Serial
+- `src/renderer/src/components/simulation/UnoSimulator.test.ts` (17 test): buton→LED, Serial
   TX/RX, `analogRead`, `Servo`, `tone`, HC-SR04, LiquidCrystal. Fixture HEX'ler
   `__fixtures__/` altında; sketch kaynakları `__fixtures__/sketches/` altında.
 - `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` Fedora'da koşuyorum.
@@ -300,6 +302,9 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
   kart tanımına `motor`/`bilesenBaslangici` alanları.
 - **v0.2.2 — Deneyap Mini v2:** D0–D14 ve A0–A7 pinleri, GPKEY/RGB takma adları, görsel test,
   kırmızı Deneyap kart çizimi, kaynak metninden pin kullanımı taraması.
+- **v0.5.1 — Bakımcı geri bildirimi:** Panel kapatma/derleme yarışı düzeltildi; EEPROM
+  modeli eklendi; Wire/I2C tarama donmaması doğrulandı; desteklenmeyen özellikler için panel
+  uyarısı; README bağlantı saklama ifadesi kart türüne göre düzeltildi; PR metni güncellendi.
 - **v0.5.0 — I2C ve UART sensör dalgası:** BMP280, MPU6050, HMC5883L, QMC5883L (I2C) ve
   GPS NEO-6M (UART) modelleri; gerçek Adafruit/TinyGPSPlus kütüphaneleriyle test. Toplam 18 model.
 - **v0.4.0 — Kütüphane + simülatör modeli birlikte:** Kütüphane kurulumunda "Simülatör

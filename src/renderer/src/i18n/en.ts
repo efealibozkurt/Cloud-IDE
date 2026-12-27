@@ -1336,4 +1336,7 @@ export const EN: Record<string, string> = {
   '“{model}” simülatör modeli kaldırılsın mı?': 'Remove the “{model}” simulator model?',
   '“İkisini de kur” dersen kütüphane ve model birlikte indirilir; model sağ panelde bileşen olarak kullanılabilir.': 'Choose “Install both” to download the library and model together; the model can then be used as a component in the right panel.',
   'BME280 ve BMP280 aynı I2C adresini kullanır; ikisini birlikte ekleyemezsin.': 'BME280 and BMP280 use the same I2C address; you cannot add both together.',
+  'Bu sketch simülasyonda desteklenmeyen özellik kullanıyor: {liste}': 'This sketch uses features not supported in simulation: {liste}',
+  'Bu bölümler çalışmayabilir veya simülasyon donabilir. EEPROM, Wire/I2C, analogRead, Serial, Servo, LiquidCrystal, tone ve pulseIn desteklenir.': 'These parts may not work or the simulation may freeze. EEPROM, Wire/I2C, analogRead, Serial, Servo, LiquidCrystal, tone and pulseIn are supported.',
+  'Sınır: dijital/analog pinler, Serial, EEPROM, Wire (I2C), Servo, LiquidCrystal, tone/buzzer, pulseIn/HC-SR04, PWM ve indirilebilir I2C/GPS modelleri desteklenir. SPI, SoftwareSerial, OLED/LoRa/SD/NeoPixel, DHT/OneWire ve Wi-Fi yoktur; desteklenmeyen bir şey kullanılırsa panel uyarı gösterir.': 'Limits: digital/analog pins, Serial, EEPROM, Wire (I2C), Servo, LiquidCrystal, tone/buzzer, pulseIn/HC-SR04, PWM and downloadable I2C/GPS models are supported. SPI, SoftwareSerial, OLED/LoRa/SD/NeoPixel, DHT/OneWire and Wi-Fi are not; the panel warns when an unsupported feature is used.',
 }

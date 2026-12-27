@@ -1,12 +1,15 @@
 import {
   AVRADC,
+  AVREEPROM,
   AVRIOPort,
   AVRTimer,
   AVRTWI,
   AVRUSART,
   CPU,
+  EEPROMMemoryBackend,
   PinState,
   adcConfig,
+  eepromConfig,
   twiConfig,
   avrInstruction,
   portBConfig,
@@ -147,6 +150,7 @@ export class UnoSimulator {
   private hcsr04ler = new Map<string, { trigPin: string; echoPin: string; mesafeCm: number; trigOnceki: boolean }>()
   private twi: AVRTWI
   private i2c: I2CVeriyolu
+  private eepromBackend = new EEPROMMemoryBackend(1024)
   private bme280: Bme280Cihazi | null = null
   private bmp280: Bme280Cihazi | null = null
   private mpu6050: Mpu6050Cihazi | null = null
@@ -177,6 +181,8 @@ export class UnoSimulator {
     this.twi = new AVRTWI(this.cpu, twiConfig, 16_000_000)
     this.i2c = new I2CVeriyolu(this.twi)
     this.twi.eventHandler = this.i2c
+    // EEPROM kitaplığı (EEPROM.h) için 1024 baytlık bellek modeli
+    new AVREEPROM(this.cpu, this.eepromBackend, eepromConfig)
     this.usart.onByteTransmit = (deger: number) => {
       this.txSayisi++
       this.txTampon += String.fromCharCode(deger)
