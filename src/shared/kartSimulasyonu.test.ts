@@ -184,6 +184,31 @@ describe('kartSimulasyonu', () => {
     expect(kuralCikislariHesapla(dnyKurallar, { D13: true })).toMatchObject({ D14: false, D10: false })
   })
 
+  it('iki butonlu kural: anlık buton basılı tutunca, mandallı buton her basışta çıkışı açar/kapar', () => {
+    const mega = kartSimulasyonuTanimla('arduino:avr:mega')!
+    const kod = `
+      const int BUTON_ANLIK = 2;
+      const int BUTON_MANDAL = 3;
+      const int CIKIS = 8;
+      void loop() {
+        if (digitalRead(BUTON_ANLIK) == LOW) { digitalWrite(CIKIS, HIGH); }
+        if (digitalRead(BUTON_MANDAL) == LOW) { digitalWrite(CIKIS, HIGH); }
+      }
+    `
+    const kurallar = basitKurallariCikar(kod, mega)
+    expect(kurallar).toHaveLength(2)
+    // GND butonlarda basılı = LOW = false; bırakılmış = HIGH = true
+    expect(kuralCikislariHesapla(kurallar, { D2: true, D3: true })).toEqual({ D8: false })
+    expect(kuralCikislariHesapla(kurallar, { D2: false, D3: true })).toEqual({ D8: true })
+    expect(kuralCikislariHesapla(kurallar, { D2: true, D3: false })).toEqual({ D8: true })
+    expect(kuralCikislariHesapla(kurallar, { D2: false, D3: false })).toEqual({ D8: true })
+
+    // Mandallı butonun giriş seviyesi basılıIdler kümesinden gelir
+    const mandal: SimBilesen = { ...yeniBilesen([], 'buton', 'D3'), davranis: 'mandalli' }
+    expect(girisSeviyeleri([mandal], mega.pinler, new Set()).D3).toBe(true)
+    expect(girisSeviyeleri([mandal], mega.pinler, new Set([mandal.id])).D3).toBe(false)
+  })
+
   it('bileşen kartları iki sütunda yerleşir ve yükseklik büyür', () => {
     expect(bilesenKartKutusu(0)).toMatchObject({ x: 20, y: 318 })
     expect(bilesenKartKutusu(1)).toMatchObject({ x: 218, y: 318 })

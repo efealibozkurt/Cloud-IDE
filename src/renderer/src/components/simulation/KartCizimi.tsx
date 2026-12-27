@@ -37,6 +37,7 @@ interface Props {
   onButonBirak: (id: string) => void
   onBilesenSil: (id: string) => void
   onGerilimDegistir: (id: string) => void
+  onDavranisDegistir: (id: string) => void
   onDegerDegistir: (id: string, deger: number) => void
   onModelDegerDegistir: (id: string, anahtar: string, deger: number) => void
 }
@@ -370,6 +371,7 @@ function BilesenKarti({
   onButonBirak,
   onSil,
   onGerilimDegistir,
+  onDavranisDegistir,
   onDegerDegistir,
   onModelDegerDegistir
 }: {
@@ -386,6 +388,7 @@ function BilesenKarti({
   onButonBirak: () => void
   onSil: () => void
   onGerilimDegistir: () => void
+  onDavranisDegistir: () => void
   onDegerDegistir: (deger: number) => void
   onModelDegerDegistir: (anahtar: string, deger: number) => void
 }): ReactElement {
@@ -686,6 +689,42 @@ function BilesenKarti({
           </>
         )}
 
+        {/* Buton davranışı (anlık / mandallı) */}
+        {bilesen.tur === 'buton' && (
+          <g
+            role="button"
+            tabIndex={0}
+            aria-label={`Buton davranışı: ${bilesen.davranis === 'mandalli' ? 'Mandallı' : 'Anlık'}; değiştirmek için tıkla`}
+            onClick={(e) => {
+              e.stopPropagation()
+              onDavranisDegistir()
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="cursor-pointer outline-none"
+          >
+            <rect
+              x={94}
+              y={28}
+              width={76}
+              height={19}
+              rx={5}
+              fill="var(--bg-inset)"
+              stroke={bilesen.davranis === 'mandalli' ? '#fb923c' : 'var(--border-strong)'}
+              strokeWidth={1}
+            />
+            <text
+              x={132}
+              y={40.5}
+              textAnchor="middle"
+              fill={bilesen.davranis === 'mandalli' ? '#fdba74' : '#7dd3fc'}
+              fontSize={8.4}
+              fontWeight={700}
+              fontFamily="Inter, system-ui, sans-serif"
+            >
+              {bilesen.davranis === 'mandalli' ? 'MANDAL' : 'ANLIK'}
+            </text>
+          </g>
+        )}
         {/* Buton gerilim seçimi (GND/VCC) */}
         {bilesen.tur === 'buton' && (
           <g
@@ -696,6 +735,7 @@ function BilesenKarti({
               e.stopPropagation()
               onGerilimDegistir()
             }}
+            onPointerDown={(e) => e.stopPropagation()}
             className="cursor-pointer outline-none"
           >
             <rect x={112} y={53} width={58} height={21} rx={5} fill="var(--bg-inset)" stroke="var(--border-strong)" strokeWidth={1} />
@@ -956,6 +996,7 @@ function KartCizimi({
   onButonBirak,
   onBilesenSil,
   onGerilimDegistir,
+  onDavranisDegistir,
   onDegerDegistir,
   onModelDegerDegistir
 }: Props): ReactElement {
@@ -1173,6 +1214,7 @@ function KartCizimi({
           onButonBirak={() => onButonBirak(b.id)}
           onSil={() => onBilesenSil(b.id)}
           onGerilimDegistir={() => onGerilimDegistir(b.id)}
+          onDavranisDegistir={() => onDavranisDegistir(b.id)}
           onDegerDegistir={(deger) => onDegerDegistir(b.id, deger)}
           onModelDegerDegistir={(anahtar, deger) => onModelDegerDegistir(b.id, anahtar, deger)}
         />

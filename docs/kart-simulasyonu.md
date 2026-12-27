@@ -219,6 +219,20 @@ Mega 2560 eklendi; hem otomatik tanıma hem de sağ panelde görsel pin testi va
 - Derleme, yükleme ve Seri Monitör Mega 2560 için normal `arduino-cli` yoluyla çalışır
   (kart paketi kuruluysa) ve pin denetimi Mega profilini kullanır.
 
+### İki butonlu test: anlık + mandallı (v0.6.1)
+- Buton kartına **ANLIK ↔ MANDAL** seçeneği eklendi (kart üstündeki küçük düğme).
+  - **ANLIK:** basılı tutunca giriş aktif (GND'de LOW), bırakınca geri döner.
+  - **MANDAL:** her basıp bırakmada aç/kapa; bırakınca aktif kalmaya devam eder, tekrar
+    basınca kapanır (görsel pin testinde yazılım durumunu temsil eder).
+- Basit kural motoru artık `else`'siz `if (digitalRead(...)) digitalWrite(...)` kalıplarını da
+  doğru işler: kurallarda yazılan çıkış pinleri önce LOW kabul edilir; bir kural HIGH yazarsa
+  yükselir. Böylece iki buton aynı çıkışı (ör. röle D8) HIGH'a çekebilir.
+- Örnek sketch: `docs/ornek-mega-buton-testi.ino`.
+  - D2 anlık buton → basılı tut: röle **ÇEKTİ**, bırak: **BIRAKTI**.
+  - D3 mandallı buton → bir kez bas: röle **ÇEKTİ** (bırakınca da kalır), tekrar bas: **BIRAKTI**.
+- Canlıda doğrulandı: iki buton + röle ile bu sıra birebir çalıştı (ekran görüntüsü:
+  `screenshots/mega-buton-testi.jpg`).
+
 ### Canlı doğrulama (gerçek Mega 2560, CH340, `/dev/ttyUSB0`)
 - Cloud IDE açılışta Mega'yı otomatik tanıdı ve "Bu kartı kullan" şeridi çıktı; tıklanınca
   üst çubuk "Arduino Mega or Mega 2560" oldu, sağ panelde Mega kartı göründü.
@@ -353,6 +367,8 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
   kart tanımına `motor`/`bilesenBaslangici` alanları.
 - **v0.2.2 — Deneyap Mini v2:** D0–D14 ve A0–A7 pinleri, GPKEY/RGB takma adları, görsel test,
   kırmızı Deneyap kart çizimi, kaynak metninden pin kullanımı taraması.
+- **v0.6.1 — İki buton testi:** Buton kartına ANLIK/MANDAL davranışı, else'siz if kural desteği,
+  Mega 2560 anlık + mandallı buton ile röle testi.
 - **v0.6.0 — Arduino Mega 2560:** bootloader imzasıyla tak-tanı (ATmega2560), kart özellikleri,
   70 pinli görsel kart, LED/buton/röle/buzzer görsel testi, elle "Kartı tanı" düğmesi.
 - **v0.5.1 — Bakımcı geri bildirimi:** Panel kapatma/derleme yarışı düzeltildi; EEPROM
@@ -377,6 +393,8 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
   ![](screenshots/kart-simulasyonu-mega.jpg)
 - Arduino Mega 2560 görsel test (D13 LED + D8 buzzer):
   ![](screenshots/mega-gorsel-test.jpg)
+- Arduino Mega 2560 iki buton testi (D2 anlık + D3 mandallı → D8 röle):
+  ![](screenshots/mega-buton-testi.jpg)
 - Arduino Uno v0.3.0 (10 bileşen + seri monitör + pin editörü):
   ![](screenshots/kart-simulasyonu-uno-v030.jpg)
 - Arduino Uno v0.2.0 (D2 butonu basılı, D13 LED ve D8 röle):

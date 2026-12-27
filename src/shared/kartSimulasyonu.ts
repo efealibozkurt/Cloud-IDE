@@ -162,6 +162,8 @@ export interface SimBilesen {
   renk?: LedRengi
   /** Buton için basınca hangi seviyeye çektiği: GND (INPUT_PULLUP) ya da VCC (harici pull-down) */
   gerilim?: ButonGerilimi
+  /** Buton davranışı: anlik = basılı tutunca aktif; mandalli = her basıp bırakmada aç/kapa */
+  davranis?: 'anlik' | 'mandalli'
   /** Analog/potansiyometre veya mesafe gibi ayarlanabilir değer */
   deger?: number
   /** İndirilebilir model bileşenlerinde model kimliği (ör. ntc-sicaklik, bme280) */
@@ -796,6 +798,14 @@ export function kuralCikislariHesapla(
   girisler: Readonly<Record<string, boolean>>
 ): Record<string, boolean> {
   const cikislar: Record<string, boolean> = {}
+  // Kurallarda yazılan tüm çıkış pinleri başlangıçta LOW kabul edilir; böylece
+  // `if (...) digitalWrite(pin, HIGH);` biçimindeki else'siz kurallar da pin LOW'a döner
+  // ve birden fazla kural aynı çıkışı HIGH'a çektiğinde OR gibi çalışır.
+  for (const k of kurallar) {
+    for (const y of [...k.evetYazimlar, ...k.hayirYazimlar]) {
+      if (!(y.pin in cikislar)) cikislar[y.pin] = false
+    }
+  }
   for (const k of kurallar) {
     const yuksek = Boolean(girisler[k.girisPin])
     const beklenenYuksek = k.beklenen === 'HIGH'

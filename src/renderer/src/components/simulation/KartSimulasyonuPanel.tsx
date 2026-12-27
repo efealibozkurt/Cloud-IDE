@@ -600,21 +600,43 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   }
 
   const butonBasla = (id: string): void => {
+    const mandalli = bilesenler.find((b) => b.id === id)?.davranis === 'mandalli'
     setBasiliIdler((onceki) => {
-      if (onceki.has(id)) return onceki
       const yeni = new Set(onceki)
+      if (mandalli) {
+        // Mandallı buton: her basışta aç/kapa (basılı kaldıkça tekrar tetiklenmez)
+        if (yeni.has(id)) yeni.delete(id)
+        else yeni.add(id)
+        return yeni
+      }
+      if (onceki.has(id)) return onceki
       yeni.add(id)
       return yeni
     })
   }
 
   const butonBirak = (id: string): void => {
+    if (bilesenler.find((b) => b.id === id)?.davranis === 'mandalli') return
     setBasiliIdler((onceki) => {
       if (!onceki.has(id)) return onceki
       const yeni = new Set(onceki)
       yeni.delete(id)
       return yeni
     })
+  }
+
+  const butonDavranisDegistir = (id: string): void => {
+    setBasiliIdler((onceki) => {
+      if (!onceki.has(id)) return onceki
+      const yeni = new Set(onceki)
+      yeni.delete(id)
+      return yeni
+    })
+    setBilesenler((onceki) =>
+      onceki.map((b) =>
+        b.id === id && b.tur === 'buton' ? { ...b, davranis: b.davranis === 'mandalli' ? 'anlik' : 'mandalli' } : b
+      )
+    )
   }
 
   const gerilimDegistir = (id: string): void => {
@@ -849,6 +871,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
           onButonBirak={butonBirak}
           onBilesenSil={bilesenSil}
           onGerilimDegistir={gerilimDegistir}
+          onDavranisDegistir={butonDavranisDegistir}
           onDegerDegistir={degerDegistir}
           onModelDegerDegistir={modelDegerDegistir}
         />
