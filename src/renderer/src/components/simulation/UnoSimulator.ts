@@ -20,6 +20,8 @@ import {
 import { intelHexCoz } from '@shared/avrHex'
 import { Bme280Cihazi } from './Bme280Cihazi'
 import { I2CVeriyolu } from './I2CVeriyolu'
+import { Mpu6050Cihazi } from './Mpu6050Cihazi'
+import { Hmc5883lCihazi, Qmc5883lCihazi } from './PusulaCihazlari'
 
 /** Arduino Uno (ATmega328P) pin → port/bit eşlemesi */
 export const UNO_PIN_ESLESMESI: Record<string, { port: 'B' | 'C' | 'D'; bit: number }> = {
@@ -72,6 +74,11 @@ export interface UnoSimulasyonAyari {
   hcsr04ler?: Array<{ id: string; trigPin: string; echoPin: string; mesafeCm: number }>
   analoglar?: Array<{ kanal: number; voltaj: number }>
   bme280ler?: Array<{ id?: string; sicaklik: number; nem: number; basinc: number }>
+  bmp280ler?: Array<{ id?: string; sicaklik: number; basinc: number }>
+  mpu6050ler?: Array<{ id?: string; ivmeX: number; ivmeY: number; ivmeZ: number }>
+  hmc5883ler?: Array<{ id?: string; manyetikX: number; manyetikY: number; manyetikZ: number }>
+  qmc5883ler?: Array<{ id?: string; manyetikX: number; manyetikY: number; manyetikZ: number }>
+  gpsler?: Array<{ id?: string; enlem: number; boylam: number; hizKmS: number }>
 }
 
 interface LcdIciDurum {
@@ -88,6 +95,31 @@ interface LcdIciDurum {
 
 const LCD_SUTUN = 16
 const LCD_SATIR = 2
+
+function nmeaCumle(govde: string): string {
+  let saglama = 0
+  for (let i = 0; i < govde.length; i++) saglama ^= govde.charCodeAt(i)
+  return `$${govde}*${saglama.toString(16).toUpperCase().padStart(2, '0')}\r\n`
+}
+
+function gpsKoordinat(deger: number, kadran: number): string {
+  const mutlak = Math.abs(deger)
+  const derece = Math.floor(mutlak)
+  const dakika = (mutlak - derece) * 60
+  return `${String(derece).padStart(kadran, '0')}${dakika.toFixed(4).padStart(7, '0')}`
+}
+
+/** GPS modeli için GGA + RMC NMEA cümleleri üretir (hız km/s → knot) */
+export function gpsNmea(enlem: number, boylam: number, hizKmS: number): string {
+  const kuzeyGuney = enlem >= 0 ? 'N' : 'S'
+  const doguBati = boylam >= 0 ? 'E' : 'W'
+  const lat = gpsKoordinat(enlem, 2)
+  const lon = gpsKoordinat(boylam, 3)
+  const dugum = Math.max(0, hizKmS / 1.852).toFixed(1)
+  const gga = nmeaCumle(`GPGGA,123519,${lat},${kuzeyGuney},${lon},${doguBati},1,08,0.9,545.4,M,46.9,M,,`)
+  const rmc = nmeaCumle(`GPRMC,123519,A,${lat},${kuzeyGuney},${lon},${doguBati},${dugum},0.0,230394,003.1,W`)
+  return gga + rmc
+}
 
 /**
  * Arduino Uno için avr8js tabanlı gerçek AVR simülatörü.
@@ -116,6 +148,11 @@ export class UnoSimulator {
   private twi: AVRTWI
   private i2c: I2CVeriyolu
   private bme280: Bme280Cihazi | null = null
+  private bmp280: Bme280Cihazi | null = null
+  private mpu6050: Mpu6050Cihazi | null = null
+  private hmc5883l: Hmc5883lCihazi | null = null
+  private qmc5883l: Qmc5883lCihazi | null = null
+  private gps: { enlem: number; boylam: number; hizKmS: number; sonrakiCevrim: number } | null = null
 
   /** Seri porta yazılan toplam bayt (TX etkinliği göstergesi için) */
   txSayisi = 0
@@ -236,6 +273,67 @@ export class UnoSimulator {
       this.i2c.cihazKaldir(this.bme280)
       this.bme280 = null
     }
+    if (ayar.bmp280ler && ayar.bmp280ler.length > 0) {
+      if (!this.bmp280) {
+        this.bmp280 = new Bme280Cihazi(0x58)
+        this.i2c.cihazEkle(this.bmp280)
+      }
+      const b = ayar.bmp280ler[0]
+      this.bmp280.degerleriAyarla(b.sicaklik, 50, b.basinc)
+    } else if (this.bmp280) {
+      this.i2c.cihazKaldir(this.bmp280)
+      this.bmp280 = null
+    }
+    if (ayar.mpu6050ler && ayar.mpu6050ler.length > 0) {
+      if (!this.mpu6050) {
+        this.mpu6050 = new Mpu6050Cihazi()
+        this.i2c.cihazEkle(this.mpu6050)
+      }
+      const m = ayar.mpu6050ler[0]
+      this.mpu6050.degerleriAyarla(m.ivmeX, m.ivmeY, m.ivmeZ)
+    } else if (this.mpu6050) {
+      this.i2c.cihazKaldir(this.mpu6050)
+      this.mpu6050 = null
+    }
+    if (ayar.hmc5883ler && ayar.hmc5883ler.length > 0) {
+      if (!this.hmc5883l) {
+        this.hmc5883l = new Hmc5883lCihazi()
+        this.i2c.cihazEkle(this.hmc5883l)
+      }
+      const h = ayar.hmc5883ler[0]
+      this.hmc5883l.degerleriAyarla(h.manyetikX, h.manyetikY, h.manyetikZ)
+    } else if (this.hmc5883l) {
+      this.i2c.cihazKaldir(this.hmc5883l)
+      this.hmc5883l = null
+    }
+    if (ayar.qmc5883ler && ayar.qmc5883ler.length > 0) {
+      if (!this.qmc5883l) {
+        this.qmc5883l = new Qmc5883lCihazi()
+        this.i2c.cihazEkle(this.qmc5883l)
+      }
+      const q = ayar.qmc5883ler[0]
+      this.qmc5883l.degerleriAyarla(q.manyetikX, q.manyetikY, q.manyetikZ)
+    } else if (this.qmc5883l) {
+      this.i2c.cihazKaldir(this.qmc5883l)
+      this.qmc5883l = null
+    }
+    if (ayar.gpsler && ayar.gpsler.length > 0) {
+      const g = ayar.gpsler[0]
+      if (!this.gps) {
+        this.gps = {
+          enlem: g.enlem,
+          boylam: g.boylam,
+          hizKmS: g.hizKmS,
+          sonrakiCevrim: this.cpu.cycles + 160_000
+        }
+      } else {
+        this.gps.enlem = g.enlem
+        this.gps.boylam = g.boylam
+        this.gps.hizKmS = g.hizKmS
+      }
+    } else if (this.gps) {
+      this.gps = null
+    }
   }
 
   /** Seri porttan AVR'ye metin gönderilecek kuyruğa ekler (RX) */
@@ -272,7 +370,16 @@ export class UnoSimulator {
         this.cpu.tick()
       }
       this.serialKuyruguIsle()
+      this.gpsYayinla()
     }
+  }
+
+  private gpsYayinla(): void {
+    if (!this.gps) return
+    if (this.cpu.cycles < this.gps.sonrakiCevrim) return
+    this.gps.sonrakiCevrim = this.cpu.cycles + 16_000_000 // 1 Hz
+    const nmea = gpsNmea(this.gps.enlem, this.gps.boylam, this.gps.hizKmS)
+    for (const ch of nmea) this.serialKuyruk.push(ch.charCodeAt(0) & 0xff)
   }
 
   private serialKuyruguIsle(): void {

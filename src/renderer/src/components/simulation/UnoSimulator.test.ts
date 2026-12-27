@@ -13,6 +13,11 @@ const BUZZER_HEX = hexDosyasi('buzzer')
 const HCSR04_HEX = hexDosyasi('hcsr04')
 const LCD_HEX = hexDosyasi('lcd')
 const BME280_HEX = hexDosyasi('bme280')
+const BMP280_HEX = hexDosyasi('bmp280')
+const MPU6050_HEX = hexDosyasi('mpu6050')
+const HMC5883L_HEX = hexDosyasi('hmc5883l')
+const QMC5883L_HEX = hexDosyasi('qmc5883l')
+const GPS_HEX = hexDosyasi('gps')
 
 // blink.uno.hex kaynağı: D2 INPUT_PULLUP buton, D13 çıkış; buton basılıysa D13 yanar.
 describe('UnoSimulator', () => {
@@ -123,6 +128,78 @@ describe('UnoSimulator', () => {
     expect(sicaklik).toBeCloseTo(25, 0)
     expect(nem).toBeCloseTo(60, 0)
     expect(basinc).toBeCloseTo(1008, 0)
+  })
+
+  it('BMP280 I2C modeli: Adafruit kütüphanesi sıcaklık ve basınç okur', () => {
+    const sim = new UnoSimulator(BMP280_HEX)
+    sim.cevreAyarla({ bmp280ler: [{ id: 'bmp', sicaklik: 25, basinc: 1008 }] })
+    sim.runFor(9_000_000)
+    const metin = sim.txAl()
+    expect(metin).toContain('OK')
+    const satirlar = metin.split(/\r?\n/).filter((x) => /^-?\d+[.,]\d+,-?\d+[.,]\d+$/.test(x.trim()))
+    expect(satirlar.length).toBeGreaterThan(0)
+    const [sicaklik, basinc] = satirlar[satirlar.length - 1].split(',').map((x) => Number(x.replace(',', '.')))
+    expect(sicaklik).toBeCloseTo(25, 0)
+    expect(basinc).toBeCloseTo(1008, 0)
+  })
+
+  it('MPU6050 I2C modeli: ivme değerleri m/s² olarak okunur', () => {
+    const sim = new UnoSimulator(MPU6050_HEX)
+    sim.cevreAyarla({ mpu6050ler: [{ id: 'mpu', ivmeX: 0.1, ivmeY: 0.2, ivmeZ: 0.95 }] })
+    sim.runFor(12_000_000) // reset/init gecikmeleri + birkaç ölçüm
+    const metin = sim.txAl()
+    expect(metin).toContain('OK')
+    const satirlar = metin.split(/\r?\n/).filter((x) => /^-?\d+[.,]\d+,-?\d+[.,]\d+,-?\d+[.,]\d+$/.test(x.trim()))
+    expect(satirlar.length).toBeGreaterThan(0)
+    const [x, y, z] = satirlar[satirlar.length - 1].split(',').map((v) => Number(v.replace(',', '.')))
+    expect(x).toBeCloseTo(0.98, 1)
+    expect(y).toBeCloseTo(1.96, 1)
+    expect(z).toBeCloseTo(9.32, 1)
+  })
+
+  it('HMC5883L I2C pusula: manyetik alan µT olarak okunur', () => {
+    const sim = new UnoSimulator(HMC5883L_HEX)
+    sim.cevreAyarla({ hmc5883ler: [{ id: 'hmc', manyetikX: 30, manyetikY: 10, manyetikZ: -40 }] })
+    sim.runFor(6_000_000)
+    const metin = sim.txAl()
+    expect(metin).toContain('OK')
+    const satirlar = metin.split(/\r?\n/).filter((x) => /^-?\d+[.,]\d+,-?\d+[.,]\d+,-?\d+[.,]\d+$/.test(x.trim()))
+    expect(satirlar.length).toBeGreaterThan(0)
+    const [x, y, z] = satirlar[satirlar.length - 1].split(',').map((v) => Number(v.replace(',', '.')))
+    expect(x).toBeCloseTo(30, 0)
+    expect(y).toBeCloseTo(10, 0)
+    expect(z).toBeCloseTo(-40, 0)
+  })
+
+  it('QMC5883L I2C pusula: ham X/Y/Z değerleri kütüphaneye doğru sırada gider', () => {
+    const sim = new UnoSimulator(QMC5883L_HEX)
+    sim.cevreAyarla({ qmc5883ler: [{ id: 'qmc', manyetikX: 30, manyetikY: 10, manyetikZ: -40 }] })
+    sim.runFor(6_000_000)
+    const metin = sim.txAl()
+    expect(metin).toContain('OK')
+    const satirlar = metin
+      .split(/\r?\n/)
+      .filter((x) => /^-?\d+,-?\d+,-?\d+$/.test(x.trim()))
+    expect(satirlar.length).toBeGreaterThan(0)
+    const [x, y, z] = satirlar[satirlar.length - 1].split(',').map(Number)
+    expect(x).toBeCloseTo(900, 0)
+    expect(y).toBeCloseTo(300, 0)
+    expect(z).toBeCloseTo(-1200, 0)
+  })
+
+  it('GPS NEO-6M (Serial) modeli: NMEA cümleleri TinyGPS++ ile çözülür', () => {
+    const sim = new UnoSimulator(GPS_HEX)
+    sim.cevreAyarla({ gpsler: [{ id: 'gps', enlem: 41.01, boylam: 29.01, hizKmS: 10 }] })
+    sim.runFor(40_000_000) // ~2.5 s: birkaç NMEA çifti
+    const metin = sim.txAl()
+    const satirlar = metin
+      .split(/\r?\n/)
+      .filter((x) => x.startsWith('KONUM,'))
+    expect(satirlar.length).toBeGreaterThan(0)
+    const [enlem, boylam, hiz] = satirlar[satirlar.length - 1].replace('KONUM,', '').split(',').map(Number)
+    expect(enlem).toBeCloseTo(41.01, 1)
+    expect(boylam).toBeCloseTo(29.01, 1)
+    expect(hiz).toBeCloseTo(10, 0)
   })
 
   it('LiquidCrystal 16x2: iki satıra yazılan metin LCD tamponunda görünür', () => {

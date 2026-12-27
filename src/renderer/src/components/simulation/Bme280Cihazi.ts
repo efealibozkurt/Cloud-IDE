@@ -112,9 +112,10 @@ export class Bme280Cihazi implements I2CCihazi {
   private nem = 50
   private basinc = 1013
 
-  constructor() {
+  /** chipId: 0x60 BME280 (nem + basınç), 0x58 BMP280 (yalnız sıcaklık + basınç) */
+  constructor(chipId = 0x60) {
     this.kalibrasyonuYaz()
-    this.regs[0xd0] = 0x60 // chip id
+    this.regs[0xd0] = chipId
     this.regs[0xf3] = 0x00 // status: hazır
     this.degerleriAyarla(this.sicaklik, this.nem, this.basinc)
   }

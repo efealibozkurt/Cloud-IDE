@@ -1335,4 +1335,5 @@ export const EN: Record<string, string> = {
   '“{ad}” ve {model} simülatör modeli kuruldu': '“{ad}” and {model} simulator model installed',
   '“{model}” simülatör modeli kaldırılsın mı?': 'Remove the “{model}” simulator model?',
   '“İkisini de kur” dersen kütüphane ve model birlikte indirilir; model sağ panelde bileşen olarak kullanılabilir.': 'Choose “Install both” to download the library and model together; the model can then be used as a component in the right panel.',
+  'BME280 ve BMP280 aynı I2C adresini kullanır; ikisini birlikte ekleyemezsin.': 'BME280 and BMP280 use the same I2C address; you cannot add both together.',
 }

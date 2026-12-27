@@ -155,10 +155,9 @@ geldi ve gönderilen "Merhaba" harf harf `GELEN:M`, `GELEN:e`… olarak yankıla
 
 ## İndirilebilir modeller (v0.4.0)
 
-- Sağ panelde **Model Ekle** düğmesi **Simülatör Model Merkezi**'ni açar. Katalogda 13
-  model var: 7 analog sensör (NTC sıcaklık, MQ-2 gaz, toprak nemi, yağmur, ses, FSR kuvvet,
-  flex esneme), 5 dijital sensör (alev, IR engel, Hall, titreşim, eğim anahtarı) ve
-  **BME280 (I2C)**.
+- Sağ panelde **Model Ekle** düğmesi **Simülatör Model Merkezi**'ni açar. Katalogda **18 model** var: 7 analog sensör (NTC sıcaklık, MQ-2 gaz, toprak nemi, yağmur,
+  ses, FSR kuvvet, flex esneme), 5 dijital sensör (alev, IR engel, Hall, titreşim, eğim
+  anahtarı), I2C **BME280 / BMP280 / MPU6050 / HMC5883L / QMC5883L** ve UART **GPS (NEO-6M)**.
 - Kurulan model panelde bileşen düğmesi olarak çıkar; analog model A0–A5'e kaydırıcıyla
   voltaj verir, dijital model karta tıklanınca HIGH/LOW olur, BME280 üç kaydırıcıyla
   sıcaklık/nem/basınç üretir.
@@ -166,16 +165,15 @@ geldi ve gönderilen "Merhaba" harf harf `GELEN:M`, `GELEN:e`… olarak yankıla
   eksik kütüphane önerisi ve şablon sihirbazı ortak `SimulasyonModelContext` akışını kullanır.
   Kütüphaneye bağlı model henüz kurulu değilse "İkisini de kur / Yalnız kütüphane / Vazgeç"
   penceresi açılır. "İkisini de kur" kütüphaneyi (bağımlılıklarıyla) ve modeli birlikte kurar.
-- **BME280 gerçek kütüphaneyle çalışır:** `UnoSimulator` artık `AVRTWI` kullanıyor;
-  `I2CVeriyolu` ve `Bme280Cihazi` sınıfları 0x76/0x77 adresli sanal BME280'i oluşturur.
-  Kalibrasyon katsayıları ve hedef sıcaklık/nem/basınç için ham ADC değerleri BigInt ile
-  tersine çözülür; `Adafruit BME280 Library` gerçek ölçüm gibi değer okur.
+- **Gerçek kütüphanelerle çalışan sanal aygıtlar:** `UnoSimulator` artık `AVRTWI` kullanıyor;
+  `I2CVeriyolu`, `Bme280Cihazi` (BME280/BMP280), `Mpu6050Cihazi`, `Hmc5883lCihazi`,
+  `Qmc5883lCihazi` ve GPS NMEA üretici ile gerçek `Adafruit BME280`, `Adafruit BMP280`,
+  `Adafruit MPU6050`, `Adafruit HMC5883 Unified`, `QMC5883LCompass` ve `TinyGPSPlus`
+  kütüphaneleri simülasyonda anlamlı değer okur.
 - Model kurulumları kullanıcı verisinde `simulasyon-modelleri/kurulu.json` ve
   `simulasyon-modelleri/<id>.json` olarak tutulur. Katalog şimdilik uygulamayla gömülüdür;
   uzak katalog altyapısı aynı `list/install/uninstall` arayüzüyle sonradan eklenebilir.
-- Kütüphane–model eşlemesi şu an `Adafruit BME280 Library` ↔ `bme280` içindir. Diğer
-  kütüphanelerde (DHT22, MPU6050, GPS, DallasTemperature…) model eklendiğinde aynı soru
-  otomatik çıkar; bu sürümde o modeller henüz katalogda yoktur.
+- Kütüphane–model eşlemeleri: `Adafruit BME280 Library` ↔ `bme280`, `Adafruit BMP280 Library` ↔ `bmp280`, `Adafruit MPU6050` ↔ `mpu6050`, `Adafruit HMC5883 Unified` ↔ `hmc5883l`, `QMC5883LCompass` ↔ `qmc5883l`, `TinyGPSPlus` ↔ `gps-neo6m`. DHT22/DS18B20 gibi tek hat zamanlamalı modeller henüz katalogda yoktur.
 - Ayrıntılar, model ekleme rehberi ve sınırlar: [`simulasyon-modelleri.md`](simulasyon-modelleri.md).
 
 ## ESP32 DevKit (v0.2.1) — görsel pin testi
@@ -274,7 +272,7 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
 - `src/shared/avrHex.test.ts`: veri kaydı, genişletilmiş adres (tip 04), bozuk sağlama toplamı.
 - `src/shared/simulasyonModelleri.test.ts`, `src/main/services/SimulasyonModelService.test.ts`:
   katalog/eşleme/dönüşüm, model kurulum manifesti.
-- `src/renderer/src/components/simulation/UnoSimulator.test.ts` (10 test): buton→LED, Serial
+- `src/renderer/src/components/simulation/UnoSimulator.test.ts` (15 test): buton→LED, Serial
   TX/RX, `analogRead`, `Servo`, `tone`, HC-SR04, LiquidCrystal. Fixture HEX'ler
   `__fixtures__/` altında; sketch kaynakları `__fixtures__/sketches/` altında.
 - `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` Fedora'da koşuyorum.
@@ -302,6 +300,8 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
   kart tanımına `motor`/`bilesenBaslangici` alanları.
 - **v0.2.2 — Deneyap Mini v2:** D0–D14 ve A0–A7 pinleri, GPKEY/RGB takma adları, görsel test,
   kırmızı Deneyap kart çizimi, kaynak metninden pin kullanımı taraması.
+- **v0.5.0 — I2C ve UART sensör dalgası:** BMP280, MPU6050, HMC5883L, QMC5883L (I2C) ve
+  GPS NEO-6M (UART) modelleri; gerçek Adafruit/TinyGPSPlus kütüphaneleriyle test. Toplam 18 model.
 - **v0.4.0 — Kütüphane + simülatör modeli birlikte:** Kütüphane kurulumunda "Simülatör
   modeli de indirilsin mi?" onayı; Model Ekle / Simülatör Model Merkezi; 13 modelli katalog
   (analog/dijital sensörler + gerçek I2C BME280); `AVRTWI` + BME280 cihaz modeli; Model

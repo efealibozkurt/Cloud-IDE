@@ -21,7 +21,16 @@ export const BILESEN_TURLERI = [
   'hc-sr04',
   'lcd16x2'
 ] as const
-export const MODEL_BILESEN_TURLERI = ['analog-sensor', 'dijital-sensor', 'bme280'] as const
+export const MODEL_BILESEN_TURLERI = [
+  'analog-sensor',
+  'dijital-sensor',
+  'bme280',
+  'bmp280',
+  'mpu6050',
+  'hmc5883l',
+  'qmc5883l',
+  'gps'
+] as const
 export type ModelBilesenTuru = (typeof MODEL_BILESEN_TURLERI)[number]
 export type BilesenTuru = (typeof BILESEN_TURLERI)[number] | ModelBilesenTuru
 
@@ -96,6 +105,46 @@ export const BILESEN_TANIMLARI: Record<BilesenTuru, BilesenTanim> = {
     pinRolleri: [
       { rol: 'sda', etiket: 'SDA' },
       { rol: 'scl', etiket: 'SCL' }
+    ]
+  },
+  bmp280: {
+    ad: 'BMP280',
+    kisa: 'İndirilebilir model: I2C sıcaklık / basınç',
+    pinRolleri: [
+      { rol: 'sda', etiket: 'SDA' },
+      { rol: 'scl', etiket: 'SCL' }
+    ]
+  },
+  mpu6050: {
+    ad: 'MPU6050',
+    kisa: 'İndirilebilir model: I2C ivmeölçer / jiroskop',
+    pinRolleri: [
+      { rol: 'sda', etiket: 'SDA' },
+      { rol: 'scl', etiket: 'SCL' }
+    ]
+  },
+  hmc5883l: {
+    ad: 'HMC5883L',
+    kisa: 'İndirilebilir model: I2C manyetik pusula',
+    pinRolleri: [
+      { rol: 'sda', etiket: 'SDA' },
+      { rol: 'scl', etiket: 'SCL' }
+    ]
+  },
+  qmc5883l: {
+    ad: 'QMC5883L',
+    kisa: 'İndirilebilir model: I2C manyetik pusula',
+    pinRolleri: [
+      { rol: 'sda', etiket: 'SDA' },
+      { rol: 'scl', etiket: 'SCL' }
+    ]
+  },
+  gps: {
+    ad: 'GPS',
+    kisa: 'İndirilebilir model: UART GPS (NMEA)',
+    pinRolleri: [
+      { rol: 'rx', etiket: 'RX' },
+      { rol: 'tx', etiket: 'TX' }
     ]
   }
 }
@@ -220,7 +269,12 @@ export const BILESEN_ADLARI: Record<BilesenTuru, string> = {
   lcd16x2: 'LCD 16×2',
   'analog-sensor': 'Analog Sensör',
   'dijital-sensor': 'Dijital Sensör',
-  bme280: 'BME280'
+  bme280: 'BME280',
+  bmp280: 'BMP280',
+  mpu6050: 'MPU6050',
+  hmc5883l: 'HMC5883L',
+  qmc5883l: 'QMC5883L',
+  gps: 'GPS'
 }
 
 export const LED_RENKLERI: Record<LedRengi, { ad: string; hex: string; parlakHex: string }> = {

@@ -9,8 +9,24 @@
  * bu katalogdan kurulur (ana süreçte kullanıcı verisine JSON olarak yazılır).
  */
 
-export type SimulasyonModelDavranisi = 'analog-sensor' | 'dijital-sensor' | 'i2c-bme280'
-export type SimulasyonModelBilesenTuru = 'analog-sensor' | 'dijital-sensor' | 'bme280'
+export type SimulasyonModelDavranisi =
+  | 'analog-sensor'
+  | 'dijital-sensor'
+  | 'i2c-bme280'
+  | 'i2c-bmp280'
+  | 'i2c-mpu6050'
+  | 'i2c-hmc5883l'
+  | 'i2c-qmc5883l'
+  | 'uart-gps'
+export type SimulasyonModelBilesenTuru =
+  | 'analog-sensor'
+  | 'dijital-sensor'
+  | 'bme280'
+  | 'bmp280'
+  | 'mpu6050'
+  | 'hmc5883l'
+  | 'qmc5883l'
+  | 'gps'
 
 export interface AnalogAralik {
   min: number
@@ -56,6 +72,8 @@ export interface SimulasyonModeli {
   kutuphaneler?: string[]
   pinRolleri: Array<{ rol: string; etiket: string }>
   varsayilanPinler?: Record<string, string>
+  /** Kart başlığında gösterilen veriyolu etiketi (I2C / UART); varsayılan I2C */
+  veriyoluEtiketi?: string
   analog?: AnalogAralik
   degerAlanlari?: ModelDegerAlani[]
   ikon?: ModelIkonu
@@ -238,6 +256,116 @@ export const SIMULASYON_MODEL_KATALOGU: readonly SimulasyonModeli[] = [
     ],
     ikon: 'cips',
     renk: '#60a5fa',
+    surum: '1.0.0'
+  },
+  {
+    id: 'bmp280',
+    ad: 'BMP280 (I2C)',
+    kategori: 'sensor',
+    aciklama: 'Sıcaklık ve basınç sensörü. I2C hattı Uno’da A4 (SDA) ve A5 (SCL) pinleridir.',
+    davranis: 'i2c-bmp280',
+    bilesenTuru: 'bmp280',
+    kutuphaneler: ['Adafruit BMP280 Library'],
+    pinRolleri: [
+      { rol: 'sda', etiket: 'SDA' },
+      { rol: 'scl', etiket: 'SCL' }
+    ],
+    varsayilanPinler: { sda: 'A4', scl: 'A5' },
+    degerAlanlari: [
+      { anahtar: 'sicaklik', etiket: 'Sıcaklık', min: -40, max: 85, varsayilan: 24, adim: 0.5, birim: '°C' },
+      { anahtar: 'basinc', etiket: 'Basınç', min: 300, max: 1100, varsayilan: 1013, adim: 1, birim: 'hPa' }
+    ],
+    ikon: 'cips',
+    renk: '#34d399',
+    surum: '1.0.0'
+  },
+  {
+    id: 'mpu6050',
+    ad: 'MPU6050 İvme & Jiroskop',
+    kategori: 'sensor',
+    aciklama: '6 eksenli ivmeölçer/jiroskop. Eğim ve hareket için X/Y/Z ivmesi ayarlanır (jiroskop 0 döner).',
+    davranis: 'i2c-mpu6050',
+    bilesenTuru: 'mpu6050',
+    kutuphaneler: ['Adafruit MPU6050'],
+    pinRolleri: [
+      { rol: 'sda', etiket: 'SDA' },
+      { rol: 'scl', etiket: 'SCL' }
+    ],
+    varsayilanPinler: { sda: 'A4', scl: 'A5' },
+    degerAlanlari: [
+      { anahtar: 'ivmeX', etiket: 'İvme X', min: -2, max: 2, varsayilan: 0, adim: 0.05, birim: 'g' },
+      { anahtar: 'ivmeY', etiket: 'İvme Y', min: -2, max: 2, varsayilan: 0, adim: 0.05, birim: 'g' },
+      { anahtar: 'ivmeZ', etiket: 'İvme Z', min: -2, max: 2, varsayilan: 1, adim: 0.05, birim: 'g' }
+    ],
+    ikon: 'egim',
+    renk: '#f472b6',
+    surum: '1.0.0'
+  },
+  {
+    id: 'hmc5883l',
+    ad: 'HMC5883L Pusula',
+    kategori: 'sensor',
+    aciklama: '3 eksenli manyetik pusula (HMC5883L). X/Y/Z manyetik alan µT cinsinden ayarlanır.',
+    davranis: 'i2c-hmc5883l',
+    bilesenTuru: 'hmc5883l',
+    kutuphaneler: ['Adafruit HMC5883 Unified'],
+    pinRolleri: [
+      { rol: 'sda', etiket: 'SDA' },
+      { rol: 'scl', etiket: 'SCL' }
+    ],
+    varsayilanPinler: { sda: 'A4', scl: 'A5' },
+    degerAlanlari: [
+      { anahtar: 'manyetikX', etiket: 'Manyetik X', min: -100, max: 100, varsayilan: 30, adim: 1, birim: 'µT' },
+      { anahtar: 'manyetikY', etiket: 'Manyetik Y', min: -100, max: 100, varsayilan: 10, adim: 1, birim: 'µT' },
+      { anahtar: 'manyetikZ', etiket: 'Manyetik Z', min: -100, max: 100, varsayilan: -40, adim: 1, birim: 'µT' }
+    ],
+    ikon: 'cips',
+    renk: '#c084fc',
+    surum: '1.0.0'
+  },
+  {
+    id: 'qmc5883l',
+    ad: 'QMC5883L Pusula',
+    kategori: 'sensor',
+    aciklama: '3 eksenli manyetik pusula (QMC5883L; HMC5883L diye satılan klonların çoğu budur). X/Y/Z µT ayarlanır.',
+    davranis: 'i2c-qmc5883l',
+    bilesenTuru: 'qmc5883l',
+    kutuphaneler: ['QMC5883LCompass'],
+    pinRolleri: [
+      { rol: 'sda', etiket: 'SDA' },
+      { rol: 'scl', etiket: 'SCL' }
+    ],
+    varsayilanPinler: { sda: 'A4', scl: 'A5' },
+    degerAlanlari: [
+      { anahtar: 'manyetikX', etiket: 'Manyetik X', min: -100, max: 100, varsayilan: 30, adim: 1, birim: 'µT' },
+      { anahtar: 'manyetikY', etiket: 'Manyetik Y', min: -100, max: 100, varsayilan: 10, adim: 1, birim: 'µT' },
+      { anahtar: 'manyetikZ', etiket: 'Manyetik Z', min: -100, max: 100, varsayilan: -40, adim: 1, birim: 'µT' }
+    ],
+    ikon: 'cips',
+    renk: '#22d3ee',
+    surum: '1.0.0'
+  },
+  {
+    id: 'gps-neo6m',
+    ad: 'GPS NEO-6M (Seri)',
+    kategori: 'sensor',
+    aciklama: 'UART GPS modülü (NEO-6M/7M). Bu model donanımsal Serial (D0 RX / D1 TX) üzerinden NMEA gönderir; taslakta SoftwareSerial kullanılıyorsa şimdilik desteklenmez.',
+    davranis: 'uart-gps',
+    bilesenTuru: 'gps',
+    kutuphaneler: ['TinyGPSPlus'],
+    pinRolleri: [
+      { rol: 'rx', etiket: 'RX' },
+      { rol: 'tx', etiket: 'TX' }
+    ],
+    varsayilanPinler: { rx: 'D0', tx: 'D1' },
+    veriyoluEtiketi: 'UART',
+    degerAlanlari: [
+      { anahtar: 'enlem', etiket: 'Enlem', min: -90, max: 90, varsayilan: 41.01, adim: 0.01, birim: '°' },
+      { anahtar: 'boylam', etiket: 'Boylam', min: -180, max: 180, varsayilan: 29.01, adim: 0.01, birim: '°' },
+      { anahtar: 'hiz', etiket: 'Hız', min: 0, max: 200, varsayilan: 0, adim: 1, birim: 'km/h' }
+    ],
+    ikon: 'cips',
+    renk: '#fbbf24',
     surum: '1.0.0'
   }
 ]

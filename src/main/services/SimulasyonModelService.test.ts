@@ -19,7 +19,7 @@ describe('SimulasyonModelService', () => {
 
   it('başlangıçta hiçbir model kurulu değildir', async () => {
     const liste = await servis.list()
-    expect(liste.length).toBeGreaterThanOrEqual(13)
+    expect(liste.length).toBeGreaterThanOrEqual(18)
     expect(liste.every((d) => !d.installed)).toBe(true)
   })
 

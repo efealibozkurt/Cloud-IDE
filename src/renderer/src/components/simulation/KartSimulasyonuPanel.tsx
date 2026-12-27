@@ -40,13 +40,19 @@ import type { SimulasyonModeli } from '@shared/simulasyonModelleri'
 
 const DEPO_ONEKI = 'cloud_ide_sim_bilesen_'
 
-/** Uno çevresel birim ayarını bileşen listesinden üretir (ADC, LCD, HC-SR04) */
+/** Uno çevresel birim ayarını bileşen listesinden üretir (ADC, LCD, HC-SR04, I2C) */
 function cevreAyariOlustur(bilesenler: readonly SimBilesen[]): UnoSimulasyonAyari {
   const lcdler: NonNullable<UnoSimulasyonAyari['lcdler']> = []
   const hcsr04ler: NonNullable<UnoSimulasyonAyari['hcsr04ler']> = []
   const bme280ler: NonNullable<UnoSimulasyonAyari['bme280ler']> = []
+  const bmp280ler: NonNullable<UnoSimulasyonAyari['bmp280ler']> = []
+  const mpu6050ler: NonNullable<UnoSimulasyonAyari['mpu6050ler']> = []
+  const hmc5883ler: NonNullable<UnoSimulasyonAyari['hmc5883ler']> = []
+  const qmc5883ler: NonNullable<UnoSimulasyonAyari['qmc5883ler']> = []
+  const gpsler: NonNullable<UnoSimulasyonAyari['gpsler']> = []
   for (const b of bilesenler) {
     const harita = bilesenPinHaritasi(b)
+    const d = b.modelDegerleri ?? {}
     if (b.tur === 'lcd16x2') {
       if (harita.rs && harita.e && harita.d4 && harita.d5 && harita.d6 && harita.d7) {
         lcdler.push({ id: b.id, pinler: { ...harita } })
@@ -54,16 +60,20 @@ function cevreAyariOlustur(bilesenler: readonly SimBilesen[]): UnoSimulasyonAyar
     } else if (b.tur === 'hc-sr04' && harita.trig && harita.echo) {
       hcsr04ler.push({ id: b.id, trigPin: harita.trig, echoPin: harita.echo, mesafeCm: b.deger ?? 100 })
     } else if (b.tur === 'bme280') {
-      const d = b.modelDegerleri ?? {}
-      bme280ler.push({
-        id: b.id,
-        sicaklik: d.sicaklik ?? 24,
-        nem: d.nem ?? 50,
-        basinc: d.basinc ?? 1013
-      })
+      bme280ler.push({ id: b.id, sicaklik: d.sicaklik ?? 24, nem: d.nem ?? 50, basinc: d.basinc ?? 1013 })
+    } else if (b.tur === 'bmp280') {
+      bmp280ler.push({ id: b.id, sicaklik: d.sicaklik ?? 24, basinc: d.basinc ?? 1013 })
+    } else if (b.tur === 'mpu6050') {
+      mpu6050ler.push({ id: b.id, ivmeX: d.ivmeX ?? 0, ivmeY: d.ivmeY ?? 0, ivmeZ: d.ivmeZ ?? 1 })
+    } else if (b.tur === 'hmc5883l') {
+      hmc5883ler.push({ id: b.id, manyetikX: d.manyetikX ?? 30, manyetikY: d.manyetikY ?? 10, manyetikZ: d.manyetikZ ?? -40 })
+    } else if (b.tur === 'qmc5883l') {
+      qmc5883ler.push({ id: b.id, manyetikX: d.manyetikX ?? 30, manyetikY: d.manyetikY ?? 10, manyetikZ: d.manyetikZ ?? -40 })
+    } else if (b.tur === 'gps') {
+      gpsler.push({ id: b.id, enlem: d.enlem ?? 41.01, boylam: d.boylam ?? 29.01, hizKmS: d.hiz ?? 0 })
     }
   }
-  return { analoglar: analogGirisleri(bilesenler), lcdler, hcsr04ler, bme280ler }
+  return { analoglar: analogGirisleri(bilesenler), lcdler, hcsr04ler, bme280ler, bmp280ler, mpu6050ler, hmc5883ler, qmc5883ler, gpsler }
 }
 
 function kayitliBilesenler(tur: SimulasyonKartTuru): SimBilesen[] {
@@ -83,8 +93,7 @@ function kayitliBilesenler(tur: SimulasyonKartTuru): SimBilesen[] {
           gecerliTurler.has(b.tur) &&
           typeof b.pin === 'string' &&
           typeof b.etiket === 'string' &&
-          (b.tur !== 'bme280' || typeof b.modelId === 'string') &&
-          (!['analog-sensor', 'dijital-sensor'].includes(b.tur) || typeof b.modelId === 'string')
+          (!(MODEL_BILESEN_TURLERI as readonly string[]).includes(b.tur) || typeof b.modelId === 'string')
         )
       })
       .slice(0, EN_FAZLA_BILESEN)
@@ -487,8 +496,39 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
       ])
       return
     }
+    if (model.bilesenTuru === 'gps') {
+      const pinler = model.varsayilanPinler ?? { rx: 'D0', tx: 'D1' }
+      const engel = bilesenEklenebilirMi(bilesenler, 'gps', pinler.rx ?? 'D0')
+      if (engel) {
+        toastGoster(t(engel), 'hata')
+        return
+      }
+      const degerler: Record<string, number> = {}
+      for (const alan of model.degerAlanlari ?? []) degerler[alan.anahtar] = alan.varsayilan
+      setBilesenler((onceki) => [
+        ...onceki,
+        {
+          id: crypto.randomUUID(),
+          tur: 'gps',
+          modelId: model.id,
+          pin: pinler.rx ?? 'D0',
+          pinler: { ...pinler },
+          etiket,
+          modelDegerleri: degerler
+        }
+      ])
+      return
+    }
+    // I2C modeli (BME280, BMP280, MPU6050, HMC5883L, QMC5883L): A4 SDA / A5 SCL sabit
+    if (
+      (model.bilesenTuru === 'bme280' || model.bilesenTuru === 'bmp280') &&
+      bilesenler.some((b) => b.tur === 'bme280' || b.tur === 'bmp280')
+    ) {
+      toastGoster(t('BME280 ve BMP280 aynı I2C adresini kullanır; ikisini birlikte ekleyemezsin.'), 'hata')
+      return
+    }
     const pinler = model.varsayilanPinler ?? { sda: 'A4', scl: 'A5' }
-    const engel = bilesenEklenebilirMi(bilesenler, 'bme280', pinler.sda ?? 'A4')
+    const engel = bilesenEklenebilirMi(bilesenler, model.bilesenTuru, pinler.sda ?? 'A4')
     if (engel) {
       toastGoster(t(engel), 'hata')
       return
@@ -499,7 +539,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
       ...onceki,
       {
         id: crypto.randomUUID(),
-        tur: 'bme280',
+        tur: model.bilesenTuru,
         modelId: model.id,
         pin: pinler.sda ?? 'A4',
         pinler: { ...pinler },
@@ -685,7 +725,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
         ))}
         {tanim.motor === 'avr' &&
           kuruluModeller.map((model) => {
-            const pinGerekli = model.bilesenTuru !== 'bme280'
+            const pinGerekli = model.bilesenTuru === 'analog-sensor' || model.bilesenTuru === 'dijital-sensor'
             const pinYok = pinGerekli && !seciliPin
             return (
               <button

@@ -1,4 +1,4 @@
-# Simülatör Modelleri — kütüphaneyle birlikte model indirme (v0.4.0)
+# Simülatör Modelleri — kütüphaneyle birlikte model indirme (v0.5.0)
 
 Bu belge, "kütüphane ekleyince sağdaki simülasyon da o ekipmanı tanısın" isteğiyle eklenen
 model sistemini anlatır. Kısa cevap: **kütüphane kurmak kodu derler; sensörün simülasyonda
@@ -25,7 +25,7 @@ eşleşen bir model varsa soruluyor, kabul edilirse ikisi birlikte indiriliyor.
 
 ### 2. Sağ panelde "Model Ekle" ve Simülatör Model Merkezi
 - Uno simülasyon panelindeki bileşen düğmelerinin yanında **Model Ekle** düğmesi var.
-- Açılan **Simülatör Model Merkezi** katalogdaki modelleri listeler; her kartta model adı,
+- Açılan **Simülatör Model Merkezi** katalogdaki 18 modeli listeler; her kartta model adı,
   açıklaması, gereken kütüphane (varsa) ve durumu (kurulu / indirilebilir) görünür.
 - Tek tıkla:
   - kütüphanesi olmayan model → **Modeli indir**
@@ -46,13 +46,17 @@ eşleşen bir model varsa soruluyor, kabul edilirse ikisi birlikte indiriliyor.
   "İndirme" bu katalogdan modelin kurulması demek; internetten uzak bir katalog sunucusu
   henüz yok. İleride uzak katalog eklenirse aynı `list/install/uninstall` arayüzü korunur.
 
-## Katalogdaki modeller (13)
+## Katalogdaki modeller (18)
 
 | Grup | Modeller | Simülasyon davranışı |
 |---|---|---|
 | Analog sensörler (7) | NTC Sıcaklık, MQ-2 Gaz, Toprak Nemi, Yağmur, Ses Seviyesi, Kuvvet (FSR), Esneme (Flex) | A0–A5'e 0–100 % aralığında voltaj; `analogRead()` gerçek ADC'den okur. Kartta kaydırıcı ve gerçek birim (°C, ppm, %) gösterilir. |
 | Dijital sensörler (5) | Alev, IR Engel, Hall, Titreşim, Eğim Anahtarı | Bir pine bağlanır; karta tıklanınca "Normal/Algılandı" durumu değişir, pin HIGH/LOW olur. |
-| I2C sensör (1) | BME280 (I2C) | A4/A5 üzerinden gerçek `Adafruit BME280 Library` ile konuşur; sıcaklık, nem ve basınç ayrı kaydırıcılarla ayarlanır. |
+| I2C BME280 | BME280 (I2C) | A4/A5 üzerinden gerçek `Adafruit BME280 Library`; sıcaklık, nem, basınç (0x76/0x77, chip id 0x60). |
+| I2C BMP280 | BMP280 (I2C) | `Adafruit BMP280 Library`; sıcaklık ve basınç (chip id 0x58). BME280 ile aynı adresi kullandığı için ikisi birlikte eklenemez. |
+| I2C MPU6050 | MPU6050 İvme & Jiroskop | `Adafruit MPU6050`; X/Y/Z ivme (g cinsinden, ±2g) kaydırıcıları; jiroskop şimdilik 0 döner. |
+| I2C pusula (2) | HMC5883L, QMC5883L | Sırasıyla `Adafruit HMC5883 Unified` ve `QMC5883LCompass`; X/Y/Z manyetik alan µT kaydırıcıları. |
+| UART GPS | GPS NEO-6M (Seri) | `TinyGPSPlus`; D0/D1 üzerinden 1 Hz NMEA (GGA + RMC) besler; enlem, boylam, hız kaydırıcıları. |
 
 ## BME280 nasıl çalışıyor?
 - `UnoSimulator` artık `avr8js`'in `AVRTWI` birimini kullanıyor; `I2CVeriyolu` sınıfı TWI
@@ -68,6 +72,38 @@ eşleşen bir model varsa soruluyor, kabul edilirse ikisi birlikte indiriliyor.
 - Doğrulama: `src/renderer/src/components/simulation/__fixtures__/bme280.uno.hex` gerçek
   `Adafruit_BME280` kütüphanesiyle derlendi; `UnoSimulator.test.ts` içinde 25 °C / %60 nem /
   1008 hPa ayarı okunup toleransla karşılaştırıldı.
+
+## Diğer I2C ve UART modelleri (v0.5.0)
+
+### BMP280
+- `Bme280Cihazi` sınıfı chip kimliği parametresiyle (0x60 BME280, 0x58 BMP280) kullanılır;
+  BMP280 için nem yazmaçları okunmaz. Adafruit BMP280 kütüphanesi `begin(0x76)` ile başlar,
+  sıcaklık ve basınç okur. Testte 25 °C / 1008 hPa ayarı doğrulandı.
+
+### MPU6050
+- `Mpu6050Cihazi` (0x68/0x69): WHO_AM_I 0x75 → 0x68; PWR_MGMT_1 reset/sleep yazmaçları;
+  ACCEL_CONFIG (0x1C) ve GYRO_CONFIG (0x1B) aralık bitlerine göre ölçekleme yapar; 0x3B'den
+  itibaren 14 baytlık ivme + sıcaklık + jiroskop bloğunu sunar. Kartta ivme X/Y/Z (g)
+  kaydırıcıları vardır; jiroskop değerleri şimdilik 0'dır, sıcaklık 25 °C sabittir.
+- `Adafruit MPU6050` kütüphanesi ivmeyi m/s² olarak okur; testte (0.1, 0.2, 0.95) g için
+  sırasıyla ~0.98, ~1.96, ~9.32 m/s² doğrulandı.
+
+### HMC5883L ve QMC5883L pusula
+- `Hmc5883lCihazi` (0x1E): 0x03'ten X/Z/Y sırasıyla büyük-endian 6 bayt; kimlik yazmaçları
+  0x0A..0x0C → "H43"; Adafruit kütüphanesinin 1100/980 LSB/Gauss ölçeğine göre µT değerleri
+  ham değere çevrilir. Testte (30, 10, -40) µT tam okundu.
+- `Qmc5883lCihazi` (0x0D): 0x00'dan X/Y/Z küçük-endian 6 bayt; ±8G için 3000 LSB/Gauss
+  (30 LSB/µT) kabul edilir; `QMC5883LCompass` raw X/Y/Z olarak okur (test: 30/10/-40 µT →
+  900/300/-1200). HMC5883L diye satılan ucuz modüllerin çoğu QMC5883L olduğundan iki ayrı
+  model vardır; kullanıcı modülünün hangisi olduğuna göre seçer.
+
+### GPS NEO-6M (UART)
+- `UnoSimulator` GPS modeli varken her saniye `$GPGGA` ve `$GPRMC` cümlelerini doğru sağlama
+  toplamıyla (`*HH`) USART RX kuyruğuna ekler; enlem/boylam `ddmm.mmmm` biçimine çevrilir,
+  hız km/h → knot dönüştürülür.
+- `TinyGPSPlus` kütüphanesi gerçek NMEA çözümüyle konum ve hızı okur (test: 41.01°, 29.01°,
+  10 km/h). Yalnız **donanımsal Serial (D0/D1)** desteklenir; taslak `SoftwareSerial` ile
+  yazılmışsa bu model şimdilik çalışmaz (D0/D1 panelde USB seri portu uyarısı verir).
 
 ## "En aptal insan bile kütüphane ekleyebilsin" için yollar
 1. **Kütüphane Yöneticisi:** adı ara → **Kur** → model varsa soruya **İkisini de kur**.
@@ -107,12 +143,14 @@ eşleşen bir model varsa soruluyor, kabul edilirse ikisi birlikte indiriliyor.
 
 ## Ekran görüntüleri
 
-- Simülatör Model Merkezi (13 model, tek tıkla indirme):
+- Simülatör Model Merkezi (18 model, tek tıkla indirme; kurulu modeller işaretli):
   ![](screenshots/simulasyon-model-merkezi.jpg)
 - Kütüphane kurulurken model sorusu (`Adafruit BME280 Library` → BME280):
   ![](screenshots/model-kurulum-sorusu.jpg)
 - Panelde BME280 (I2C) kartı — sıcaklık, nem, basınç kaydırıcıları:
   ![](screenshots/bme280-karti.jpg)
+- Panelde MPU6050 (I2C) kartı — X/Y/Z ivme kaydırıcıları:
+  ![](screenshots/mpu6050-karti.jpg)
 
 ## Testler
 - `src/shared/simulasyonModelleri.test.ts`: katalog, kütüphane→model eşlemesi, BME280
@@ -121,12 +159,12 @@ eşleşen bir model varsa soruluyor, kabul edilirse ikisi birlikte indiriliyor.
   kurulum/kaldırma, geçersiz kimlik reddi.
 - `src/shared/kartSimulasyonu.test.ts`: analog sensörün ADC'ye bağlanması, dijital sensörün
   HIGH/LOW davranışı.
-- `UnoSimulator.test.ts`: BME280 + gerçek Adafruit kütüphanesi fixture'ı (10 motor testi).
-- Canlı doğrulama: Model Merkezi'nden NTC indirilip A0'a eklendi (kart 25.0 °C gösterdi);
+- `UnoSimulator.test.ts` (15 test): BME280, BMP280, MPU6050, HMC5883L, QMC5883L ve GPS (TinyGPSPlus) gerçek kütüphane fixture'larıyla; ayrıca önceki 9 test.
+- Canlı doğrulama (v0.4.0): Model Merkezi'nden NTC indirilip A0'a eklendi (kart 25.0 °C gösterdi);
   Kütüphane Yöneticisi'nden `Adafruit BME280 Library` kurulurken "Simülatör modeli de
   indirilsin mi?" penceresi çıktı, "İkisini de kur" denince kütüphane + BusIO + Unified
   Sensor + BME280 modeli kuruldu, panelde "BME280 (I2C)" düğmesi belirdi, bileşen eklenip
-  sıcaklık kaydırıcısı 31.5 °C'ye çekildi ve localStorage'a yazıldı.
+  sıcaklık kaydırıcısı 31.5 °C'ye çekildi ve localStorage'a yazıldı. v0.5.0'da beş yeni model eklendi; kütüphane + model kurulumu canlıda ayrıca test edilecek.
 
 ## Açık kaynak ve ücretlendirme notu
 Buradaki simülasyon modeli katkıları ve belgeleri açık kaynak olarak, ücretsiz paylaşılmak

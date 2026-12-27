@@ -5,6 +5,7 @@ import {
   bilesenKartKutusu,
   bilesenPinHaritasi,
   LED_RENKLERI,
+  MODEL_BILESEN_TURLERI,
   simulasyonYuksekligi,
   type KartSimulasyonTanimı,
   type SimBilesen,
@@ -233,7 +234,8 @@ function ModelKarti({
     </g>
   )
 
-  if (bilesen.tur === 'bme280') {
+  const i2cModeli = bilesen.tur !== 'analog-sensor' && bilesen.tur !== 'dijital-sensor'
+  if (i2cModeli) {
     const alanlar = model?.degerAlanlari ?? []
     return (
       <g transform={`translate(${x} ${y})`}>
@@ -244,12 +246,12 @@ function ModelKarti({
             {bilesen.etiket}
           </text>
           <text x={w - 26} y={14} textAnchor="end" fill="var(--text-muted)" fontSize={8.5} fontFamily="ui-monospace, monospace">
-            I2C {pinEtiketi.replace(' · ', '/')}
+            {model?.veriyoluEtiketi ?? 'I2C'} {pinEtiketi.replace(' · ', '/')}
           </text>
           {alanlar.map((alan, i) => {
             const satirY = 33 + i * 18
             const deger = bilesen.modelDegerleri?.[alan.anahtar] ?? alan.varsayilan
-            const ondalik = alan.adim < 1 ? 1 : 0
+            const ondalik = alan.adim <= 0.05 ? 2 : alan.adim < 1 ? 1 : 0
             return (
               <g key={alan.anahtar}>
                 <text x={8} y={satirY + 3} fill="var(--text-muted)" fontSize={8} fontFamily="Inter, system-ui, sans-serif">
@@ -387,7 +389,7 @@ function BilesenKarti({
   onDegerDegistir: (deger: number) => void
   onModelDegerDegistir: (anahtar: string, deger: number) => void
 }): ReactElement {
-  if (bilesen.tur === 'analog-sensor' || bilesen.tur === 'dijital-sensor' || bilesen.tur === 'bme280') {
+  if ((MODEL_BILESEN_TURLERI as readonly string[]).includes(bilesen.tur)) {
     return (
       <ModelKarti
         bilesen={bilesen}
