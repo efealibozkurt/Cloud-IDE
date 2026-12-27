@@ -166,6 +166,7 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 - Pins of multi-pin components can be changed in the panel; potentiometers/LDRs connect only to A0–A5; using D0/D1 shows a USB serial port warning
 - Pins used by the code are marked with an amber ring; button wiring can be switched between GND (INPUT_PULLUP) and VCC
 - Connections are kept **per board type** in local storage (separate keys for Arduino Uno, ESP32 and Deneyap; shared by all sketches on the same board); supported boards: Arduino Uno (real AVR simulation), ESP32 DevKit and Deneyap Mini v2 (visual pin test; firmware is not executed, simple `digitalRead/digitalWrite` rules are applied)
+- Arduino Mega 2560 — automatic detection (bootloader signature), board features and visual test guide (Turkish): [`docs/mega-2560.md`](docs/mega-2560.md)
 - Detailed notes, design decisions and limits: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) · Arduino issues and serial port research: [`docs/arduino-arastirma.md`](docs/arduino-arastirma.md) · simulator models: [`docs/simulasyon-modelleri.md`](docs/simulasyon-modelleri.md) — these contributions are open source and free of charge; they may not be monetized, only voluntary donations are welcome
 
 ### 🌍 Language support

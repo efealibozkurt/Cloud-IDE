@@ -184,6 +184,8 @@ geldi ve gönderilen "Merhaba" harf harf `GELEN:M`, `GELEN:e`… olarak yankıla
 
 ## Arduino Mega 2560 — tak-tanı ve görsel pin testi (v0.6.0)
 
+> Ayrıntılı rehber (otomatik tanıma, donanım özellikleri, iki butonlu örnek, sınırlar): [`mega-2560.md`](mega-2560.md)
+
 Mega 2560 eklendi; hem otomatik tanıma hem de sağ panelde görsel pin testi var.
 
 ### Tak-tanı (bootloader imzası)
@@ -389,7 +391,9 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
 
 ## Ekran görüntüleri
 
-- Arduino Mega 2560 (70 pin, kart özellikleri, tak-tanı şeridi):
+- Arduino Mega 2560 tak-tanı şeridi (UNO seçiliyken Mega bulundu, "Bu kartı kullan"):
+  ![](screenshots/kart-tanima-mega.jpg)
+- Arduino Mega 2560 (70 pin, kart özellikleri):
   ![](screenshots/kart-simulasyonu-mega.jpg)
 - Arduino Mega 2560 görsel test (D13 LED + D8 buzzer):
   ![](screenshots/mega-gorsel-test.jpg)

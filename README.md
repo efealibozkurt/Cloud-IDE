@@ -166,6 +166,7 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 - Çok pinli bileşenlerin pinleri panelden değiştirilebilir; potansiyometre/LDR yalnız A0–A5'e bağlanır; D0/D1 kullanılırsa USB seri portu uyarısı çıkar
 - Kodda kullanılan pinler turuncu çerçeveyle işaretlenir; buton bağlantısı GND (INPUT_PULLUP) veya VCC olarak değiştirilebilir
 - Bağlantılar **kart türüne göre** tarayıcıda saklanır (Arduino Uno, ESP32 ve Deneyap için ayrı anahtarlar; aynı kartın tüm sketch'lerinde ortaktır); desteklenen kartlar: Arduino Uno (gerçek AVR simülasyonu), ESP32 DevKit ve Deneyap Mini v2 (görsel pin testi; firmware çalıştırılmaz, basit `digitalRead/digitalWrite` kuralları uygulanır)
+- Arduino Mega 2560 — otomatik tanıma (bootloader imzası), kart özellikleri ve görsel test rehberi: [`docs/mega-2560.md`](docs/mega-2560.md)
 - Ayrıntılı açıklama, tasarım notları ve sınırlar: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) · Arduino sorunları ve seri port araştırması: [`docs/arduino-arastirma.md`](docs/arduino-arastirma.md) · simülatör modelleri: [`docs/simulasyon-modelleri.md`](docs/simulasyon-modelleri.md) — bu katkılar açık kaynak ve ücretsizdir; ücretlendirilemez, yalnızca gönüllü bağış/yardım istenebilir
 
 ### 🌍 Dil desteği
