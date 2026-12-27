@@ -1223,4 +1223,12 @@ export const EN: Record<string, string> = {
     'Buttons default to GND (INPUT_PULLUP); switch GND ↔ VCC on the card. Pins with an amber ring are used by the code.',
   'Sınır: dijital pinler, LED, buton, röle ve Seri TX göstergesi. analogRead, I2C/SPI ekran-sensör modelleri henüz yok; PWM LED parlaklığı yaklaşıktır.':
     'Limits: digital pins, LED, button, relay and Serial TX activity. analogRead and I2C/SPI display-sensor models are not available yet; PWM LED brightness is approximate.',
+  'Görsel pin testi açık: pini tıklayarak çıkış seviyesini HIGH/LOW yap; buton GND ise boşta yüksek, basınca düşüktür.':
+    'Visual pin test is on: click a pin to toggle its output HIGH/LOW; a GND button idles high and goes low while pressed.',
+  'Başlat: görsel pin testini açar. Bu kart için firmware emülasyonu yoktur; pin ve bileşen davranışı elle test edilir.':
+    'Start: opens the visual pin test. There is no firmware emulation for this board; pins and components are tested manually.',
+  'Kod çalıştırılmaz. Kodda kullanılan pinler turuncu çerçeveli; UART/I2C/SPI veri yolu pinleri simülasyonda nabız gibi yanıp söner.':
+    'Code is not executed. Pins used in the code have an amber ring; UART/I2C/SPI data-bus pins pulse during the test.',
+  'Sınır: firmware çalıştırılmaz; pin, buton, LED ve röle görsel olarak test edilir. Gerçek kod davranışı için Wokwi/gerçek kart kullanılmalıdır.':
+    'Limit: firmware is not executed; pins, button, LED and relay are tested visually. Use Wokwi or real hardware for real code behavior.',
 }

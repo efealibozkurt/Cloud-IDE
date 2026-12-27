@@ -28,13 +28,13 @@ interface Props {
 function kabloYolu(pin: SimulasyonPini, kart: { x: number; y: number; w: number; h: number }): string {
   const hedefX = kart.x + kart.w / 2
   const hedefY = kart.y
-  if (pin.y > 258) {
-    return `M ${pin.x} ${pin.y} C ${pin.x} ${pin.y + 26}, ${hedefX} ${hedefY - 30}, ${hedefX} ${hedefY}`
-  }
-  if (pin.x < 210) {
+  if (pin.x < 100) {
     return `M ${pin.x} ${pin.y} C ${pin.x - 30} ${pin.y + 6}, ${hedefX - 26} ${hedefY - 54}, ${hedefX} ${hedefY}`
   }
-  return `M ${pin.x} ${pin.y} C ${pin.x + 30} ${pin.y + 6}, ${hedefX + 26} ${hedefY - 54}, ${hedefX} ${hedefY}`
+  if (pin.x > 320) {
+    return `M ${pin.x} ${pin.y} C ${pin.x + 30} ${pin.y + 6}, ${hedefX + 26} ${hedefY - 54}, ${hedefX} ${hedefY}`
+  }
+  return `M ${pin.x} ${pin.y} C ${pin.x} ${pin.y + 26}, ${hedefX} ${hedefY - 30}, ${hedefX} ${hedefY}`
 }
 
 function kabloRengi(b: SimBilesen): string {
@@ -46,6 +46,7 @@ function kabloRengi(b: SimBilesen): string {
 function BilesenKarti({
   bilesen,
   sira,
+  baslangic,
   parlak,
   basili,
   onButonBasla,
@@ -55,6 +56,7 @@ function BilesenKarti({
 }: {
   bilesen: SimBilesen
   sira: number
+  baslangic: number
   parlak: number
   basili: boolean
   onButonBasla: () => void
@@ -62,7 +64,7 @@ function BilesenKarti({
   onSil: () => void
   onGerilimDegistir: () => void
 }): ReactElement {
-  const kutu = bilesenKartKutusu(sira)
+  const kutu = bilesenKartKutusu(sira, baslangic)
   const { x, y, w, h } = kutu
   const led = bilesen.tur === 'led' ? LED_RENKLERI[bilesen.renk ?? 'sari'] : null
   const relayCekti = bilesen.tur === 'role' && parlak > 0.5
@@ -207,6 +209,65 @@ function BilesenKarti({
   )
 }
 
+function Esp32Karti({
+  board,
+  parlakliklar,
+  calisiyor
+}: {
+  board: { x: number; y: number; w: number; h: number }
+  parlakliklar: Readonly<Record<string, number>>
+  calisiyor: boolean
+}): ReactElement {
+  const gpio2 = parlakliklar.GPIO2 ?? 0
+  return (
+    <g>
+      {/* USB (üstte) ve anten bölgesi */}
+      <rect x={164} y={14} width={92} height={38} rx={5} fill="#94a3b8" stroke="#64748b" strokeWidth={1.2} />
+      <rect x={176} y={20} width={68} height={20} rx={2} fill="#cbd5e1" />
+      <text x={210} y={34} textAnchor="middle" fontSize={8.5} fontWeight={700} fill="#334155" fontFamily="Inter, system-ui, sans-serif">
+        USB
+      </text>
+      <rect x={board.x} y={board.y} width={board.w} height={board.h} rx={14} fill="#17212b" stroke="#475569" strokeWidth={1.6} />
+      <rect x={board.x + 8} y={board.y + 8} width={board.w - 16} height={board.h - 16} rx={10} fill="none" stroke="#273548" strokeWidth={1} />
+      <text x={210} y={73} textAnchor="middle" fontSize={12.5} fontWeight={800} letterSpacing={1.4} fill="#e2e8f0" fontFamily="Inter, system-ui, sans-serif">
+        ESP32 DEVKIT
+      </text>
+
+      {/* Anten + ESP32-WROOM-32 modülü */}
+      <g>
+        <rect x={158} y={84} width={104} height={28} rx={3} fill="#0f172a" stroke="#cbd5e1" strokeWidth={1.1} />
+        <path d="M 166 104 L 166 92 L 176 92 L 176 104 L 186 104 L 186 92 L 196 92 L 196 104 L 206 104 L 206 92 L 216 92 L 216 104 L 226 104 L 226 92 L 236 92 L 236 104 L 246 104 L 246 92 L 254 92 L 254 104" fill="none" stroke="#fbbf24" strokeWidth={1.5} strokeLinejoin="round" />
+        <rect x={156} y={118} width={108} height={168} rx={6} fill="#111820" stroke="#64748b" strokeWidth={1.2} />
+        <text x={210} y={136} textAnchor="middle" fontSize={8.5} fontWeight={700} fill="#cbd5e1" fontFamily="ui-monospace, monospace">
+          ESP32-WROOM-32
+        </text>
+        <rect x={176} y={148} width={68} height={30} rx={2} fill="#1f2937" stroke="#475569" strokeWidth={0.8} />
+        <text x={210} y={166} textAnchor="middle" fontSize={7} fill="#94a3b8" fontFamily="ui-monospace, monospace">
+          240 MHz · Wi-Fi
+        </text>
+        <rect x={252} y={270} width={8} height={8} rx={2} fill="#334155" />
+        <circle cx={188} cy={248} r={3} fill="#0f172a" stroke="#64748b" strokeWidth={0.8} />
+        <text x={210} y={278} textAnchor="middle" fontSize={7} fill="#94a3b8" fontFamily="ui-monospace, monospace">
+          CP2102 · 3.3V
+        </text>
+      </g>
+
+      {/* Dahili LED: çoğu ESP32 kartında GPIO2 */}
+      <circle cx={132} cy={112} r={9} fill="#3b82f6" opacity={calisiyor ? 0.12 + gpio2 * 0.35 : 0.06} />
+      <circle cx={132} cy={112} r={5.5} fill={calisiyor && gpio2 > 0.08 ? '#60a5fa' : '#0f172a'} stroke="#475569" strokeWidth={1} />
+      <text x={132} y={128} textAnchor="middle" fontSize={7} fill="#94a3b8" fontFamily="ui-monospace, monospace">
+        GPIO2
+      </text>
+
+      {/* Alt güç etiketi */}
+      <rect x={168} y={416} width={84} height={18} rx={3} fill="#0f172a" stroke="#334155" strokeWidth={0.8} />
+      <text x={210} y={428} textAnchor="middle" fontSize={7} fill="#94a3b8" fontFamily="ui-monospace, monospace">
+        3V3 · GND · VIN
+      </text>
+    </g>
+  )
+}
+
 /** Uno kartı, pinler, kablolar ve bileşenlerden oluşan SVG görünüm */
 function KartCizimi({
   tanim,
@@ -224,7 +285,8 @@ function KartCizimi({
   onBilesenSil,
   onGerilimDegistir
 }: Props): ReactElement {
-  const yukseklik = simulasyonYuksekligi(bilesenler.length)
+  const baslangic = tanim.bilesenBaslangici
+  const yukseklik = simulasyonYuksekligi(bilesenler.length, baslangic)
   const pinHaritasi = new Map(tanim.pinler.map((p) => [p.id, p]))
   const d13Parlak = parlakliklar.D13 ?? 0
   const board = tanim.board
@@ -237,6 +299,9 @@ function KartCizimi({
       aria-label={`${tanim.ad} etkileşimli kart simülasyonu`}
     >
       {/* Kart gövdesi */}
+      {tanim.tur === 'esp32' ? (
+        <Esp32Karti board={board} parlakliklar={parlakliklar} calisiyor={calisiyor} />
+      ) : (
       <g>
         {/* USB ve güç girişi */}
         <rect x={76} y={16} width={66} height={38} rx={4} fill="#94a3b8" stroke="#64748b" strokeWidth={1.2} />
@@ -299,13 +364,14 @@ function KartCizimi({
           5V / GND
         </text>
       </g>
+      )}
 
       {/* Kablolar (pinlerden bileşen kartlarına) */}
       <g fill="none">
         {bilesenler.map((b, i) => {
           const pin = pinHaritasi.get(b.pin)
           if (!pin) return null
-          const kutu = bilesenKartKutusu(i)
+          const kutu = bilesenKartKutusu(i, baslangic)
           const parlak = parlakliklar[b.pin] ?? 0
           const etkin = b.tur === 'buton' ? basiliIdler.has(b.id) : parlak > 0.08
           return (
@@ -324,9 +390,9 @@ function KartCizimi({
       {/* Pinler */}
       <g>
         {tanim.pinler.map((pin) => {
-          const sol = pin.x < 80
-          const sag = pin.x > 340
-          const etiketX = sol ? pin.x + 22 : sag ? pin.x - 22 : pin.x
+          const sol = pin.x < board.x
+          const sag = pin.x > board.x + board.w
+          const etiketX = sol ? board.x + 16 : sag ? board.x + board.w - 16 : pin.x
           const etiketY = sol || sag ? pin.y + 3.5 : pin.y + 20
           const anchor = sol ? 'start' : sag ? 'end' : 'middle'
           const secili = seciliPin === pin.id
@@ -352,6 +418,9 @@ function KartCizimi({
               className="cursor-pointer outline-none"
             >
               {parlak > 0.05 && <circle cx={pin.x} cy={pin.y} r={11} fill="#facc15" opacity={parlak * 0.35} />}
+              {calisiyor && kullanildi && pin.ozellikler.some((o) => o === 'uart' || o === 'i2c' || o === 'spi') && (
+                <circle cx={pin.x} cy={pin.y} r={10.5} fill="none" stroke="#22d3ee" strokeWidth={1.4} className="animate-pulse" />
+              )}
               {(secili || bagli) && (
                 <circle
                   cx={pin.x}
@@ -383,7 +452,7 @@ function KartCizimi({
       {/* Bileşen kartları */}
       {bilesenler.length === 0 && (
         <g>
-          <text x={210} y={324} textAnchor="middle" fontSize={11} fill="var(--text-muted)" fontFamily="Inter, system-ui, sans-serif">
+          <text x={210} y={baslangic + 8} textAnchor="middle" fontSize={11} fill="var(--text-muted)" fontFamily="Inter, system-ui, sans-serif">
             Bir pin seçip LED, buton veya röle ekleyin.
           </text>
         </g>
@@ -393,6 +462,7 @@ function KartCizimi({
           key={b.id}
           bilesen={b}
           sira={i}
+          baslangic={baslangic}
           parlak={parlakliklar[b.pin] ?? 0}
           basili={basiliIdler.has(b.id)}
           onButonBasla={() => onButonBasla(b.id)}

@@ -65,6 +65,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   const [parlakliklar, setParlakliklar] = useState<Record<string, number>>({})
   const [txAktif, setTxAktif] = useState(false)
   const [basiliIdler, setBasiliIdler] = useState<Set<string>>(() => new Set())
+  const [gorselCikislar, setGorselCikislar] = useState<Record<string, boolean>>({})
 
   const simRef = useRef<UnoSimulator | null>(null)
   const rafRef = useRef<number | null>(null)
@@ -94,6 +95,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
       setPinDurumlari({})
       setParlakliklar({})
       setTxAktif(false)
+      setGorselCikislar({})
     }
   }, [])
 
@@ -118,6 +120,22 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
     return new Set(tanim.pinler.filter((p) => numaralar.has(p.numara)).map((p) => p.id))
   }, [ozet.kullanimlar, tanim.pinler])
 
+  // Görsel pin testi: buton bağlı pinler giriş seviyesini, diğerleri kullanıcının
+  // tıklayarak açtığı çıkış seviyesini gösterir (ESP32/Deneyap için firmware çalıştırılmaz).
+  const gorselSeviyeler = useMemo(() => {
+    if (tanim.motor !== 'gorsel' || durum !== 'calisiyor') return null
+    const giris = girisSeviyeleri(bilesenler, tanim.pinler, basiliIdler)
+    const pinDurum: Record<string, boolean> = {}
+    const parlak: Record<string, number> = {}
+    for (const pin of tanim.pinler) {
+      const butonlu = bilesenler.some((b) => b.tur === 'buton' && b.pin === pin.id)
+      const deger = butonlu ? giris[pin.id] : Boolean(gorselCikislar[pin.id])
+      pinDurum[pin.id] = deger
+      parlak[pin.id] = deger ? 1 : 0
+    }
+    return { pinDurumlari: pinDurum, parlakliklar: parlak }
+  }, [tanim.motor, tanim.pinler, durum, bilesenler, basiliIdler, gorselCikislar])
+
   const aktifSketch = useMemo(() => {
     const { info, workspaceSketches, activeSketchPath } = state.sketch
     return (activeSketchPath ? workspaceSketches.find((s) => ayniDosyaMi(s.folderPath, activeSketchPath)) : null) ?? info
@@ -125,6 +143,16 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
 
   const baslatSimulasyon = async (): Promise<void> => {
     if (durum === 'derleniyor' || durum === 'calisiyor') return
+    if (tanim.motor === 'gorsel') {
+      durdurSimulasyon(false)
+      setHata(null)
+      setPinDurumlari({})
+      setParlakliklar({})
+      setTxAktif(false)
+      setGorselCikislar({})
+      setDurum('calisiyor')
+      return
+    }
     const fqbn = state.arduinoCli.selectedFqbn
     if (!aktifSketch) {
       setHata(t('Önce bir sketch açın.'))
@@ -256,8 +284,20 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
     )
   }
 
+  const pinSec = (id: string): void => {
+    setSeciliPin(id)
+    if (durum === 'calisiyor' && tanim.motor === 'gorsel') {
+      const butonlu = bilesenler.some((b) => b.tur === 'buton' && b.pin === id)
+      if (!butonlu) {
+        setGorselCikislar((onceki) => ({ ...onceki, [id]: !onceki[id] }))
+      }
+    }
+  }
+
   const calisiyor = durum === 'calisiyor'
   const derleniyor = durum === 'derleniyor'
+  const gosterilenPinDurumlari = gorselSeviyeler?.pinDurumlari ?? pinDurumlari
+  const gosterilenParlakliklar = gorselSeviyeler?.parlakliklar ?? parlakliklar
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -348,28 +388,43 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
           bilesenler={bilesenler}
           seciliPin={seciliPin}
           kullanilanPinler={kullanilanPinler}
-          pinDurumlari={pinDurumlari}
-          parlakliklar={parlakliklar}
+          pinDurumlari={gosterilenPinDurumlari}
+          parlakliklar={gosterilenParlakliklar}
           basiliIdler={basiliIdler}
-          txAktif={txAktif}
+          txAktif={tanim.motor === 'gorsel' ? false : txAktif}
           calisiyor={calisiyor}
-          onPinSec={(id) => setSeciliPin(id)}
+          onPinSec={pinSec}
           onButonBasla={butonBasla}
           onButonBirak={butonBirak}
           onBilesenSil={bilesenSil}
           onGerilimDegistir={gerilimDegistir}
         />
         <div className="mt-2 rounded-control border border-hairline bg-inset px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-muted">
-          <p>
-            {calisiyor
-              ? t('Simülasyon çalışıyor. Butonu basılı tutarak girişi değiştir; LED ve röle çıkışları koda göre yanar. Kod değiştiyse Durdur → Başlat yap.')
-              : t('Başlat: kodu derler, ATmega328P üzerinde gerçek AVR simülasyonuyla çalıştırır (avr8js).')}
-          </p>
+          {tanim.motor === 'gorsel' ? (
+            <>
+              <p>
+                {calisiyor
+                  ? t('Görsel pin testi açık: pini tıklayarak çıkış seviyesini HIGH/LOW yap; buton GND ise boşta yüksek, basınca düşüktür.')
+                  : t('Başlat: görsel pin testini açar. Bu kart için firmware emülasyonu yoktur; pin ve bileşen davranışı elle test edilir.')}
+              </p>
+              <p className="mt-1 opacity-80">
+                {t('Kod çalıştırılmaz. Kodda kullanılan pinler turuncu çerçeveli; UART/I2C/SPI veri yolu pinleri simülasyonda nabız gibi yanıp söner.')}
+              </p>
+            </>
+          ) : (
+            <p>
+              {calisiyor
+                ? t('Simülasyon çalışıyor. Butonu basılı tutarak girişi değiştir; LED ve röle çıkışları koda göre yanar. Kod değiştiyse Durdur → Başlat yap.')
+                : t('Başlat: kodu derler, ATmega328P üzerinde gerçek AVR simülasyonuyla çalıştırır (avr8js).')}
+            </p>
+          )}
           <p className="mt-1">
             {t('Buton varsayılanı GND (INPUT_PULLUP); kart üzerindeki GND ↔ VCC düğmesiyle değiştirilebilir. Turuncu çerçeveli pinler kodda kullanılıyor demektir.')}
           </p>
           <p className="mt-1 opacity-80">
-            {t('Sınır: dijital pinler, LED, buton, röle ve Seri TX göstergesi. analogRead, I2C/SPI ekran-sensör modelleri henüz yok; PWM LED parlaklığı yaklaşıktır.')}
+            {tanim.motor === 'gorsel'
+              ? t('Sınır: firmware çalıştırılmaz; pin, buton, LED ve röle görsel olarak test edilir. Gerçek kod davranışı için Wokwi/gerçek kart kullanılmalıdır.')
+              : t('Sınır: dijital pinler, LED, buton, röle ve Seri TX göstergesi. analogRead, I2C/SPI ekran-sensör modelleri henüz yok; PWM LED parlaklığı yaklaşıktır.')}
           </p>
         </div>
       </div>

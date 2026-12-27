@@ -13,7 +13,15 @@ yüklemeden önce basit devreleri ve pin davranışlarını görebilmektir.
   - Kart üzerinde **L** (D13), **TX/RX** (Seri TX) göstergeleri; kodda kullanılan pinler
     turuncu çerçeveyle işaretlenir.
   - Bağlantılar ve bileşenler `localStorage`'da (`cloud_ide_sim_bilesen_uno`) saklanır.
-- **Sonraki sürümler:** ESP32, Deneyap Mini v2 (görsel pin izleme).
+- **v0.2.1 — ESP32 DevKit:** görsel pin testi (firmware emülasyonu yok).
+  - 28 GPIO pini (GPIO6–11 flash pinleri gizlenir); kodda kullanılan pinler turuncu çerçeveli.
+  - **Başlat** görsel testi açar: pini tıklayarak çıkışı HIGH/LOW yapabilir, butona basılı tutarak
+    GND/VCC girişini değiştirebilirsin; LED ve röle bağlı oldukları pinin seviyesini izler.
+  - GPIO2 dahili LED'i ve UART/I2C/SPI veri yolu pinlerinde nabız animasyonu; bileşenler
+    `cloud_ide_sim_bilesen_esp32` anahtarında saklanır.
+  - Pin/buton/LED/röle davranışı gerçek koddan değil, elle test edilir; gerçek kod davranışı için
+    Wokwi veya fiziksel kart kullanılmalıdır.
+- **Sonraki sürüm:** Deneyap Mini v2 (görsel pin paneli).
 
 ## Sınırlar (v0.2.0)
 - `analogRead` (ADC) ve I2C/SPI ekran/sensör modelleri yoktur.

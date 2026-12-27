@@ -12,12 +12,31 @@ import {
 } from './kartSimulasyonu'
 
 describe('kartSimulasyonu', () => {
-  it('FQBN eşleşmesi: Uno ve türevleri tanınır, diğerleri tanınmaz', () => {
+  it('FQBN eşleşmesi: Uno ve klasik ESP32 tanınır, diğerleri tanınmaz', () => {
     expect(simulasyonKartTuru('arduino:avr:uno')).toBe('uno')
     expect(simulasyonKartTuru('arduino:avr:uno:cpu=atmega328')).toBe('uno')
     expect(simulasyonKartTuru('arduino:avr:nano')).toBeNull()
-    expect(simulasyonKartTuru('esp32:esp32:esp32')).toBeNull()
+    expect(simulasyonKartTuru('esp32:esp32:esp32')).toBe('esp32')
+    expect(simulasyonKartTuru('esp32:esp32:esp32doit-devkit-v1')).toBe('esp32')
+    expect(simulasyonKartTuru('esp32:esp32:esp32s3')).toBeNull()
     expect(simulasyonKartTuru(null)).toBeNull()
+  })
+
+  it('ESP32 DevKit tanımı 28 GPIO pini (flash pinleri hariç) ve görsel motor içerir', () => {
+    const tanim = kartSimulasyonuTanimla('esp32:esp32:esp32')!
+    expect(tanim).not.toBeNull()
+    expect(tanim.tur).toBe('esp32')
+    expect(tanim.motor).toBe('gorsel')
+    expect(tanim.pinler).toHaveLength(28)
+    expect(tanim.bilesenBaslangici).toBeGreaterThan(318)
+    for (const yasak of [6, 7, 8, 9, 10, 11]) {
+      expect(tanim.pinler.some((p) => p.numara === yasak)).toBe(false)
+    }
+    const gpio2 = tanim.pinler.find((p) => p.id === 'GPIO2')!
+    const gpio36 = tanim.pinler.find((p) => p.id === 'GPIO36')!
+    expect(gpio2.x).toBeGreaterThan(320)
+    expect(gpio36.x).toBeLessThan(100)
+    expect(bilesenKartKutusu(0, tanim.bilesenBaslangici).y).toBe(tanim.bilesenBaslangici)
   })
 
   it('Uno tanımı 20 pini (D0-D13, A0-A5) doğru konumlarla içerir', () => {

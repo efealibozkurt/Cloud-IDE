@@ -161,7 +161,7 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 - **Başlat** kodu `arduino-cli` ile derler ve `avr8js` ile ATmega328P üzerinde gerçek AVR simülasyonu çalıştırır (16 MHz)
 - Butona basılı tutunca giriş pini değişir; LED/röle çıkışları koda göre yanar, TX göstergesi seri çıkışta yanıp söner
 - Kodda kullanılan pinler turuncu çerçeveyle işaretlenir; buton bağlantısı GND (INPUT_PULLUP) veya VCC olarak değiştirilebilir
-- Bağlantılar sketch başına tarayıcıda saklanır; desteklenen kart: Arduino Uno (ESP32 ve Deneyap görsel pin paneli sonraki sürümlerde)
+- Bağlantılar sketch başına tarayıcıda saklanır; desteklenen kartlar: Arduino Uno (gerçek AVR simülasyonu), ESP32 DevKit (görsel pin testi; firmware çalıştırılmaz)
 
 ### 🌍 Dil desteği
 - Arayüz **Türkçe** ve **İngilizce**; ilk açılışta dil sorulur, sonradan **Ayarlar › Genel** bölümünden değiştirilir
