@@ -245,6 +245,15 @@ export function arduinoCliIpcKaydet(
     )
   )
 
+  // Kart simülasyonu için sessiz derleme: Çıktı panelini açmaz, yalnız HEX döner
+  ipcMain.handle(C.compileHex, (e, sketchPathHam: unknown, fqbnHam: unknown, operationId: string) => {
+    const sketchPath = mutlakYol(sketchPathHam, 'Sketch yolu')
+    const fqbn = bayraksizMetin(fqbnHam, 'Kart kimliği')
+    return mesgulKoruyarakCalistir(e.sender, () =>
+      deviceLock.runExclusive(() => service.simulasyonHex(sketchPath, fqbn, operationId))
+    )
+  })
+
   // Not: arduino-cli'nin upload komutu kendi başına ASLA derlemez (yalnızca
   // önceden derlenmiş binary arar, bulamazsa "Compiled sketch not found"
   // hatasıyla başarısız olur — ölçülerek doğrulandı). "Yükle"nin her zaman

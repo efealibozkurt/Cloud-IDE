@@ -68,6 +68,8 @@ const arduinoCli: ArduinoCliAPI = {
   listExamples: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listExamples),
   compile: (sketchPath, fqbn, operationId) =>
     ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.compile, sketchPath, fqbn, operationId),
+  compileHex: (sketchPath, fqbn, operationId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.compileHex, sketchPath, fqbn, operationId),
   upload: (sketchPath, fqbn, port, operationId) =>
     ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.upload, sketchPath, fqbn, port, operationId),
   cancelOperation: (operationId) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.cancelOperation, operationId),

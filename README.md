@@ -155,6 +155,14 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 - LED'den DHT, HC-SR04, servo, NeoPixel, OLED ve Wi-Fi web sayfasına **hazır proje şablonları**; pinleri doldurun, bağlantı şeması ve kütüphaneler hazır gelsin
 - Projeye özel **notlar** (onay kutulu yapılacaklar, "koddan doldur"), kodla birlikte sürümlenir
 
+### 🧪 Kart simülasyonu (Arduino Uno)
+
+- Sağ panelde **Kart** sekmesi: seçili kart pinleriyle görünür; pinlerden LED, buton ve röle eklenebilir
+- **Başlat** kodu `arduino-cli` ile derler ve `avr8js` ile ATmega328P üzerinde gerçek AVR simülasyonu çalıştırır (16 MHz)
+- Butona basılı tutunca giriş pini değişir; LED/röle çıkışları koda göre yanar, TX göstergesi seri çıkışta yanıp söner
+- Kodda kullanılan pinler turuncu çerçeveyle işaretlenir; buton bağlantısı GND (INPUT_PULLUP) veya VCC olarak değiştirilebilir
+- Bağlantılar sketch başına tarayıcıda saklanır; desteklenen kart: Arduino Uno (ESP32 ve Deneyap görsel pin paneli sonraki sürümlerde)
+
 ### 🌍 Dil desteği
 - Arayüz **Türkçe** ve **İngilizce**; ilk açılışta dil sorulur, sonradan **Ayarlar › Genel** bölümünden değiştirilir
 - İngilizce seçiliyken bazı hazır AI istemleri (ör. "Açıkla") ve yapay zekâyla oluşturulan bağlantı kılavuzu da İngilizce üretilir
@@ -316,6 +324,7 @@ Arduino CLI değiştirilmeden, ayrı bir program olarak pakete eklenir ve Cloud 
 | [React](https://react.dev/) | MIT |
 | [Monaco Editor](https://github.com/microsoft/monaco-editor) | MIT |
 | [Transformers.js](https://github.com/huggingface/transformers.js) | Apache-2.0 |
+| [avr8js](https://github.com/wokwi/avr8js) (Arduino Uno simülasyonu) | MIT |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT |
 | [Node SerialPort](https://serialport.io/) | MIT |
 | [electron-store](https://github.com/sindresorhus/electron-store), [electron-updater](https://github.com/electron-userland/electron-builder) | MIT |

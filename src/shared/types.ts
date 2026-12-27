@@ -67,6 +67,7 @@ export const IPC_CHANNELS = {
     uninstallLibrary: 'arduinoCli:uninstallLibrary',
     listExamples: 'arduinoCli:listExamples',
     compile: 'arduinoCli:compile',
+    compileHex: 'arduinoCli:compileHex',
     upload: 'arduinoCli:upload',
     cancelOperation: 'arduinoCli:cancelOperation',
     onOperationEvent: 'arduinoCli:onOperationEvent',
@@ -387,6 +388,15 @@ export interface CompileResult {
 }
 
 /** Derlense de seçili kartta beklendiği gibi çalışmayacak kod */
+/** Sağ panel kart simülasyonu için derlenmiş Intel HEX çıktısı */
+export interface SimulasyonDerlemeSonucu {
+  success: boolean
+  hex?: string
+  error?: string
+  errors?: DerlemeHatasi[]
+  log?: string
+}
+
 export interface KodDenetimUyarisi {
   mesaj: string
   dosya?: string
@@ -730,6 +740,8 @@ export interface ArduinoCliAPI {
   uninstallLibrary: (name: string) => Promise<void>
   listExamples: () => Promise<ExampleGroup[]>
   compile: (sketchPath: string, fqbn: string, operationId: string) => Promise<CompileResult>
+  /** Kart simülasyonu için derler ve Intel HEX içeriğini döner */
+  compileHex: (sketchPath: string, fqbn: string, operationId: string) => Promise<SimulasyonDerlemeSonucu>
   upload: (sketchPath: string, fqbn: string, port: string, operationId: string) => Promise<UploadResult>
   cancelOperation: (operationId: string) => Promise<boolean>
   onOperationEvent: (listener: (event: ArduinoOperationEvent) => void) => () => void

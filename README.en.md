@@ -155,6 +155,14 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 - **Ready-made project templates** from a blinking LED to DHT, HC-SR04, servo, NeoPixel, OLED and a Wi-Fi web page; fill in the pins and get the wiring diagram and libraries ready
 - Per-project **notes** (checkbox to-dos, "fill from code"), versioned together with the code
 
+### 🧪 Board simulation (Arduino Uno)
+
+- **Board** tab in the right panel: shows the selected board with its pins; add LEDs, buttons and relays to pins
+- **Start** compiles the code with `arduino-cli` and runs real AVR simulation of the ATmega328P using `avr8js` (16 MHz)
+- Holding a button changes the input pin; LED/relay outputs follow the code and the TX indicator blinks on serial output
+- Pins used by the code are marked with an amber ring; button wiring can be switched between GND (INPUT_PULLUP) and VCC
+- Connections are kept in local storage; supported board: Arduino Uno (visual pin panels for ESP32 and Deneyap in later versions)
+
 ### 🌍 Language support
 - **English** and **Turkish** interface; the language is asked on first launch and can be changed later in **Settings › General**
 - With English selected, some built-in AI prompts (e.g. "Explain") and the AI-generated wiring guide are also produced in English
@@ -316,6 +324,7 @@ Arduino CLI is included unmodified as a separate program, and Cloud IDE runs it 
 | [React](https://react.dev/) | MIT |
 | [Monaco Editor](https://github.com/microsoft/monaco-editor) | MIT |
 | [Transformers.js](https://github.com/huggingface/transformers.js) | Apache-2.0 |
+| [avr8js](https://github.com/wokwi/avr8js) (Arduino Uno simulation) | MIT |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT |
 | [Node SerialPort](https://serialport.io/) | MIT |
 | [electron-store](https://github.com/sindresorhus/electron-store), [electron-updater](https://github.com/electron-userland/electron-builder) | MIT |

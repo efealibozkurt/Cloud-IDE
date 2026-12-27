@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { DEFAULT_EDITOR_THEME } from '@shared/types'
+import { kartSimulasyonuTanimla } from '@shared/kartSimulasyonu'
+import KartSimulasyonuPanel from './components/simulation/KartSimulasyonuPanel'
 import KartTanimaBandi from './components/common/KartTanimaBandi'
 import TopBar from './components/layout/TopBar'
 import StatusBar from './components/layout/StatusBar'
@@ -101,11 +103,46 @@ function AppShell(): ReactElement {
   const [sagSeriAcik, setSagSeriAcik] = useState(false)
   const [seriTam, setSeriTam] = useState(false)
   const [sagSekme, setSagSekme] = useState<SagSekme>('seri')
+  const [sagKartAcik, setSagKartAcik] = useState(false)
+  const seciliFqbn = state.arduinoCli.selectedFqbn
+  const kartDestekli = Boolean(kartSimulasyonuTanimla(seciliFqbn))
+  const sagKart = sagKartAcik && kartDestekli
   const sagSeri = seriKonum === 'sag' && sagSeriAcik
   const sagAi = state.dretAi.open
-  const sagAktif: SagSekme = sagSeri && sagAi ? sagSekme : sagSeri ? 'seri' : 'ai'
+  const sagAktif: SagSekme =
+    sagSekme === 'seri' && sagSeri
+      ? 'seri'
+      : sagSekme === 'kart' && sagKart
+        ? 'kart'
+        : sagSekme === 'ai' && sagAi
+          ? 'ai'
+          : sagSeri
+            ? 'seri'
+            : sagKart
+              ? 'kart'
+              : 'ai'
   const seriGorunur =
     seriTam || (seriKonum === 'sag' ? sagSeri && sagAktif === 'seri' : bottomPanelOpen && bottomPanelTab === 'seri')
+
+  // Desteklenen bir kart seçildiğinde sağ panelde kart simülasyonunu aç
+  useEffect(() => {
+    if (kartSimulasyonuTanimla(seciliFqbn)) {
+      setSagKartAcik(true)
+      setSagSekme('kart')
+    } else {
+      setSagKartAcik(false)
+    }
+  }, [seciliFqbn])
+
+  const toggleKartSimulasyonu = (): void => {
+    if (!kartDestekli) return
+    if (sagKart && sagAktif === 'kart') {
+      setSagKartAcik(false)
+    } else {
+      setSagKartAcik(true)
+      setSagSekme('kart')
+    }
+  }
 
   useEffect(() => {
     if (state.dretAi.open) setSagSekme('ai')
@@ -273,6 +310,8 @@ function AppShell(): ReactElement {
         <TopBar
           onToggleSerialMonitor={toggleSerialMonitor}
           serialMonitorActive={seriGorunur}
+          onToggleKartSimulasyonu={kartDestekli ? toggleKartSimulasyonu : undefined}
+          kartSimulasyonuActive={sagKart && sagAktif === 'kart'}
           onOpenAiMode={(origin) => setAiModeOrigin(origin)}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenDeveloperMessage={() => setDeveloperMessageOpen(true)}
@@ -305,13 +344,14 @@ function AppShell(): ReactElement {
             )}
           </div>
 
-          {(sagSeri || sagAi) && (
+          {(sagSeri || sagKart || sagAi) && (
             <SagPanel
               seri={
                 sagSeri ? (
                   seriTam ? <div /> : <SerialMonitor konum="sag" onKonum={seriKonumunuSec} onKapat={() => setSagSeriAcik(false)} />
                 ) : null
               }
+              kart={sagKart ? <KartSimulasyonuPanel onKapat={() => setSagKartAcik(false)} /> : null}
               ai={sagAi ? <AgentPanel onClose={closeDretAi} /> : null}
               aktif={sagAktif}
               onSekme={setSagSekme}

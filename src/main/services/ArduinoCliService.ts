@@ -17,6 +17,7 @@ import {
   LibraryUpdateInfo,
   PlatformSearchResult,
   PlatformSummary,
+  SimulasyonDerlemeSonucu,
   UploadResult
 } from '@shared/types'
 import { kartKimligiOku, psramGuvenliFqbn } from './kartKimligi'
@@ -766,6 +767,38 @@ export class ArduinoCliService {
       await mkdir(klasor, { recursive: true })
       for (const d of dosyalar) await copyFile(join(gecici, d), join(klasor, d))
       return klasor
+    } finally {
+      await rm(gecici, { recursive: true, force: true })
+    }
+  }
+
+  /** Kart simülasyonu için derler ve Intel HEX içeriğini döner (geçici klasör temizlenir) */
+  async simulasyonHex(
+    sketchPath: string,
+    fqbn: string,
+    operationId: string,
+    onLog?: (satir: string) => void
+  ): Promise<SimulasyonDerlemeSonucu> {
+    const gecici = await mkdtemp(join(tmpdir(), 'cloudide-sim-'))
+    try {
+      const sonuc = await this.compile(sketchPath, fqbn, operationId, onLog, gecici)
+      if (!sonuc.success) {
+        const ilkHata = sonuc.errors.find((h) => h.tur === 'error') ?? sonuc.errors[0]
+        return {
+          success: false,
+          error:
+            sonuc.topLevelError ||
+            (ilkHata ? `${ilkHata.dosya}:${ilkHata.satir}:${ilkHata.sutun}: ${ilkHata.mesaj}` : 'Derleme başarısız oldu'),
+          errors: sonuc.errors,
+          log: sonuc.log
+        }
+      }
+      const dosyalar = await readdir(gecici)
+      const hexDosyasi = dosyalar.find((d) => d.toLowerCase().endsWith('.hex'))
+      if (!hexDosyasi) {
+        return { success: false, error: 'Derleme çıktısında .hex dosyası bulunamadı', errors: [], log: sonuc.log }
+      }
+      return { success: true, hex: await readFile(join(gecici, hexDosyasi), 'utf8'), log: sonuc.log }
     } finally {
       await rm(gecici, { recursive: true, force: true })
     }

@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { useT } from '../../i18n'
 import { cn } from '../../utils/cn'
 
-export type SagSekme = 'seri' | 'ai'
+export type SagSekme = 'seri' | 'kart' | 'ai'
 
 const GENISLIK_ANAHTARI = 'cloud_ide_seri_genislik'
 const AI_GENISLIGI = 376
@@ -22,21 +22,27 @@ function kayitliGenislik(): number {
 }
 
 interface Props {
-  seri: ReactNode
-  ai: ReactNode
+  seri?: ReactNode | null
+  kart?: ReactNode | null
+  ai?: ReactNode | null
   aktif: SagSekme
   onSekme: (sekme: SagSekme) => void
 }
 
 /**
- * Editörün sağındaki alan. Seri monitör ve Cloud AI aynı alanı paylaşır;
+ * Editörün sağındaki alan. Seri monitör, kart simülasyonu ve Cloud AI aynı alanı paylaşır;
  * `motion` `layoutId` sekme çizgisi ve görünür hover/drag yeniden boyutlandırma kolu.
  */
-function SagPanel({ seri, ai, aktif, onSekme }: Props): ReactElement {
+function SagPanel({ seri, kart, ai, aktif, onSekme }: Props): ReactElement {
   const t = useT()
   const [genislik, setGenislik] = useState(kayitliGenislik)
   const [surukleniyor, setSurukleniyor] = useState(false)
   const surukleme = useRef<{ x: number; genislik: number } | null>(null)
+  const ayarlanabilir = Boolean(seri || kart)
+  const sekmeler: Array<{ id: SagSekme; etiket: string }> = []
+  if (seri) sekmeler.push({ id: 'seri', etiket: t('Seri Monitör') })
+  if (kart) sekmeler.push({ id: 'kart', etiket: t('Kart') })
+  if (ai) sekmeler.push({ id: 'ai', etiket: 'Cloud AI' })
 
   useEffect(() => {
     const tasi = (e: MouseEvent): void => {
@@ -78,7 +84,7 @@ function SagPanel({ seri, ai, aktif, onSekme }: Props): ReactElement {
     <div
       className="relative flex shrink-0 flex-col border-l border-hairline bg-surface"
       style={
-        seri
+        ayarlanabilir
           ? { width: genislik, minWidth: MIN_GENISLIK, maxWidth: `max(${MIN_GENISLIK}px, calc(100vw - ${DIGERLERI_ICIN}px))` }
           : { width: `clamp(${MIN_GENISLIK}px, 34vw, ${AI_GENISLIGI}px)` }
       }
@@ -88,27 +94,27 @@ function SagPanel({ seri, ai, aktif, onSekme }: Props): ReactElement {
         title={t('Genişliği sürükleyerek ayarlayın')}
         className={cn(
           'absolute bottom-0 -left-[3px] top-0 z-10 w-[5px] cursor-col-resize transition-colors duration-150 hover:bg-accent',
-          !seri && 'hidden',
+          !ayarlanabilir && 'hidden',
           surukleniyor && 'bg-accent'
         )}
       />
-      {seri && ai && (
+      {sekmeler.length > 1 && (
         <div role="tablist" aria-label={t('Sağ panel')} className="flex h-8 shrink-0 items-center border-b border-hairline bg-chrome px-1">
-          {(['seri', 'ai'] as const).map((s) => {
-            const secili = aktif === s
+          {sekmeler.map((s) => {
+            const secili = aktif === s.id
             return (
               <button
-                key={s}
+                key={s.id}
                 type="button"
                 role="tab"
                 aria-selected={secili}
-                onClick={() => onSekme(s)}
+                onClick={() => onSekme(s.id)}
                 className={cn(
                   'relative flex h-full items-center px-3 text-[11.5px] font-medium transition-colors duration-150',
                   secili ? 'text-ink' : 'text-ink-muted hover:text-ink-secondary'
                 )}
               >
-                {s === 'seri' ? t('Seri Monitör') : 'Cloud AI'}
+                {s.etiket}
                 {secili && (
                   <motion.span
                     layoutId="right-panel-tab-indicator"
@@ -122,6 +128,7 @@ function SagPanel({ seri, ai, aktif, onSekme }: Props): ReactElement {
         </div>
       )}
       {seri && <div className={cn('min-h-0 flex-1', aktif !== 'seri' && 'hidden')}>{seri}</div>}
+      {kart && <div className={cn('min-h-0 flex-1', aktif !== 'kart' && 'hidden')}>{kart}</div>}
       {ai && <div className={cn('min-h-0 flex-1', aktif !== 'ai' && 'hidden')}>{ai}</div>}
     </div>
   )

@@ -1194,4 +1194,33 @@ export const EN: Record<string, string> = {
   'Model ara…': 'Search models…',
   'Model bulunamadı.': 'No models found.',
   'Eşleşen model yok.': 'No matching model.',
+  'Kart Simülasyonu': 'Board Simulation',
+  'Kart simülasyonunu aç/kapat': 'Toggle board simulation',
+  'Kart simülasyonu': 'Board simulation',
+  'Kart panelini kapat': 'Close board panel',
+  'Simülasyonu durdur': 'Stop simulation',
+  'Kodu derle ve simülasyonu başlat': 'Compile code and start simulation',
+  'Başlat': 'Start',
+  'Pin': 'Pin',
+  'LED': 'LED',
+  'Buton': 'Button',
+  'Röle': 'Relay',
+  'LED ekle': 'Add LED',
+  'Buton ekle': 'Add button',
+  'Röle ekle': 'Add relay',
+  'Önce karttan bir pin seçin': 'Select a pin on the board first',
+  'Önce bir sketch açın.': 'Open a sketch first.',
+  'Önce bir kart seçin.': 'Select a board first.',
+  'Derleme başarısız oldu; simülasyon başlatılamadı.': 'Compilation failed; simulation could not start.',
+  'Simülasyon çalışırken hata oluştu.': 'An error occurred while the simulation was running.',
+  'Simülasyon başlatılamadı.': 'Simulation could not be started.',
+  'Simülasyon hatası': 'Simulation error',
+  'Simülasyon çalışıyor. Butonu basılı tutarak girişi değiştir; LED ve röle çıkışları koda göre yanar. Kod değiştiyse Durdur → Başlat yap.':
+    'Simulation running. Hold the button to change the input; LED and relay outputs follow the code. If the code changed, Stop → Start.',
+  'Başlat: kodu derler, ATmega328P üzerinde gerçek AVR simülasyonuyla çalıştırır (avr8js).':
+    'Start: compiles the code and runs it on a real AVR simulation of the ATmega328P (avr8js).',
+  'Buton varsayılanı GND (INPUT_PULLUP); kart üzerindeki GND ↔ VCC düğmesiyle değiştirilebilir. Turuncu çerçeveli pinler kodda kullanılıyor demektir.':
+    'Buttons default to GND (INPUT_PULLUP); switch GND ↔ VCC on the card. Pins with an amber ring are used by the code.',
+  'Sınır: dijital pinler, LED, buton, röle ve Seri TX göstergesi. analogRead, I2C/SPI ekran-sensör modelleri henüz yok; PWM LED parlaklığı yaklaşıktır.':
+    'Limits: digital pins, LED, button, relay and Serial TX activity. analogRead and I2C/SPI display-sensor models are not available yet; PWM LED brightness is approximate.',
 }
