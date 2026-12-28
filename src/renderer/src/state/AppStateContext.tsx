@@ -25,14 +25,16 @@ import type {
   PlatformSummary,
   SketchFile,
   SketchInfo,
+  SketchTargets,
   UploadResult,
   AgentChangeItem
 } from '@shared/types'
 import { AI_PROVIDERS, DEFAULT_BAUD_RATE } from '@shared/types'
 import { fqbnSecenekleriyle, temelFqbn } from '@shared/boardFqbn'
 import { portlariSirala } from '@shared/portTanima'
+import { ayrilirkenHedef, hedefAnahtari, hedefTasi, hedefYaz, portSerisi, portuCoz, secimiHesapla } from '@shared/sketchHedefi'
 import { useToast } from './ToastContext'
-import { ayniDosyaMi } from '../utils/paths'
+import { ayniDosyaMi, klasorIcindeMi } from '../utils/paths'
 
 /** arduino-cli port listesine USB kimliklerini ekler; kart portları başa gelir */
 async function portlariGetir(): Promise<DetectedPort[]> {
@@ -40,7 +42,8 @@ async function portlariGetir(): Promise<DetectedPort[]> {
   return portlariSirala(
     portlar.map((p) => {
       const bilgi = usb.find((u) => u.path === p.address)
-      return bilgi ? { ...p, vendorId: bilgi.vendorId, productId: bilgi.productId, pnpId: bilgi.pnpId } : p
+      if (!bilgi) return p
+      return { ...p, vendorId: bilgi.vendorId, productId: bilgi.productId, pnpId: bilgi.pnpId, serialNumber: bilgi.serialNumber }
     })
   )
 }
@@ -184,7 +187,7 @@ type Action =
   | { type: 'arduinoCli/selectBaud'; baud: BaudRate }
   | { type: 'arduinoCli/boardManagerUrls'; urls: string[] }
   | { type: 'sketch/opened'; info: SketchInfo }
-  | { type: 'sketch/projectRenamed'; info: SketchInfo; tabs: AcikSekme[]; activeTabPath: string | null }
+  | { type: 'sketch/projectRenamed'; eskiKlasor: string; info: SketchInfo; tabs: AcikSekme[]; activeTabPath: string | null }
   | { type: 'sketch/closed' }
   | { type: 'sketch/workspaceSketchAdded'; info: SketchInfo }
   | { type: 'sketch/workspaceSketchRemoved'; folderPath: string }
@@ -286,16 +289,18 @@ function reducer(state: AppState, action: Action): AppState {
       }
     case 'sketch/projectRenamed': {
       const guncelSketches = state.sketch.workspaceSketches.map((s) =>
-        ayniDosyaMi(s.folderPath, action.info.folderPath) ? action.info : s
+        ayniDosyaMi(s.folderPath, action.eskiKlasor) ? action.info : s
       )
+      // Adı değişen proje derleme hedefi değilse hedef olduğu gibi kalır
+      const hedefti = ayniDosyaMi(state.sketch.activeSketchPath ?? '', action.eskiKlasor)
       return {
         ...state,
         sketch: {
-          info: action.info,
+          info: hedefti || !state.sketch.info ? action.info : state.sketch.info,
           tabs: action.tabs,
           activeTabPath: action.activeTabPath,
           workspaceSketches: guncelSketches.length > 0 ? guncelSketches : [action.info],
-          activeSketchPath: action.info.folderPath
+          activeSketchPath: hedefti ? action.info.folderPath : state.sketch.activeSketchPath
         }
       }
     }
@@ -320,15 +325,17 @@ function reducer(state: AppState, action: Action): AppState {
       const kalanWorkspace = state.sketch.workspaceSketches.filter((s) => !ayniDosyaMi(s.folderPath, action.folderPath))
       const kalanSekmeler = state.sketch.tabs.filter((t) => {
         if (t.sketchFolderPath && ayniDosyaMi(t.sketchFolderPath, action.folderPath)) return false
-        if (t.path.toLowerCase().startsWith(action.folderPath.toLowerCase())) return false
+        if (klasorIcindeMi(t.path, action.folderPath)) return false
         return true
       })
-      const yeniAktifInfo = kalanWorkspace.length > 0 ? kalanWorkspace[0] : null
+      // Derleme hedefi yalnızca kaldırılan projeyse değişir
+      const yeniAktifInfo =
+        kalanWorkspace.find((s) => ayniDosyaMi(s.folderPath, state.sketch.activeSketchPath ?? '')) ?? kalanWorkspace[0] ?? null
       return {
         ...state,
         sketch: {
           ...state.sketch,
-          info: ayniDosyaMi(state.sketch.info?.folderPath || '', action.folderPath) ? yeniAktifInfo : state.sketch.info,
+          info: yeniAktifInfo,
           workspaceSketches: kalanWorkspace,
           activeSketchPath: yeniAktifInfo ? yeniAktifInfo.folderPath : null,
           tabs: kalanSekmeler,
@@ -350,10 +357,10 @@ function reducer(state: AppState, action: Action): AppState {
     case 'sketch/filesRefreshed': {
       const folder = action.folderPath || (action.files.length > 0 ? action.files[0].path : '')
       const guncellenmisWorkspace = state.sketch.workspaceSketches.map((s) => {
-        const ayni = folder && (ayniDosyaMi(s.folderPath, folder) || folder.toLowerCase().startsWith(s.folderPath.toLowerCase()))
+        const ayni = folder && klasorIcindeMi(folder, s.folderPath)
         return ayni ? { ...s, files: action.files } : s
       })
-      const infoAyni = state.sketch.info && folder && (ayniDosyaMi(state.sketch.info.folderPath, folder) || folder.toLowerCase().startsWith(state.sketch.info.folderPath.toLowerCase()))
+      const infoAyni = state.sketch.info && folder && klasorIcindeMi(folder, state.sketch.info.folderPath)
       return {
         ...state,
         sketch: {
@@ -414,7 +421,7 @@ function reducer(state: AppState, action: Action): AppState {
       const tiklananSekme = state.sketch.tabs.find((t) => ayniDosyaMi(t.path, action.path))
       const hedefSketch = state.sketch.workspaceSketches.find((s) => {
         if (tiklananSekme?.sketchFolderPath && ayniDosyaMi(s.folderPath, tiklananSekme.sketchFolderPath)) return true
-        return action.path.toLowerCase().startsWith(s.folderPath.toLowerCase())
+        return klasorIcindeMi(action.path, s.folderPath)
       })
       return {
         ...state,
@@ -576,12 +583,13 @@ interface AppStateBaglami {
   browseForCliPath: () => Promise<void>
   refreshPlatforms: () => Promise<void>
   refreshPorts: () => Promise<void>
-  selectFqbn: (fqbn: string | null) => void
+  /** `hatirla` false ise seçim sketch'e bağlanmaz (kendiliğinden yapılan seçimler için) */
+  selectFqbn: (fqbn: string | null, hatirla?: boolean) => void
   /** Seçili kartın derleme/yükleme için kullanılan tam adı: temel FQBN + kart seçenekleri (işlemci, bölüm şeması…) */
   efektifFqbnAl: () => string | null
   /** Bir kart seçeneğini kaydeder; değer null ise seçenek kart paketinin varsayılanına döner */
   setBoardOption: (temelFqbn: string, option: string, value: string | null) => Promise<void>
-  selectPort: (port: string | null) => void
+  selectPort: (port: string | null, hatirla?: boolean) => void
   selectBaud: (baud: BaudRate) => void
   addBoardManagerUrl: (url: string) => Promise<void>
   removeBoardManagerUrl: (url: string) => Promise<void>
@@ -628,6 +636,8 @@ interface AppStateBaglami {
   rejectAiDiff: () => void | Promise<void>
   // sketch
   newSketch: () => Promise<SketchInfo | null>
+  /** Yeni bir sketch oluşturup açık projelerin yanına ekler; ad boşsa otomatik verilir */
+  addNewSketchToWorkspace: (ad?: string) => Promise<SketchInfo | null>
   openSketchDialog: () => Promise<void>
   /** Bir kütüphane/kart örneğini (Örnekler menüsünden) doğrudan klasör yoluyla açar */
   openExample: (folderPath: string, name: string) => Promise<void>
@@ -853,10 +863,44 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     dispatch({ type: 'arduinoCli/ports', ports })
   }, [])
 
-  const selectFqbn = useCallback((fqbn: string | null) => {
-    dispatch({ type: 'arduinoCli/selectFqbn', fqbn })
-    void window.api.settings.set('selectedFqbn', fqbn)
+  // ── sketch başına kart/port hafızası ──
+  const hedefKuyrugu = useRef<Promise<unknown>>(Promise.resolve())
+  const sketchHedefleriniDegistir = useCallback((degistir: (harita: SketchTargets) => SketchTargets): void => {
+    const ayarlar = stateRef.current.settings
+    if (!ayarlar) return
+    const eylem: Action = { type: 'settings/patched', patch: { sketchTargets: degistir(ayarlar.sketchTargets ?? {}) } }
+    stateRef.current = reducer(stateRef.current, eylem)
+    dispatch(eylem)
+    // Diskteki güncel haritanın üstüne uygulanır ki diğer pencerelerin kayıtları ezilmesin
+    hedefKuyrugu.current = hedefKuyrugu.current
+      .then(async () => {
+        const disk = (await window.api.settings.get()).sketchTargets ?? {}
+        await window.api.settings.set('sketchTargets', degistir(disk))
+      })
+      .catch((hata) => console.error('Sketch kart/port bilgisi kaydedilemedi:', hata))
   }, [])
+
+  const aktifHedefiKaydet = useCallback(
+    (parca: { fqbn: string | null } | { port: string | null }): void => {
+      const klasor = stateRef.current.sketch.activeSketchPath
+      if (!klasor) return
+      const { selectedFqbn, ports } = stateRef.current.arduinoCli
+      const ek = 'port' in parca ? { port: parca.port, serialNumber: portSerisi(parca.port, ports) } : parca
+      sketchHedefleriniDegistir((harita) =>
+        hedefYaz(harita, klasor, { ...(harita[hedefAnahtari(klasor)] ?? { fqbn: selectedFqbn, port: null }), ...ek })
+      )
+    },
+    [sketchHedefleriniDegistir]
+  )
+
+  const selectFqbn = useCallback(
+    (fqbn: string | null, hatirla = true) => {
+      dispatch({ type: 'arduinoCli/selectFqbn', fqbn })
+      void window.api.settings.set('selectedFqbn', fqbn)
+      if (hatirla) aktifHedefiKaydet({ fqbn })
+    },
+    [aktifHedefiKaydet]
+  )
   const efektifFqbnAl = useCallback((): string | null => {
     const fqbn = stateRef.current.arduinoCli.selectedFqbn
     if (!fqbn) return null
@@ -878,10 +922,57 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     }
   }, [])
 
-  const selectPort = useCallback((port: string | null) => {
-    dispatch({ type: 'arduinoCli/selectPort', port })
-    void window.api.settings.set('selectedPort', port)
-  }, [])
+  const selectPort = useCallback(
+    (port: string | null, hatirla = true) => {
+      dispatch({ type: 'arduinoCli/selectPort', port })
+      void window.api.settings.set('selectedPort', port)
+      if (hatirla) aktifHedefiKaydet({ port })
+    },
+    [aktifHedefiKaydet]
+  )
+
+  // Derleme hedefi değişince: ayrılınan sketch'in seçimi saklanır, gidilenin seçimi uygulanır
+  const hedefKlasorRef = useRef<string | null>(null)
+  useEffect(() => {
+    const { settings, sketch, arduinoCli } = stateRef.current
+    const yeni = sketch.activeSketchPath
+    const onceki = hedefKlasorRef.current
+    if (!settings || yeni === onceki) return
+    hedefKlasorRef.current = yeni
+    const { selectedFqbn, selectedPort, ports } = arduinoCli
+    let harita = settings.sketchTargets ?? {}
+    if (onceki) {
+      const kayit = ayrilirkenHedef(harita[hedefAnahtari(onceki)], selectedFqbn, selectedPort, ports)
+      if (kayit) {
+        harita = hedefYaz(harita, onceki, kayit)
+        sketchHedefleriniDegistir((h) => hedefYaz(h, onceki, kayit))
+      }
+    }
+    if (!yeni) return
+    const secim = secimiHesapla({
+      hedef: harita[hedefAnahtari(yeni)],
+      fqbn: selectedFqbn,
+      port: selectedPort,
+      digerleri: sketch.workspaceSketches
+        .filter((s) => !ayniDosyaMi(s.folderPath, yeni))
+        .flatMap((s) => harita[hedefAnahtari(s.folderPath)] ?? []),
+      portlar: ports
+    })
+    if (secim.fqbn !== selectedFqbn) selectFqbn(secim.fqbn, false)
+    if (secim.port !== selectedPort) selectPort(secim.port, false)
+  }, [state.sketch.activeSketchPath, sketchHedefleriniDegistir, selectFqbn, selectPort])
+
+  // Hatırlanan kart başka bir COM numarasıyla geri geldiyse seçim onu izler
+  useEffect(() => {
+    const { settings, sketch, arduinoCli } = stateRef.current
+    const klasor = sketch.activeSketchPath
+    if (!klasor) return
+    const hedef = settings?.sketchTargets?.[hedefAnahtari(klasor)]
+    if (!hedef?.port) return
+    const port = portuCoz(hedef, arduinoCli.ports)
+    if (port !== arduinoCli.selectedPort) selectPort(port, false)
+    if (port && port !== hedef.port) sketchHedefleriniDegistir((h) => hedefYaz(h, klasor, { ...hedef, port }))
+  }, [state.arduinoCli.ports, sketchHedefleriniDegistir, selectPort])
   const selectBaud = useCallback((baud: BaudRate) => {
     dispatch({ type: 'arduinoCli/selectBaud', baud })
     void window.api.settings.set('selectedBaud', baud)
@@ -1136,7 +1227,11 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
             dispatch({ type: 'sketch/workspaceSketchRemoved', folderPath: c.path })
             break
           case 'rename_sketch':
-            if (c.oldPath) dispatch({ type: 'sketch/workspaceSketchRemoved', folderPath: c.oldPath })
+            if (c.oldPath) {
+              const eski = c.oldPath
+              sketchHedefleriniDegistir((h) => hedefTasi(h, eski, c.path))
+              dispatch({ type: 'sketch/workspaceSketchRemoved', folderPath: eski })
+            }
             yenilenecek.add(c.path)
             break
         }
@@ -1144,7 +1239,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       if (yenilenecek.size > 0) await reloadSketchFolders([...yenilenecek])
       if (baglantiGuncellendi) dispatch({ type: 'baglanti/yenilendi' })
     },
-    [reloadSketchFolders]
+    [reloadSketchFolders, sketchHedefleriniDegistir]
   )
 
   /** AI tarafından önerilen kodu aktif sekmede belirtilen konuma uygular, diske kaydeder ve gradient animasyonunu tetikler */
@@ -1567,6 +1662,20 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     [openFileInTab, toastGoster]
   )
 
+  const addNewSketchToWorkspace = useCallback(
+    async (ad?: string): Promise<SketchInfo | null> => {
+      try {
+        const info = await window.api.sketch.createNew(ad)
+        await addSketchToWorkspace(info)
+        return info
+      } catch (hata) {
+        toastGoster(hata instanceof Error ? hata.message : 'Sketch oluşturulamadı', 'hata')
+        return null
+      }
+    },
+    [addSketchToWorkspace, toastGoster]
+  )
+
   /** Dosya seçici ile çalışma alanına yeni bir sketch projesi ekler */
   const addSketchToWorkspaceDialog = useCallback(async (): Promise<SketchInfo | null> => {
     try {
@@ -1644,11 +1753,11 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
 
   const renameFile = useCallback(
     async (path: string, newName: string): Promise<SketchFile | null> => {
-      const info = stateRef.current.sketch.info
-      if (!info) return null
+      if (!stateRef.current.sketch.info) return null
       try {
         const yeniDosya = await window.api.sketch.renameFile(path, newName)
-        const eskiKlasorYolu = info.folderPath
+        // Adı değişen dosya derleme hedefi olmayan bir projede de olabilir
+        const eskiKlasorYolu = klasorYoluAl(path)
         const yeniKlasorYolu = klasorYoluAl(yeniDosya.path)
         const klasorDegisti = !ayniDosyaMi(eskiKlasorYolu, yeniKlasorYolu)
 
@@ -1670,9 +1779,10 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
 
           const guncellenmisSekmeler = stateRef.current.sketch.tabs.map((t) => {
             const normTab = t.path.replace(/\\/g, '/')
+            const tasinan = klasorIcindeMi(t.path, eskiKlasorYolu)
             let sonYol = yeniDosya.path
             if (!ayniDosyaMi(t.path, path)) {
-              if (normTab.toLowerCase().startsWith(normEski.toLowerCase())) {
+              if (tasinan) {
                 const kalan = normTab.slice(normEski.length).replace(/^\/+/, '')
                 sonYol = `${normYeni}/${kalan}`
               } else {
@@ -1683,7 +1793,8 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
               ...t,
               path: sonYol,
               name: ayniDosyaMi(t.path, path) ? yeniDosya.name : t.name,
-              isMainFile: ayniDosyaMi(t.path, path) ? yeniDosya.isMainFile : t.isMainFile
+              isMainFile: ayniDosyaMi(t.path, path) ? yeniDosya.isMainFile : t.isMainFile,
+              sketchFolderPath: tasinan ? yeniKlasorYolu : t.sketchFolderPath
             }
           })
 
@@ -1693,29 +1804,29 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
             files: guncelDosyalar
           }
 
-          // stateRef'i hemen güncelle ki aynı işlem döngüsünde çağrılacak createFile yeni yolu görsün
-          stateRef.current = {
-            ...stateRef.current,
-            sketch: {
-              ...stateRef.current.sketch,
-              info: yeniInfo,
-              tabs: guncellenmisSekmeler,
-              activeTabPath: yeniDosya.path
-            }
-          }
+          const acikSira = stateRef.current.sketch.tabs.findIndex((t) =>
+            ayniDosyaMi(t.path, stateRef.current.sketch.activeTabPath ?? '')
+          )
+
+          sketchHedefleriniDegistir((h) => hedefTasi(h, eskiKlasorYolu, yeniKlasorYolu))
+          if (ayniDosyaMi(hedefKlasorRef.current ?? '', eskiKlasorYolu)) hedefKlasorRef.current = yeniKlasorYolu
 
           // Atomik güncelleme: sekmeleri kapatıp açmadan doğrudan projeyi ve sekmeleri güncelle
-          dispatch({
+          const eylem: Action = {
             type: 'sketch/projectRenamed',
+            eskiKlasor: eskiKlasorYolu,
             info: yeniInfo,
             tabs: guncellenmisSekmeler,
-            activeTabPath: yeniDosya.path
-          })
+            activeTabPath: guncellenmisSekmeler[acikSira]?.path ?? null
+          }
+          // stateRef'i hemen güncelle ki aynı işlem döngüsünde çağrılacak createFile yeni yolu görsün
+          stateRef.current = reducer(stateRef.current, eylem)
+          dispatch(eylem)
         } else {
           dispatch({ type: 'sketch/tabClosed', path })
-          const guncelDosyalar = await window.api.sketch.listFiles(info.folderPath)
-          dispatch({ type: 'sketch/filesRefreshed', files: guncelDosyalar })
-          await openFileInTab(yeniDosya.path, yeniDosya.name, yeniDosya.isMainFile)
+          const guncelDosyalar = await window.api.sketch.listFiles(eskiKlasorYolu)
+          dispatch({ type: 'sketch/filesRefreshed', files: guncelDosyalar, folderPath: eskiKlasorYolu })
+          await openFileInTab(yeniDosya.path, yeniDosya.name, yeniDosya.isMainFile, eskiKlasorYolu)
         }
 
         toastGoster(`"${yeniDosya.name}" olarak yeniden adlandırıldı`, 'basari')
@@ -1725,7 +1836,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
         return null
       }
     },
-    [openFileInTab, toastGoster]
+    [openFileInTab, sketchHedefleriniDegistir, toastGoster]
   )
 
   // ── build (derleme/yükleme) aksiyonları ──
@@ -1761,6 +1872,14 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     if (!aktifSketch) return toastGoster('Önce bir sketch açın', 'hata')
     if (!selectedFqbn) return toastGoster('Önce bir kart seçin', 'hata')
     if (!selectedPort) return toastGoster('Önce bir port seçin', 'hata')
+    // Kayıtlı kart çıkarılmışsa uzun derlemeye başlamadan söyle
+    if (!stateRef.current.arduinoCli.ports.some((p) => p.address === selectedPort)) {
+      const ports = await portlariGetir().catch(() => stateRef.current.arduinoCli.ports)
+      dispatch({ type: 'arduinoCli/ports', ports })
+      if (!ports.some((p) => p.address === selectedPort)) {
+        return toastGoster(`${selectedPort} takılı değil. Kartı takın ya da üstten portu seçin`, 'hata')
+      }
+    }
     await saveAllTabs()
     const operationId = crypto.randomUUID()
     try {
@@ -1778,7 +1897,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       const sonuc = await window.api.arduinoCli.upload(aktifSketch.folderPath, selectedFqbn, selectedPort, operationId)
       dispatch({ type: 'build/uploadResult', result: sonuc })
       toastGoster(
-        sonuc.success ? `Yükleme başarılı (${aktifSketch.name})` : `Yükleme başarısız: ${sonuc.topLevelError ?? ''}`,
+        sonuc.success ? `Yükleme başarılı (${aktifSketch.name} → ${selectedPort})` : `Yükleme başarısız: ${sonuc.topLevelError ?? ''}`,
         sonuc.success ? 'basari' : 'hata'
       )
     } catch (hata) {
@@ -1868,6 +1987,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       acceptAiDiff,
       rejectAiDiff,
       newSketch,
+      addNewSketchToWorkspace,
       openSketchDialog,
       openExample,
       closeSketch,
@@ -1933,6 +2053,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       acceptAiDiff,
       rejectAiDiff,
       newSketch,
+      addNewSketchToWorkspace,
       openSketchDialog,
       openExample,
       closeSketch,

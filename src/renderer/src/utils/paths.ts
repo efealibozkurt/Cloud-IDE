@@ -9,6 +9,16 @@ export function ayniDosyaMi(a: string, b: string): boolean {
 }
 
 /**
+ * Yolun klasörün kendisi ya da içindeki bir öğe olup olmadığını söyler. Düz önek karşılaştırması
+ * `verici` klasörünü `verici_2/verici_2.ino` dosyasının da sahibi sanırdı; ayraç sınırı şart.
+ */
+export function klasorIcindeMi(yol: string, klasor: string): boolean {
+  const hedef = normalizeYol(yol)
+  const kok = normalizeYol(klasor).replace(/\/+$/, '')
+  return hedef === kok || hedef.startsWith(`${kok}/`)
+}
+
+/**
  * İşletim sistemi mutlak dosya yolunu Monaco'nun model kayıt defterinde kullanılabilecek
  * geçerli bir file:// adresine çevirir. POSIX yolu `/` ile başlar: `file:///` + `/home`
  * `file:////home` gibi geçersiz bir adres üretir. Windows sürücü harfi `C:/...` ise

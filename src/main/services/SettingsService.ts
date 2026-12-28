@@ -6,6 +6,7 @@ import {
   DEFAULT_EDITOR_FONT_SIZE,
   DEFAULT_EDITOR_THEME
 } from '@shared/types'
+import { hedefTasi } from '@shared/sketchHedefi'
 
 const VARSAYILAN_AYARLAR: AppSettings = {
   arduinoCliPath: null,
@@ -30,7 +31,8 @@ const VARSAYILAN_AYARLAR: AppSettings = {
   historyAutoSnapshot: true,
   historyMaxAuto: 50,
   autoUpdateCheck: true,
-  boardOptions: {}
+  boardOptions: {},
+  sketchTargets: {}
 }
 
 /**
@@ -72,7 +74,8 @@ export class SettingsService {
       historyAutoSnapshot: this.store.get('historyAutoSnapshot') ?? true,
       historyMaxAuto: this.store.get('historyMaxAuto') ?? 50,
       autoUpdateCheck: this.store.get('autoUpdateCheck') ?? true,
-      boardOptions: this.store.get('boardOptions') ?? {}
+      boardOptions: this.store.get('boardOptions') ?? {},
+      sketchTargets: this.store.get('sketchTargets') ?? {}
     }
   }
 
@@ -97,6 +100,7 @@ export class SettingsService {
   eskiSketchYolunuGuncelle(eskiYol: string, yeniYol: string): void {
     const mevcut = this.store.get('recentSketches').map((yol) => (yol === eskiYol ? yeniYol : yol))
     this.store.set('recentSketches', mevcut)
+    this.store.set('sketchTargets', hedefTasi(this.store.get('sketchTargets') ?? {}, eskiYol, yeniYol))
     if (this.store.get('lastOpenedSketch') === eskiYol) {
       this.store.set('lastOpenedSketch', yeniYol)
     }

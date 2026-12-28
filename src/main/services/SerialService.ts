@@ -128,7 +128,8 @@ export class SerialService extends EventEmitter {
       manufacturer: p.manufacturer,
       vendorId: p.vendorId,
       productId: p.productId,
-      pnpId: p.pnpId
+      pnpId: p.pnpId,
+      serialNumber: p.serialNumber
     }))
   }
 

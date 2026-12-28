@@ -3,6 +3,7 @@ import { Usb } from 'lucide-react'
 import { temelFqbn } from '@shared/boardFqbn'
 import { usbCipiBul } from '@shared/usbCipleri'
 import { portTuru } from '@shared/portTanima'
+import { hedefAnahtari, portuCoz } from '@shared/sketchHedefi'
 import { useToast } from '../../state/ToastContext'
 import { useAppState } from '../../state/AppStateContext'
 import { Tus } from './Tus'
@@ -47,15 +48,26 @@ function KartTanimaBandi(): ReactElement | null {
     const onceki = oncekiPortlar.current
     oncekiPortlar.current = simdiki
 
+    // Açık bir sketch'e ait olduğu bilinen kart için ne kendiliğinden seçim yapılır ne öneri çıkar
+    const hedefler = state.settings?.sketchTargets ?? {}
+    const { activeSketchPath, workspaceSketches } = state.sketch
+    const aktifHedef = activeSketchPath ? hedefler[hedefAnahtari(activeSketchPath)] : undefined
+    const sahipli = new Set(workspaceSketches.map((s) => portuCoz(hedefler[hedefAnahtari(s.folderPath)], ports)))
+
     const kartPortlari = ports.filter((p) => portTuru(p) === 'kart')
-    const gelen = kartPortlari.find((p) => !onceki?.has(p.address))
-    if (gelen && !kartPortlari.some((p) => p.address === selectedPort)) {
-      selectPort(gelen.address)
+    const gelen = kartPortlari.find((p) => !onceki?.has(p.address) && !sahipli.has(p.address))
+    // Sketch'in kendi portu varsa, o kart takılı değilken de başka karta geçilmez
+    if (gelen && !aktifHedef?.port && !kartPortlari.some((p) => p.address === selectedPort)) {
+      selectPort(gelen.address, false)
       toastGoster(t('Kartınız {port} portunda bulundu ve seçildi.', { port: gelen.address }), 'bilgi')
     }
 
     const yeni = kartPortlari.filter(
-      (p) => p.protocol === 'serial' && (onceki ? !onceki.has(p.address) : !selectedFqbn) && !reddedilen.current.has(p.address)
+      (p) =>
+        p.protocol === 'serial' &&
+        (onceki ? !onceki.has(p.address) : !selectedFqbn) &&
+        !reddedilen.current.has(p.address) &&
+        !sahipli.has(p.address)
     )
     if (yeni.length === 0) {
       setOneri((o) => (o && !simdiki.has(o.port) ? null : o))

@@ -227,6 +227,7 @@ export interface DetectedPort {
   vendorId?: string
   productId?: string
   pnpId?: string
+  serialNumber?: string
 }
 
 /** Kurulu bir çekirdeğin sağladığı, seçilebilir tek bir kart */
@@ -466,6 +467,7 @@ export const DEFAULT_BAUD_RATE: BaudRate = 115200
 export interface SerialPortInfo {
   path: string
   manufacturer?: string
+  serialNumber?: string
   vendorId?: string
   productId?: string
   pnpId?: string
@@ -684,7 +686,18 @@ export interface AppSettings {
   autoUpdateCheck?: boolean
   /** Kart başına seçili seçenekler: temel FQBN → { seçenek: değer } */
   boardOptions?: Record<string, Record<string, string>>
+  /** Sketch klasörü başına hatırlanan kart ve port (bkz. sketchHedefi.ts) */
+  sketchTargets?: SketchTargets
 }
+
+export interface SketchTarget {
+  fqbn: string | null
+  port: string | null
+  /** Kartın USB seri numarası; COM numarası değişse de kart tanınır */
+  serialNumber?: string
+}
+
+export type SketchTargets = Record<string, SketchTarget>
 
 // ────────────────────────────────────────────────────────────────────────
 // Preload API yüzeyi

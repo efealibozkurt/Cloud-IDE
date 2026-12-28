@@ -277,7 +277,7 @@ function TopBar({
           <span
             className={cn(
               'ml-1.5 h-1.5 w-1.5 shrink-0 rounded-full',
-              selectedPort && kartTakili ? 'bg-status-ok' : kartTakili ? 'bg-accent-text' : 'bg-ink-muted/40'
+              ports.some((p) => p.address === selectedPort) && kartTakili ? 'bg-status-ok' : kartTakili ? 'bg-accent-text' : 'bg-ink-muted/40'
             )}
             aria-hidden="true"
           />
@@ -291,6 +291,9 @@ function TopBar({
               className="cloud-bare-select cloud-port-select h-[28px] w-full min-w-0 cursor-pointer overflow-hidden text-ellipsis whitespace-nowrap rounded-[5px] bg-transparent pl-1 pr-6 text-[12px] leading-[28px] text-ink outline-none transition-colors hover:enabled:bg-hover disabled:cursor-not-allowed disabled:text-ink-muted"
             >
               <option value="">{kartTakili ? t('Port seçin') : t('Kart takılı değil')}</option>
+              {selectedPort && !ports.some((p) => p.address === selectedPort) && (
+                <option value={selectedPort}>{t('{port} takılı değil', { port: selectedPort })}</option>
+              )}
               {(
                 [
                   [t('Kartınız'), ports.filter((p) => portTuru(p) === 'kart')],

@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactElement, type KeyboardEvent, type MouseEvent } from 'react'
-import { ChevronRight, FileCode2, FolderOpen, FolderPlus, LayoutTemplate, Plus, X } from 'lucide-react'
+import { ChevronRight, FileCode2, FolderOpen, FolderPlus, LayoutTemplate, Pencil, Plus, X } from 'lucide-react'
 import { useAppState } from '../../state/AppStateContext'
 import SablonSihirbazi from './SablonSihirbazi'
 import type { SketchInfo } from '@shared/types'
 import { ayniDosyaMi } from '../../utils/paths'
+import { hedefAnahtari, portuCoz } from '@shared/sketchHedefi'
 import { useT } from '../../i18n'
 import { Tus } from '../common/Tus'
 import { cn } from '../../utils/cn'
@@ -39,6 +40,7 @@ function FileTree(): ReactElement {
     addSketchToWorkspace,
     saveAllTabs,
     newSketch,
+    addNewSketchToWorkspace,
     openSketchDialog
   } = useAppState()
 
@@ -49,6 +51,10 @@ function FileTree(): ReactElement {
   const [daraltilmislar, setDaraltilmislar] = useState<Record<string, boolean>>({})
   const [menu, setMenu] = useState<BaglamMenusu | null>(null)
   const [sablonAcik, setSablonAcik] = useState(false)
+  /** null: kapalı; metin: yeni sketch adı yazılıyor */
+  const [yeniSketchAdi, setYeniSketchAdi] = useState<string | null>(null)
+  const [adlandirilanProje, setAdlandirilanProje] = useState<string | null>(null)
+  const [yeniProjeAdi, setYeniProjeAdi] = useState('')
 
   const { info, tabs, activeTabPath, workspaceSketches, activeSketchPath } = state.sketch
 
@@ -142,6 +148,36 @@ function FileTree(): ReactElement {
     else closeSketch()
   }
 
+  /** Odak kaybında boş ad vazgeçme sayılır; Enter ile boş ad otomatik isim üretir */
+  const sketchEklemeyiOnayla = (enterIle: boolean): void => {
+    if (yeniSketchAdi === null) return
+    const ad = yeniSketchAdi.trim()
+    setYeniSketchAdi(null)
+    if (ad || enterIle) void addNewSketchToWorkspace(ad || undefined)
+  }
+
+  const projeAdlandirmayiBaslat = (proje: SketchInfo): void => {
+    setAdlandirilanProje(proje.folderPath)
+    setYeniProjeAdi(proje.name)
+  }
+
+  /** Sketch adı ana .ino dosyasının adıdır; servis klasörü de onunla birlikte yeniden adlandırır */
+  const projeAdlandirmayiOnayla = (proje: SketchInfo): void => {
+    if (adlandirilanProje !== proje.folderPath) return
+    const ad = yeniProjeAdi.trim()
+    setAdlandirilanProje(null)
+    const anaDosya = proje.files.find((f) => f.isMainFile)
+    if (!ad || ad === proje.name || !anaDosya) return
+    void (async () => {
+      try {
+        await saveAllTabs()
+        await renameFile(anaDosya.path, ad)
+      } catch {
+        // kaydedilemediyse yeniden adlandırma yapılmaz
+      }
+    })()
+  }
+
   const enterVeyaEscape = (e: KeyboardEvent<HTMLInputElement>, onay: () => void, iptal: () => void): void => {
     if (e.key === 'Enter') onay()
     if (e.key === 'Escape') iptal()
@@ -166,23 +202,41 @@ function FileTree(): ReactElement {
               <LayoutTemplate className="h-3.5 w-3.5" strokeWidth={1.75} />
             </IkonButon>
           </span>
-          <IkonButon baslik={t('Yeni sketch')} onClick={() => void newSketch()}>
+          <IkonButon baslik={t('Yeni sketch ekle')} onClick={() => setYeniSketchAdi('')}>
             <Plus className="h-3.5 w-3.5" strokeWidth={1.9} />
           </IkonButon>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto pb-2">
+        {yeniSketchAdi !== null && (
+          <div className="px-3 pb-1.5">
+            <input
+              autoFocus
+              value={yeniSketchAdi}
+              aria-label={t('Sketch adı')}
+              placeholder={t('Sketch adı (boşsa otomatik)')}
+              onChange={(e) => setYeniSketchAdi(e.target.value)}
+              onBlur={() => sketchEklemeyiOnayla(false)}
+              onKeyDown={(e) => enterVeyaEscape(e, () => sketchEklemeyiOnayla(true), () => setYeniSketchAdi(null))}
+              className="h-6 w-full rounded-[4px] border border-accent-text bg-inset px-1.5 text-[12px] text-ink outline-none placeholder:text-ink-muted"
+            />
+          </div>
+        )}
         {projeler.map((proje) => {
           const aktif = aktifYol ? ayniDosyaMi(aktifYol, proje.folderPath) : false
           const daraltilmis = Boolean(daraltilmislar[proje.folderPath])
+          const { ports, selectedPort } = state.arduinoCli
+          const port = aktif ? selectedPort : portuCoz(state.settings?.sketchTargets?.[hedefAnahtari(proje.folderPath)], ports)
+          const portBagli = ports.some((p) => p.address === port)
+          const portMetni = port ? t(portBagli ? 'Port: {port}' : '{port} takılı değil', { port }) : null
 
           return (
             <div key={proje.folderPath} className="mb-0.5">
               <div
                 onClick={() => setActiveSketch(proje.folderPath)}
                 onContextMenu={(e) => menuAc(e, { tur: 'proje', folderPath: proje.folderPath })}
-                title={`${proje.folderPath}\n${t('Derleme hedefi olarak seçmek için tıklayın')}`}
+                title={[proje.folderPath, portMetni, t('Derleme hedefi olarak seçmek için tıklayın')].filter(Boolean).join('\n')}
                 className={cn(
                   'group relative flex h-7 cursor-pointer items-center gap-1 pl-1.5 pr-2 transition-colors duration-150 hover:bg-hover',
                   aktif && 'bg-hover'
@@ -203,10 +257,45 @@ function FileTree(): ReactElement {
                     strokeWidth={1.9}
                   />
                 </button>
-                <span className={cn('truncate text-[12.5px]', aktif ? 'font-semibold text-ink' : 'font-medium text-ink-secondary')}>
-                  {proje.name}
-                </span>
-                <div className="ml-auto flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
+                {adlandirilanProje === proje.folderPath ? (
+                  <input
+                    autoFocus
+                    value={yeniProjeAdi}
+                    aria-label={t('Sketch adı')}
+                    onFocus={(e) => e.target.select()}
+                    onClick={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                    onChange={(e) => setYeniProjeAdi(e.target.value)}
+                    onBlur={() => projeAdlandirmayiOnayla(proje)}
+                    onKeyDown={(e) =>
+                      enterVeyaEscape(e, () => projeAdlandirmayiOnayla(proje), () => setAdlandirilanProje(null))
+                    }
+                    className="h-5 min-w-0 flex-1 rounded-[4px] border border-accent-text bg-inset px-1.5 text-[12.5px] text-ink outline-none"
+                  />
+                ) : (
+                  <span
+                    onDoubleClick={() => projeAdlandirmayiBaslat(proje)}
+                    className={cn('truncate text-[12.5px]', aktif ? 'font-semibold text-ink' : 'font-medium text-ink-secondary')}
+                  >
+                    {proje.name}
+                  </span>
+                )}
+                <div className="relative ml-auto flex shrink-0 items-center">
+                {port && (
+                  <span
+                    data-port={port}
+                    className={cn(
+                      'pointer-events-none absolute right-0 whitespace-nowrap font-mono text-[10.5px] text-ink-muted group-focus-within:opacity-0 group-hover:opacity-0',
+                      !portBagli && 'line-through opacity-60'
+                    )}
+                  >
+                    {port.split('/').pop()}
+                  </span>
+                )}
+                <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
+                  <IkonButon baslik={t('Sketch’i yeniden adlandır')} onClick={() => projeAdlandirmayiBaslat(proje)}>
+                    <Pencil className="h-3 w-3" strokeWidth={1.85} />
+                  </IkonButon>
                   <IkonButon baslik={t('Dosya ekle (.h, .cpp, .c)')} onClick={() => dosyaEklemeyiBaslat(proje.folderPath)}>
                     <Plus className="h-3.5 w-3.5" strokeWidth={1.85} />
                   </IkonButon>
@@ -216,6 +305,7 @@ function FileTree(): ReactElement {
                   >
                     <X className="h-3.5 w-3.5" strokeWidth={1.85} />
                   </IkonButon>
+                </div>
                 </div>
               </div>
 
@@ -324,6 +414,15 @@ function FileTree(): ReactElement {
           {menu.tur === 'proje' ? (
             <>
               <MenuOgesi onClick={() => { dosyaEklemeyiBaslat(menu.folderPath); setMenu(null) }}>{t('Yeni dosya')}</MenuOgesi>
+              <MenuOgesi
+                onClick={() => {
+                  const proje = projeler.find((p) => p.folderPath === menu.folderPath)
+                  if (proje) projeAdlandirmayiBaslat(proje)
+                  setMenu(null)
+                }}
+              >
+                {t('Yeniden adlandır')}
+              </MenuOgesi>
               <MenuOgesi onClick={() => { setActiveSketch(menu.folderPath); setMenu(null) }}>{t('Derleme hedefi yap')}</MenuOgesi>
               <MenuOgesi onClick={() => { void openInNewWindow(menu.folderPath); setMenu(null) }}>{t('Yeni pencerede aç')}</MenuOgesi>
               <MenuOgesi
