@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react'
 import { useT } from '../../i18n'
 import { KABLO_RENK_HEX, type BaglantiHatti, type BaglantiKilavuzu } from '@shared/baglantiKilavuzu'
+import { kartSimulasyonuTanimla } from '@shared/kartSimulasyonu'
+import GercekKartSemasi from './GercekKartSemasi'
 
 interface KartSemasiSvgProps {
   kilavuz: BaglantiKilavuzu
@@ -90,6 +92,22 @@ function KartSemasiSvg({
           {t('düğmesiyle tam bağlantı şeması hazırlayın.')}
         </p>
       </div>
+    )
+  }
+
+  // Çizimi olan kartlarda (Uno, Mega, ESP32, Deneyap Mini) gerçek kart gösterilir
+  const tanim = kartSimulasyonuTanimla(kilavuz.fqbn)
+  if (tanim) {
+    return (
+      <GercekKartSemasi
+        kilavuz={kilavuz}
+        tanim={tanim}
+        vurguluBilesen={vurguluBilesen}
+        vurguluHatId={vurguluHatId}
+        tamamlananlar={tamamlananlar}
+        onHatHover={onHatHover}
+        onHatToggle={onHatToggle}
+      />
     )
   }
 

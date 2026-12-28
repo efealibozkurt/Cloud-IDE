@@ -331,6 +331,8 @@ Arduino CLI değiştirilmeden, ayrı bir program olarak pakete eklenir ve Cloud 
 | [Monaco Editor](https://github.com/microsoft/monaco-editor) | MIT |
 | [Transformers.js](https://github.com/huggingface/transformers.js) | Apache-2.0 |
 | [avr8js](https://github.com/wokwi/avr8js) (Arduino Uno simülasyonu) | MIT |
+| [wokwi-elements](https://github.com/wokwi/wokwi-elements) (kart ve parça çizimleri) | MIT |
+| [Lit](https://github.com/lit/lit) (çizim bileşenlerinin altyapısı) | BSD-3-Clause |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT |
 | [Node SerialPort](https://serialport.io/) | MIT |
 | [electron-store](https://github.com/sindresorhus/electron-store), [electron-updater](https://github.com/electron-userland/electron-builder) | MIT |

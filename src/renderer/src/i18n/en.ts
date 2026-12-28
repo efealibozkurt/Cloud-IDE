@@ -526,6 +526,7 @@ export const EN: Record<string, string> = {
   'düğmesiyle tam bağlantı şeması hazırlayın.': 'button at the top right to prepare a full wiring diagram.',
   'etkileşimli bağlantı şeması': 'interactive wiring diagram',
   'LOJİK': 'LOGIC',
+  'kartta yok': 'not on this board',
   'Kart farklı: sürüm {a} için derlenmiş, şu an {b} seçili.': 'Different board: this version was built for {a}, currently {b} is selected.',
   '“{ad}” {surum} kurulu değil.': '“{ad}” {surum} is not installed.',
   '“{ad}” sürümü farklı: {surum} → şu an {simdiki}.': '“{ad}” version differs: {surum} → currently {simdiki}.',

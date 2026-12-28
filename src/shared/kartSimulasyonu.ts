@@ -296,40 +296,52 @@ export const BILESEN_ALAN_BASLANGICI = 318
 export const BILESEN_SATIR_ADIMI = 92
 export const SIMULASYON_GENISLIGI = 420
 
-const UNO_PIN_KONUMLARI: Record<string, { x: number; y: number }> = {
-  D0: { x: 46, y: 104 },
-  D1: { x: 46, y: 128 },
-  D2: { x: 46, y: 152 },
-  D3: { x: 46, y: 176 },
-  D4: { x: 46, y: 200 },
-  D5: { x: 46, y: 224 },
-  D6: { x: 46, y: 248 },
-  D7: { x: 374, y: 104 },
-  D8: { x: 374, y: 128 },
-  D9: { x: 374, y: 152 },
-  D10: { x: 374, y: 176 },
-  D11: { x: 374, y: 200 },
-  D12: { x: 374, y: 224 },
-  D13: { x: 374, y: 248 },
-  A0: { x: 110, y: 272 },
-  A1: { x: 150, y: 272 },
-  A2: { x: 190, y: 272 },
-  A3: { x: 230, y: 272 },
-  A4: { x: 270, y: 272 },
-  A5: { x: 310, y: 272 }
+/** Uno çiziminin (@wokwi/elements, 274.32×201.6 px) kart görünümündeki yeri */
+const UNO_CIZIM = { x: 18, y: 34, w: 384, h: 282 }
+const UNO_BILESEN_BASLANGICI = 362
+
+// Pinlerin çizim üzerindeki x konumları (çizimin pinInfo değerleri)
+const UNO_UST_PINLER: Record<string, number> = {
+  D13: 125, D12: 134.5, D11: 144, D10: 153.5, D9: 163, D8: 173,
+  D7: 189, D6: 198.5, D5: 208, D4: 217.5, D3: 227, D2: 236.5, D1: 246, D0: 255.5
+}
+const UNO_ALT_PINLER: Record<string, number> = {
+  A0: 208, A1: 217.5, A2: 227, A3: 236.5, A4: 246, A5: 255.5
 }
 
-const ESP32_SOL_PINLER = [36, 39, 34, 35, 32, 33, 25, 26, 27, 14, 12, 13, 37, 38]
-const ESP32_SAG_PINLER = [23, 22, 1, 3, 21, 19, 18, 5, 17, 16, 4, 0, 2, 15]
-const ESP32_PIN_Y_BAS = 96
-const ESP32_PIN_Y_ADIM = 25
-const ESP32_BILESEN_BASLANGICI = 486
+function unoKonumu(id: string): { x: number; y: number } | null {
+  const olcek = UNO_CIZIM.w / 274.32
+  const ust = UNO_UST_PINLER[id]
+  const cizimX = ust ?? UNO_ALT_PINLER[id]
+  if (cizimX === undefined) return null
+  return {
+    x: UNO_CIZIM.x + cizimX * olcek,
+    y: UNO_CIZIM.y + (ust === undefined ? 191.5 : 9) * olcek
+  }
+}
+
+/** ESP32 DevKit V1 çizimi (@wokwi/elements, 106.6×204.3 px) */
+const ESP32_CIZIM = { x: 110, y: 30, w: 200, h: 383 }
+const ESP32_BILESEN_BASLANGICI = 460
+
+// Pinlerin çizim üzerindeki y konumları (çizimin pinInfo değerleri), GPIO numarasıyla
+const ESP32_SOL_PINLER: Record<number, number> = {
+  36: 34, 39: 44, 34: 53.1, 35: 62.9, 32: 72.2, 33: 81.7, 25: 91.3, 26: 101, 27: 110.8, 14: 120, 12: 130.4, 13: 139.5
+}
+const ESP32_SAG_PINLER: Record<number, number> = {
+  23: 24, 22: 34, 1: 44, 3: 53.1, 21: 62.9, 19: 72.2, 18: 81.7, 5: 91.3, 17: 101, 16: 110.8, 4: 120, 2: 130.4, 15: 139.5
+}
 
 function esp32Konumu(numara: number): { x: number; y: number } | null {
-  const sol = ESP32_SOL_PINLER.indexOf(numara)
-  if (sol >= 0) return { x: 44, y: ESP32_PIN_Y_BAS + sol * ESP32_PIN_Y_ADIM }
-  const sag = ESP32_SAG_PINLER.indexOf(numara)
-  if (sag >= 0) return { x: 376, y: ESP32_PIN_Y_BAS + sag * ESP32_PIN_Y_ADIM }
+  const olcek = ESP32_CIZIM.w / 106.6
+  const yerlestir = (x: number, y: number): { x: number; y: number } => ({
+    x: ESP32_CIZIM.x + x * olcek,
+    y: ESP32_CIZIM.y + y * olcek
+  })
+  // GPIO0 başlıkta yoktur; karttaki BOOT düğmesinin üstünde gösterilir
+  if (numara === 0) return yerlestir(82.9, 183.4)
+  if (numara in ESP32_SOL_PINLER) return yerlestir(5, ESP32_SOL_PINLER[numara])
+  if (numara in ESP32_SAG_PINLER) return yerlestir(101.3, ESP32_SAG_PINLER[numara])
   return null
 }
 
@@ -370,43 +382,59 @@ const DENEYAP_TAKMA_ADLAR: Record<string, string[]> = {
   D14: ['LED_BUILTIN', 'BUILTIN_LED', 'RGB_BUILTIN', 'RGBLED']
 }
 
-const DENEYAP_SOL_PINLER = ['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7']
-const DENEYAP_SAG_PINLER = ['D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14']
-const DENEYAP_ANALOG_PINLER = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7']
-const DENEYAP_BILESEN_BASLANGICI = 494
+/** Deneyap Mini v2 çizimi (DeneyapKarti.tsx, yerel 227×575) */
+const DENEYAP_CIZIM = { x: 108, y: 20, w: 204, h: 518 }
+const DENEYAP_BILESEN_BASLANGICI = 580
+
+// Gerçek karttaki sıra, yukarıdan aşağı (boş satırlar güç/EN pinleri)
+const DENEYAP_SOL_PINLER = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'D12', 'D11', 'D10', 'D9']
+const DENEYAP_SAG_PINLER = ['', 'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8']
+// Başlığa çıkmayan pinler: D13 BUTON'un, D14 RGB LED'in üstünde
+const DENEYAP_KART_USTU: Record<string, [number, number]> = { D13: [73, 368], D14: [114, 301] }
 
 function deneyapKonumu(id: string): { x: number; y: number } | null {
+  const olcek = DENEYAP_CIZIM.w / 227
+  const yerlestir = (x: number, y: number): { x: number; y: number } => ({
+    x: DENEYAP_CIZIM.x + x * olcek,
+    y: DENEYAP_CIZIM.y + y * olcek
+  })
   const sol = DENEYAP_SOL_PINLER.indexOf(id)
-  if (sol >= 0) return { x: 44, y: 100 + sol * 26 }
+  if (sol >= 0) return yerlestir(14, 81 + sol * 28.36)
   const sag = DENEYAP_SAG_PINLER.indexOf(id)
-  if (sag >= 0) return { x: 376, y: 100 + sag * 26 }
-  const analog = DENEYAP_ANALOG_PINLER.indexOf(id)
-  if (analog >= 0) return { x: 84 + analog * 36, y: 438 }
-  return null
+  if (sag >= 0) return yerlestir(212.5, 81 + sag * 28.36)
+  const ustte = DENEYAP_KART_USTU[id]
+  return ustte ? yerlestir(...ustte) : null
 }
 
-const MEGA_PIN_Y_BAS = 116
-const MEGA_PIN_ADIM = 17
-const MEGA_BOARD = { x: 56, y: 52, w: 308, h: 668 }
-const MEGA_BILESEN_BASLANGICI = 740
+/** Mega çizimi (@wokwi/elements, 388×192 px) */
+const MEGA_BOARD = { x: 15, y: 40, w: 390, h: 193 }
+const MEGA_BILESEN_BASLANGICI = 290
+
+// Pinlerin çizim üzerindeki konumları (çizimin pinInfo değerleri)
+const MEGA_UST_X = [
+  257.5, 247.5, 238, 228.5, 219, 209.5, 200, 190, // D0–D7
+  177, 167.5, 157.5, 148, 138, 129, // D8–D13
+  270.5, 280, 289.5, 299, 308.5, 318.5, 328, 337.5 // D14–D21
+]
+const MEGA_SAG_Y = [17.5, 27.25, 36.75, 46.25, 56, 65.5, 75, 84.5, 94.25, 103.75, 113.5, 123, 132.75, 142.25, 152, 161.5]
+const MEGA_ANALOG_X = [
+  208.5, 218, 227.5, 237.25, 246.75, 256.25, 266, 275.5,
+  290.25, 300, 309.5, 319.25, 328.75, 338.5, 348, 357.75
+]
 
 function megaKonumu(id: string): { x: number; y: number } | null {
-  const d = /^D(\d+)$/.exec(id)
-  if (d) {
-    const n = Number(d[1])
-    if (n >= 0 && n <= 27) return { x: 46, y: MEGA_PIN_Y_BAS + n * MEGA_PIN_ADIM }
-    if (n >= 28 && n <= 53) return { x: 374, y: MEGA_PIN_Y_BAS + (n - 28) * MEGA_PIN_ADIM }
-  }
-  const a = /^A(\d+)$/.exec(id)
-  if (a) {
-    const n = Number(a[1])
-    if (n >= 0 && n <= 15) {
-      const satir = Math.floor(n / 8)
-      const sutun = n % 8
-      // İki sıra arasında üst sıranın etiketlerine yer kalmalı
-      return { x: 86 + sutun * 36, y: 664 + satir * 34 }
-    }
-  }
+  const olcek = MEGA_BOARD.w / 388
+  const yerlestir = (x: number, y: number): { x: number; y: number } => ({
+    x: MEGA_BOARD.x + x * olcek,
+    y: MEGA_BOARD.y + y * olcek
+  })
+  const eslesme = /^([DA])(\d+)$/.exec(id)
+  if (!eslesme) return null
+  const n = Number(eslesme[2])
+  if (eslesme[1] === 'A') return n < MEGA_ANALOG_X.length ? yerlestir(MEGA_ANALOG_X[n], 184.5) : null
+  if (n <= 21) return yerlestir(MEGA_UST_X[n], 9)
+  // D22–D53 sağdaki çift sıra başlıkta: çift numaralar iç, tek numaralar dış sütun
+  if (n <= 53) return yerlestir(n % 2 === 0 ? 361 : 371, MEGA_SAG_Y[Math.floor((n - 22) / 2)])
   return null
 }
 
@@ -434,7 +462,7 @@ export function kartSimulasyonuTanimla(fqbn: string | null | undefined): KartSim
     const pinler: SimulasyonPini[] = []
     for (const grup of harita.gruplar) {
       for (const p of grup.pinler) {
-        const konum = UNO_PIN_KONUMLARI[p.etiket]
+        const konum = unoKonumu(p.etiket)
         if (!konum) continue
         pinler.push({ ...p, id: p.etiket, x: konum.x, y: konum.y })
       }
@@ -445,8 +473,8 @@ export function kartSimulasyonuTanimla(fqbn: string | null | undefined): KartSim
       fqbn,
       motor: 'avr',
       genislik: SIMULASYON_GENISLIGI,
-      bilesenBaslangici: BILESEN_ALAN_BASLANGICI,
-      board: { x: 56, y: 50, w: 308, h: 206 },
+      bilesenBaslangici: UNO_BILESEN_BASLANGICI,
+      board: UNO_CIZIM,
       pinler
     }
   }
@@ -478,7 +506,7 @@ export function kartSimulasyonuTanimla(fqbn: string | null | undefined): KartSim
     const pinler: SimulasyonPini[] = []
     for (const grup of harita.gruplar) {
       for (const p of grup.pinler) {
-        // Flash pinleri (GPIO6–11) başlıkta yoktur; kart görünümünde yer almaz
+        // Flash pinleri (GPIO6–11) ve DevKit'te olmayan GPIO37/38 kart görünümünde yer almaz
         if (p.ozellikler.includes('flash')) continue
         const konum = esp32Konumu(p.numara)
         if (!konum) continue
@@ -492,7 +520,7 @@ export function kartSimulasyonuTanimla(fqbn: string | null | undefined): KartSim
       motor: 'gorsel',
       genislik: SIMULASYON_GENISLIGI,
       bilesenBaslangici: ESP32_BILESEN_BASLANGICI,
-      board: { x: 64, y: 52, w: 292, h: 396 },
+      board: ESP32_CIZIM,
       pinler
     }
   }
@@ -518,7 +546,7 @@ export function kartSimulasyonuTanimla(fqbn: string | null | undefined): KartSim
       motor: 'gorsel',
       genislik: SIMULASYON_GENISLIGI,
       bilesenBaslangici: DENEYAP_BILESEN_BASLANGICI,
-      board: { x: 64, y: 54, w: 292, h: 360 },
+      board: DENEYAP_CIZIM,
       pinler
     }
   }
@@ -819,4 +847,70 @@ export function kuralCikislariHesapla(
 
 export function pinOzellikleri(pin: SimulasyonPini): PinOzellik[] {
   return pin.ozellikler
+}
+
+/** Güç uçlarının çizim üzerindeki yerleri (pin listesinde yer almazlar) */
+function gucKonumlari(tur: SimulasyonKartTuru, ad: 'GND' | '5V' | '3V3' | 'VIN'): Array<{ x: number; y: number }> {
+  const olcekle = (cizim: { x: number; y: number; w: number }, dogalW: number, noktalar: Array<[number, number]>) =>
+    noktalar.map(([x, y]) => ({ x: cizim.x + (x * cizim.w) / dogalW, y: cizim.y + (y * cizim.w) / dogalW }))
+  if (tur === 'uno') {
+    return olcekle(UNO_CIZIM, 274.32, {
+      GND: [[115.5, 9], [169.5, 191.5], [179, 191.5]],
+      '5V': [[160, 191.5]],
+      '3V3': [[150, 191.5]],
+      VIN: [[188.5, 191.5]]
+    }[ad] as Array<[number, number]>)
+  }
+  if (tur === 'mega') {
+    return olcekle(MEGA_BOARD, 388, {
+      GND: [[119, 9], [174.25, 184.5], [183.75, 184.5], [361, 171.25], [371, 171.25]],
+      '5V': [[164.5, 184.5], [361, 8], [371, 8]],
+      '3V3': [[155, 184.5]],
+      VIN: [[193.5, 184.5]]
+    }[ad] as Array<[number, number]>)
+  }
+  if (tur === 'esp32') {
+    // DevKit'te 5 V, VIN ucundan alınır
+    return olcekle(ESP32_CIZIM, 106.6, {
+      GND: [[5, 149], [101.3, 149]],
+      '5V': [[5, 158.5]],
+      '3V3': [[101.3, 158.5]],
+      VIN: [[5, 158.5]]
+    }[ad] as Array<[number, number]>)
+  }
+  const satir = (n: number): number => 81 + n * 28.36
+  return olcekle(DENEYAP_CIZIM, 227, {
+    GND: [[14, satir(12)], [212.5, satir(11)]],
+    '5V': [[14, satir(14)]],
+    '3V3': [[14, satir(13)], [212.5, satir(10)]],
+    VIN: [[14, satir(14)]]
+  }[ad] as Array<[number, number]>)
+}
+
+/**
+ * Bağlantı kılavuzundaki kart pini yazısının ("D13", "GPIO21 (SDA)", "GND"…) çizimdeki yeri.
+ * Güç uçlarının birden çok yeri olabilir; tanınmayan yazı için boş dizi döner.
+ */
+export function kartPinKonumlari(tanim: KartSimulasyonTanimı, kartPini: string): Array<{ x: number; y: number }> {
+  const parcalar = kartPini.split(/[()/,]/).map((p) => p.trim().toUpperCase()).filter(Boolean)
+  for (const ham of parcalar) {
+    if (/^(GND|TOPRAK)\b/.test(ham)) return gucKonumlari(tanim.tur, 'GND')
+    if (/^(3\.3 ?V|3V3)\b/.test(ham)) return gucKonumlari(tanim.tur, '3V3')
+    if (/^(\+?5 ?V|VCC)\b/.test(ham)) return gucKonumlari(tanim.tur, '5V')
+    if (/^VIN\b/.test(ham)) return gucKonumlari(tanim.tur, 'VIN')
+
+    const gpio = /^(?:GPIO|IO)\s?(\d+)$/.exec(ham)
+    const takma = tanim.tur === 'deneyap-mini-v2'
+      ? Object.entries(DENEYAP_TAKMA_ADLAR).find(([, adlar]) => adlar.includes(ham))?.[0]
+      : tanim.tur === 'esp32'
+        ? ESP32_TAKMA_ADLAR[ham]
+        : undefined
+    const pin =
+      tanim.pinler.find((p) => p.id.toUpperCase() === ham) ??
+      (gpio ? tanim.pinler.find((p) => p.numara === Number(gpio[1])) : undefined) ??
+      (takma ? tanim.pinler.find((p) => p.id === takma) : undefined) ??
+      (/^\d+$/.test(ham) ? tanim.pinler.find((p) => p.numara === Number(ham)) : undefined)
+    if (pin) return [{ x: pin.x, y: pin.y }]
+  }
+  return []
 }

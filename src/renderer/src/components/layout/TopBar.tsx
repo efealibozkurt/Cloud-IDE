@@ -270,14 +270,14 @@ function TopBar({
         aria-label={t('Hedef kart ve port')}
         className="ml-0.5 hidden h-[32px] min-w-0 shrink items-center gap-0.5 justify-self-center rounded-[8px] border border-hairline bg-surface px-1 md:flex min-[1280px]:ml-0"
       >
-        <div data-tur="kart" className="flex min-w-[100px] max-w-[220px] shrink items-center gap-0.5">
+        <div data-tur="kart" className="flex min-w-[144px] max-w-[220px] shrink items-center gap-0.5">
           <BoardPicker boards={kartlar} value={selectedFqbn} disabled={busy || !status?.found} onChange={selectFqbn} />
           <KartAyarlari />
         </div>
 
         <span role="separator" aria-orientation="vertical" className="mx-0.5 h-4 w-px shrink-0 bg-hairline" />
 
-        <div data-tur="port" className="flex min-w-[116px] max-w-[216px] shrink items-center gap-0.5">
+        <div data-tur="port" className="flex min-w-[116px] max-w-[262px] shrink basis-[262px] items-center gap-0.5">
           <span
             className={cn(
               'ml-1.5 h-1.5 w-1.5 shrink-0 rounded-full',

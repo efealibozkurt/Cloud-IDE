@@ -323,6 +323,12 @@ select optgroup {
     transform: translateY(0) scale(1);
   }
 
+  /* base-select'te seçili yazı iç boşluğa taşıp okun altından geçiyor: içerik kutusunda kırp */
+  select.cloud-port-select {
+    overflow: clip;
+    overflow-clip-margin: content-box;
+  }
+
   .cloud-port-select::picker(select) {
     min-width: max(anchor-size(width), 236px);
   }

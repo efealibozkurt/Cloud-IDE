@@ -11,6 +11,7 @@ import {
   desteklenenBilesenler,
   girisSeviyeleri,
   kartSimulasyonuTanimla,
+  kartPinKonumlari,
   koddaKullanilanPinler,
   kuralCikislariHesapla,
   simulasyonKartTuru,
@@ -36,15 +37,16 @@ describe('kartSimulasyonu', () => {
     expect(tanim).not.toBeNull()
     expect(tanim.tur).toBe('esp32')
     expect(tanim.motor).toBe('gorsel')
-    expect(tanim.pinler).toHaveLength(28)
+    // DevKit'te olmayan GPIO37/38 gösterilmez
+    expect(tanim.pinler).toHaveLength(26)
     expect(tanim.bilesenBaslangici).toBeGreaterThan(318)
     for (const yasak of [6, 7, 8, 9, 10, 11]) {
       expect(tanim.pinler.some((p) => p.numara === yasak)).toBe(false)
     }
     const gpio2 = tanim.pinler.find((p) => p.id === 'GPIO2')!
     const gpio36 = tanim.pinler.find((p) => p.id === 'GPIO36')!
-    expect(gpio2.x).toBeGreaterThan(320)
-    expect(gpio36.x).toBeLessThan(100)
+    expect(gpio2.x).toBeGreaterThan(tanim.board.x + tanim.board.w / 2)
+    expect(gpio36.x).toBeLessThan(tanim.board.x + tanim.board.w / 2)
     expect(bilesenKartKutusu(0, tanim.bilesenBaslangici).y).toBe(tanim.bilesenBaslangici)
   })
 
@@ -77,12 +79,14 @@ describe('kartSimulasyonu', () => {
     const d13 = tanim!.pinler.find((p) => p.id === 'D13')
     expect(d13).toBeDefined()
     expect(d13!.numara).toBe(13)
-    expect(d13!.x).toBeGreaterThan(300)
-    expect(d13!.y).toBeGreaterThan(200)
+    // Gerçek karttaki gibi: dijital pinler üst kenarda, analog pinler alt kenarda
+    const d0 = tanim!.pinler.find((p) => p.id === 'D0')
+    expect(d13!.y).toBeLessThan(tanim!.board.y + tanim!.board.h / 2)
+    expect(d0!.x).toBeGreaterThan(d13!.x)
     const a5 = tanim!.pinler.find((p) => p.id === 'A5')
     expect(a5).toBeDefined()
     expect(a5!.numara).toBe(19)
-    expect(a5!.y).toBeGreaterThan(250)
+    expect(a5!.y).toBeGreaterThan(tanim!.board.y + tanim!.board.h / 2)
     expect(new Set(tanim!.pinler.map((p) => p.id)).size).toBe(20)
   })
 
@@ -287,5 +291,30 @@ describe('kartSimulasyonu', () => {
     }
     expect(girisSeviyeleri([sensor], tanim.pinler, new Set()).D7).toBe(false)
     expect(girisSeviyeleri([{ ...sensor, deger: 100 }], tanim.pinler, new Set()).D7).toBe(true)
+  })
+})
+
+describe('bağlantı şemasındaki pin yerleri', () => {
+  const uno = kartSimulasyonuTanimla('arduino:avr:uno')!
+  const yeri = (tanim: typeof uno, id: string) => {
+    const p = tanim.pinler.find((x) => x.id === id)!
+    return [{ x: p.x, y: p.y }]
+  }
+
+  it('pin yazısını, parantezli ve takma adlı yazımları çözer', () => {
+    expect(kartPinKonumlari(uno, 'D13')).toEqual(yeri(uno, 'D13'))
+    expect(kartPinKonumlari(uno, 'A4 (SDA)')).toEqual(yeri(uno, 'A4'))
+    const esp = kartSimulasyonuTanimla('esp32:esp32:esp32')!
+    expect(kartPinKonumlari(esp, 'GPIO21 (SDA)')).toEqual(yeri(esp, 'GPIO21'))
+    const dny = kartSimulasyonuTanimla('deneyap:esp32:deneyapminiv2')!
+    expect(kartPinKonumlari(dny, 'SDA')).toEqual(yeri(dny, 'D8'))
+  })
+
+  it('güç uçlarını her kartta bulur, tanınmayan yazıda boş döner', () => {
+    for (const fqbn of ['arduino:avr:uno', 'arduino:avr:mega', 'esp32:esp32:esp32', 'deneyap:esp32:deneyapminiv2']) {
+      const tanim = kartSimulasyonuTanimla(fqbn)!
+      for (const ad of ['GND', '5V', '3.3V']) expect(kartPinKonumlari(tanim, ad).length).toBeGreaterThan(0)
+    }
+    expect(kartPinKonumlari(uno, 'Harici kaynak')).toEqual([])
   })
 })

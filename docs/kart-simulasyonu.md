@@ -318,8 +318,11 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
   dijital/analog pinler, USART TX/RX, ADC kanalları, zamanlayıcılar, LCD, HC-SR04, servo,
   buzzer, `cevreAyarla()`.
 - `src/renderer/src/components/simulation/KartCizimi.tsx` — SVG kartlar, pinler, kablolar
-  ve 10 bileşen kartı (kaydırıcılar `foreignObject` ile). Kart başına ayrı çizim
-  (`UnoKarti`, `Esp32Karti`, `DeneyapKarti`).
+  ve 10 bileşen kartı (kaydırıcılar `foreignObject` ile). Uno, Mega, ESP32 DevKit ve parça
+  görselleri `@wokwi/elements` (MIT) çizimleridir (`WokwiParca.tsx`); pin koordinatları o
+  çizimlerin `pinInfo` değerlerinden gelir.
+- `src/renderer/src/components/simulation/DeneyapKarti.tsx` — Deneyap Mini v2 için resmi pin
+  diyagramına bakılarak çizilen SVG; pin sırası gerçek karttaki gibidir.
 - `src/renderer/src/components/simulation/KartSimulasyonuPanel.tsx` — panel, durum yönetimi,
   simülasyon döngüsü, seri monitör, pin atama editörü, localStorage.
 - `src/main/services/ArduinoCliService.ts` → `simulasyonHex()`, `src/main/ipc/arduinoCliIpc.ts`
