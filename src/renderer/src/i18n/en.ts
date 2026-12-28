@@ -1350,6 +1350,9 @@ export const EN: Record<string, string> = {
   'Kart taranıyor…': 'Scanning board…',
   'Kart: {ad} (zaten seçili)': 'Board: {ad} (already selected)',
   'Kart bootloader imzasına cevap vermedi. USB çipi: {cip}': 'The board did not answer the bootloader signature. USB chip: {cip}',
+  'Bu program hiçbir garanti vermez. GPL-3.0 koşulları altında yeniden dağıtabilirsiniz.':
+    'This program comes with no warranty. You may redistribute it under the terms of GPL-3.0.',
+  'Lisansı görüntüle': 'View license',
   'Seri porttaki kart tanınamadı (bootloader yanıt vermedi).': 'Could not identify the board on the serial port (no bootloader response).',
   'Takılı USB seri kart bulunamadı.': 'No USB serial board found.',
   'Arduino Mega 2560: ATmega2560, 16 MHz, 256 KB Flash, 8 KB SRAM, 4 KB EEPROM; 54 dijital, 16 analog, 4 UART, I2C (D20/D21), SPI (D50–D53), 15 PWM (D2–D13, D44–D46).': 'Arduino Mega 2560: ATmega2560, 16 MHz, 256 KB Flash, 8 KB SRAM, 4 KB EEPROM; 54 digital, 16 analog, 4 UART, I2C (D20/D21), SPI (D50–D53), 15 PWM (D2–D13, D44–D46).',

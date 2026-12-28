@@ -699,6 +699,19 @@ function SettingsModal({ onClose }: SettingsModalProps): ReactElement {
                     <span className="font-mono text-[12px] text-ink">GPL-3.0</span>
                   </AyarSatiri>
                   <AyarSatiri baslik={t('Geliştirici')} aciklama="Efe Ali Bozkurt" />
+                  {/* GPL-3.0 "Appropriate Legal Notices": değiştirilmiş sürümlerde de korunmalı (README, ek şartlar) */}
+                  <AyarSatiri
+                    baslik="Copyright © 2026 Efe Ali Bozkurt"
+                    aciklama={t('Bu program hiçbir garanti vermez. GPL-3.0 koşulları altında yeniden dağıtabilirsiniz.')}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => window.open('https://github.com/efealibozkurt/Cloud-IDE/blob/main/LICENSE', '_blank')}
+                      className={KUCUK_DUGME}
+                    >
+                      {t('Lisansı görüntüle')}
+                    </button>
+                  </AyarSatiri>
                 </AyarBolumu>
                 <AyarBolumu baslik={t('Yardım')}>
                   <AyarSatiri baslik={t('Yardım ve rehber')} aciklama={t('Kullanım kılavuzu, kısayollar ve sorun giderme (F1).')}>

@@ -1,3 +1,4 @@
+// Copyright © 2026 Efe Ali Bozkurt · GPL-3.0; ek şartlar (7. madde) README'nin "Lisans" bölümündedir.
 import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
 import { join } from 'path'
 import { pathToFileURL } from 'url'

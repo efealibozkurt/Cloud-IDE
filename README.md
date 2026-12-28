@@ -356,6 +356,15 @@ Copyright © 2026 Efe Ali Bozkurt &lt;iletisim@efealibozkurt.com.tr&gt;
 
 Bu proje **GNU General Public License v3.0 (GPL-3.0)** altında lisanslanmıştır. Ayrıntılı lisans şartları ve yasal haklar için [LICENSE](LICENSE) dosyasına göz atabilirsiniz.
 
+### Ek şartlar (GPL-3.0, 7. madde)
+
+Aşağıdaki şartlar Efe Ali Bozkurt'un yazdığı kod ve görseller için geçerlidir; diğer katkıcıların kodu kendi telifleriyle GPL-3.0 altındadır.
+
+- Uygulamanın **Ayarlar › Hakkında** bölümündeki telif bildirimi ve yazar atfı, değiştirilmiş sürümlerde de korunmalıdır (7b).
+- Değiştirilmiş sürümler farklı bir adla dağıtılmalı ve resmi sürüm olmadığı açıkça belirtilmelidir (7c).
+- Yazarın adı, yazılı izni olmadan reklam veya tanıtım amacıyla kullanılamaz (7d).
+- "Cloud IDE" adı ve logosu için marka hakkı verilmez (7e).
+
 ## 👤 Geliştirici
 
 **Efe Ali Bozkurt** — Cloud IDE Yaratıcısı

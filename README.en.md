@@ -356,6 +356,15 @@ Copyright © 2026 Efe Ali Bozkurt &lt;iletisim@efealibozkurt.com.tr&gt;
 
 This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](LICENSE) file for the full terms and your legal rights.
 
+### Additional terms (GPL-3.0, section 7)
+
+These terms apply to the code and artwork written by Efe Ali Bozkurt; code by other contributors remains under GPL-3.0 with their own copyright.
+
+- The copyright notice and author attribution under **Settings › About** must be preserved in modified versions (7b).
+- Modified versions must be distributed under a different name and clearly marked as unofficial (7c).
+- The author's name may not be used for publicity without written permission (7d).
+- No trademark rights are granted for the "Cloud IDE" name or logo (7e).
+
 ## 👤 Developer
 
 **Efe Ali Bozkurt** — Creator of Cloud IDE
