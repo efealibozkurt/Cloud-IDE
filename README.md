@@ -155,6 +155,20 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 - LED'den DHT, HC-SR04, servo, NeoPixel, OLED ve Wi-Fi web sayfasına **hazır proje şablonları**; pinleri doldurun, bağlantı şeması ve kütüphaneler hazır gelsin
 - Projeye özel **notlar** (onay kutulu yapılacaklar, "koddan doldur"), kodla birlikte sürümlenir
 
+### 🧪 Kart simülasyonu (Arduino Uno)
+
+- Sağ panelde **Kart** sekmesi: seçili kart pinleriyle görünür; LED, buton, röle, buzzer, potansiyometre, LDR, servo SG90, RGB LED, HC-SR04 ve 16×2 LCD eklenebilir (en fazla 12 bileşen)
+- **Başlat** kodu `arduino-cli` ile derler ve `avr8js` ile ATmega328P üzerinde gerçek AVR simülasyonu çalıştırır (16 MHz)
+- **Arduino Mega 2560:** CH340 klon kartlarda bootloader imzası okunarak otomatik tanınır (**tak-tanı** + üst çubukta **Kartı tanı**); 70 pinli görsel kart, kart özellikleri ve LED/buton/röle/buzzer görsel testi; butonlarda **anlık** (basılı tutunca aktif) ve **mandallı** (her basışta aç/kapa) davranış seçilebilir; derleme/yükleme/Seri Monitör Mega 2560 ile çalışır
+- Butona basılı tutunca giriş pini değişir; LED/röle/buzzer/servo/LCD çıkışları koda göre canlanır; `analogRead`, `Servo`, `LiquidCrystal`, `tone`, `pulseIn` ve PWM çalışır
+- Panelde **Seri Monitör (simülasyon)**: `Serial.print/println` çıktısını gösterir, baud hızını koddan okur, Arduino'ya metin gönderir (`Serial.available`/`Serial.read`)
+- **Kütüphane + simülatör modeli birlikte:** kütüphane kurarken eşleşen model varsa “Simülatör modeli de indirilsin mi?” diye sorar; **İkisini de kur** seçilirse ikisi birlikte yüklenir. Sağ paneldeki **Model Ekle** (Simülatör Model Merkezi) ile 18 model tek tıkla indirilebilir: analog/dijital sensörler, gerçek I2C **BME280 / BMP280 / MPU6050 / HMC5883L / QMC5883L** ve UART **GPS (NEO-6M)**
+- Çok pinli bileşenlerin pinleri panelden değiştirilebilir; potansiyometre/LDR yalnız A0–A5'e bağlanır; D0/D1 kullanılırsa USB seri portu uyarısı çıkar
+- Kodda kullanılan pinler turuncu çerçeveyle işaretlenir; buton bağlantısı GND (INPUT_PULLUP) veya VCC olarak değiştirilebilir
+- Bağlantılar **kart türüne göre** tarayıcıda saklanır (Arduino Uno, ESP32 ve Deneyap için ayrı anahtarlar; aynı kartın tüm sketch'lerinde ortaktır); desteklenen kartlar: Arduino Uno (gerçek AVR simülasyonu), ESP32 DevKit ve Deneyap Mini v2 (görsel pin testi; firmware çalıştırılmaz, basit `digitalRead/digitalWrite` kuralları uygulanır)
+- Arduino Mega 2560 — otomatik tanıma (bootloader imzası), kart özellikleri ve görsel test rehberi: [`docs/mega-2560.md`](docs/mega-2560.md)
+- Ayrıntılı açıklama, tasarım notları ve sınırlar: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) · Arduino sorunları ve seri port araştırması: [`docs/arduino-arastirma.md`](docs/arduino-arastirma.md) · simülatör modelleri: [`docs/simulasyon-modelleri.md`](docs/simulasyon-modelleri.md) — bu katkılar açık kaynak ve ücretsizdir; ücretlendirilemez, yalnızca gönüllü bağış/yardım istenebilir
+
 ### 🌍 Dil desteği
 - Arayüz **Türkçe** ve **İngilizce**; ilk açılışta dil sorulur, sonradan **Ayarlar › Genel** bölümünden değiştirilir
 - İngilizce seçiliyken bazı hazır AI istemleri (ör. "Açıkla") ve yapay zekâyla oluşturulan bağlantı kılavuzu da İngilizce üretilir
@@ -316,6 +330,7 @@ Arduino CLI değiştirilmeden, ayrı bir program olarak pakete eklenir ve Cloud 
 | [React](https://react.dev/) | MIT |
 | [Monaco Editor](https://github.com/microsoft/monaco-editor) | MIT |
 | [Transformers.js](https://github.com/huggingface/transformers.js) | Apache-2.0 |
+| [avr8js](https://github.com/wokwi/avr8js) (Arduino Uno simülasyonu) | MIT |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT |
 | [Node SerialPort](https://serialport.io/) | MIT |
 | [electron-store](https://github.com/sindresorhus/electron-store), [electron-updater](https://github.com/electron-userland/electron-builder) | MIT |

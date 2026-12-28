@@ -155,6 +155,20 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 - **Ready-made project templates** from a blinking LED to DHT, HC-SR04, servo, NeoPixel, OLED and a Wi-Fi web page; fill in the pins and get the wiring diagram and libraries ready
 - Per-project **notes** (checkbox to-dos, "fill from code"), versioned together with the code
 
+### 🧪 Board simulation (Arduino Uno)
+
+- **Board** tab in the right panel: shows the selected board with its pins; add LED, button, relay, buzzer, potentiometer, LDR, SG90 servo, RGB LED, HC-SR04 and 16×2 LCD (up to 12 components)
+- **Start** compiles the code with `arduino-cli` and runs real AVR simulation of the ATmega328P using `avr8js` (16 MHz)
+- **Arduino Mega 2560:** CH340 clone boards are identified automatically by reading the bootloader signature (**plug & detect** + **Identify board** in the top bar); 70-pin visual board, board features and LED/button/relay/buzzer visual test; buttons can behave as **momentary** (active while held) or **latching** (toggle on each press); compile/upload/Serial Monitor work with Mega 2560
+- Holding a button changes the input pin; LED/relay/buzzer/servo/LCD outputs come alive according to the code; `analogRead`, `Servo`, `LiquidCrystal`, `tone`, `pulseIn` and PWM work
+- **Serial Monitor (simulation)** in the panel: shows `Serial.print/println` output, reads the baud rate from the sketch and sends text to the Arduino (`Serial.available`/`Serial.read`)
+- **Library + simulator model together:** when installing a library with a matching model it asks “Also download the simulator model?”; choosing **Install both** installs both. The **Add Model** (Simulator Model Center) in the right panel downloads 18 models in one click: analog/digital sensors, real I2C **BME280 / BMP280 / MPU6050 / HMC5883L / QMC5883L** and UART **GPS (NEO-6M)**
+- Pins of multi-pin components can be changed in the panel; potentiometers/LDRs connect only to A0–A5; using D0/D1 shows a USB serial port warning
+- Pins used by the code are marked with an amber ring; button wiring can be switched between GND (INPUT_PULLUP) and VCC
+- Connections are kept **per board type** in local storage (separate keys for Arduino Uno, ESP32 and Deneyap; shared by all sketches on the same board); supported boards: Arduino Uno (real AVR simulation), ESP32 DevKit and Deneyap Mini v2 (visual pin test; firmware is not executed, simple `digitalRead/digitalWrite` rules are applied)
+- Arduino Mega 2560 — automatic detection (bootloader signature), board features and visual test guide (Turkish): [`docs/mega-2560.md`](docs/mega-2560.md)
+- Detailed notes, design decisions and limits: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) · Arduino issues and serial port research: [`docs/arduino-arastirma.md`](docs/arduino-arastirma.md) · simulator models: [`docs/simulasyon-modelleri.md`](docs/simulasyon-modelleri.md) — these contributions are open source and free of charge; they may not be monetized, only voluntary donations are welcome
+
 ### 🌍 Language support
 - **English** and **Turkish** interface; the language is asked on first launch and can be changed later in **Settings › General**
 - With English selected, some built-in AI prompts (e.g. "Explain") and the AI-generated wiring guide are also produced in English
@@ -316,6 +330,7 @@ Arduino CLI is included unmodified as a separate program, and Cloud IDE runs it 
 | [React](https://react.dev/) | MIT |
 | [Monaco Editor](https://github.com/microsoft/monaco-editor) | MIT |
 | [Transformers.js](https://github.com/huggingface/transformers.js) | Apache-2.0 |
+| [avr8js](https://github.com/wokwi/avr8js) (Arduino Uno simulation) | MIT |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT |
 | [Node SerialPort](https://serialport.io/) | MIT |
 | [electron-store](https://github.com/sindresorhus/electron-store), [electron-updater](https://github.com/electron-userland/electron-builder) | MIT |

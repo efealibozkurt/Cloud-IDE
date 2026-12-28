@@ -5,6 +5,7 @@ import { isCustomProvider, type CustomAIProvider, type CustomAIProviderId } from
 export * from './ozelSaglayici'
 
 import type { SistemBilgisi, TemizlemeBaglami } from './tanilama'
+import type { SimulasyonModelDurumu } from './simulasyonModelleri'
 /**
  * Main, preload ve renderer arasında paylaşılan ortak tip tanımları.
  * Preload katmanının contextBridge ile expose ettiği API'nin tek doğruluk
@@ -37,6 +38,11 @@ export const IPC_CHANNELS = {
   app: {
     getVersion: 'app:getVersion'
   },
+  simulasyonModelleri: {
+    list: 'simulasyonModelleri:list',
+    install: 'simulasyonModelleri:install',
+    uninstall: 'simulasyonModelleri:uninstall'
+  },
   arduinoCli: {
     getStatus: 'arduinoCli:getStatus',
     browseForCliPath: 'arduinoCli:browseForCliPath',
@@ -51,6 +57,7 @@ export const IPC_CHANNELS = {
     uninstallCore: 'arduinoCli:uninstallCore',
     listPorts: 'arduinoCli:listPorts',
     listAllBoards: 'arduinoCli:listAllBoards',
+    probeBoard: 'arduinoCli:probeBoard',
     listLibraries: 'arduinoCli:listLibraries',
     getLibrarySymbols: 'arduinoCli:getLibrarySymbols',
     searchLibraries: 'arduinoCli:searchLibraries',
@@ -67,6 +74,7 @@ export const IPC_CHANNELS = {
     uninstallLibrary: 'arduinoCli:uninstallLibrary',
     listExamples: 'arduinoCli:listExamples',
     compile: 'arduinoCli:compile',
+    compileHex: 'arduinoCli:compileHex',
     upload: 'arduinoCli:upload',
     cancelOperation: 'arduinoCli:cancelOperation',
     onOperationEvent: 'arduinoCli:onOperationEvent',
@@ -231,6 +239,13 @@ export interface DetectedPort {
 }
 
 /** Kurulu bir çekirdeğin sağladığı, seçilebilir tek bir kart */
+/** Bootloader imzasından tanınan kart sonucu (tak-tanı) */
+export interface KartTanimaSonucu {
+  fqbn: string
+  ad: string
+  mcu: string
+}
+
 export interface BoardOption {
   name: string
   fqbn: string
@@ -388,6 +403,15 @@ export interface CompileResult {
 }
 
 /** Derlense de seçili kartta beklendiği gibi çalışmayacak kod */
+/** Sağ panel kart simülasyonu için derlenmiş Intel HEX çıktısı */
+export interface SimulasyonDerlemeSonucu {
+  success: boolean
+  hex?: string
+  error?: string
+  errors?: DerlemeHatasi[]
+  log?: string
+}
+
 export interface KodDenetimUyarisi {
   mesaj: string
   dosya?: string
@@ -703,6 +727,16 @@ export type SketchTargets = Record<string, SketchTarget>
 // Preload API yüzeyi
 // ────────────────────────────────────────────────────────────────────────
 
+/** İndirilebilir simülasyon modelleri (sağ panel sensör modelleri) */
+export interface SimulasyonModelleriAPI {
+  /** Katalogdaki tüm modeller ve kurulu olup olmadıkları */
+  list: () => Promise<SimulasyonModelDurumu[]>
+  /** Model paketini kurar (gerekirse önce kütüphanesi çağıran tarafından kurulur) */
+  install: (id: string) => Promise<SimulasyonModelDurumu[]>
+  /** Kurulu modeli kaldırır */
+  uninstall: (id: string) => Promise<SimulasyonModelDurumu[]>
+}
+
 export interface ArduinoCliAPI {
   getStatus: () => Promise<ArduinoCliStatus>
   browseForCliPath: () => Promise<string | null>
@@ -717,6 +751,8 @@ export interface ArduinoCliAPI {
   uninstallCore: (id: string) => Promise<void>
   listPorts: () => Promise<DetectedPort[]>
   listAllBoards: () => Promise<BoardOption[]>
+  /** Seri porttaki AVR bootloader imzasını okuyup kartı tanır (ör. CH340 klon Mega 2560) */
+  probeBoard: (port: string) => Promise<KartTanimaSonucu | null>
   listLibraries: (force?: boolean) => Promise<LibraryInfo[]>
   /** Kurulu kütüphanelerin başlıklarından çıkarılan çevrimdışı IntelliSense sembollerini döner */
   getLibrarySymbols: (force?: boolean) => Promise<KutuphaneSembolIndeksi>
@@ -743,6 +779,8 @@ export interface ArduinoCliAPI {
   uninstallLibrary: (name: string) => Promise<void>
   listExamples: () => Promise<ExampleGroup[]>
   compile: (sketchPath: string, fqbn: string, operationId: string) => Promise<CompileResult>
+  /** Kart simülasyonu için derler ve Intel HEX içeriğini döner */
+  compileHex: (sketchPath: string, fqbn: string, operationId: string) => Promise<SimulasyonDerlemeSonucu>
   upload: (sketchPath: string, fqbn: string, port: string, operationId: string) => Promise<UploadResult>
   cancelOperation: (operationId: string) => Promise<boolean>
   onOperationEvent: (listener: (event: ArduinoOperationEvent) => void) => () => void
@@ -1402,5 +1440,6 @@ export interface DretAPI {
   skills: SkillsAPI
   window: WindowAPI
   ota: OtaAPI
+  simulasyonModelleri: SimulasyonModelleriAPI
 }
 

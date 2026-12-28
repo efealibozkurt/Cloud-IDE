@@ -52,6 +52,7 @@
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
+    "avr8js": "^0.21.2",
     "bonjour-service": "^1.4.4",
     "electron-store": "^8.2.0",
     "electron-updater": "^6.8.11",

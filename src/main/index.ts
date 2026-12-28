@@ -38,6 +38,8 @@ import { secretsIpcKaydet } from './ipc/secretsIpc'
 import { chatIpcKaydet } from './ipc/chatIpc'
 import { skillsIpcKaydet } from './ipc/skillsIpc'
 import { CustomSkillService } from './services/CustomSkillService'
+import { SimulasyonModelService } from './services/SimulasyonModelService'
+import { simulasyonModelleriIpcKaydet } from './ipc/simulasyonModelleriIpc'
 
 logTamponuKur()
 
@@ -222,6 +224,7 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_wc, _izin, geri) => geri(false))
 
   const settingsService = new SettingsService()
+  const simulasyonModelService = new SimulasyonModelService(app.getPath('userData'))
   pencereTemasiniUygula(settingsService.get('editorTheme'))
   const secretsService = new SecretsService()
   const customSkillService = new CustomSkillService(app.getPath('userData'))
@@ -263,6 +266,7 @@ app.whenReady().then(async () => {
 
   const mainWindow = createWindow(undefined, settingsService.get('editorTheme'))
 
+  simulasyonModelleriIpcKaydet(simulasyonModelService)
   arduinoCliIpcKaydet(mainWindow, arduinoCliService, deviceLock, {
     history: historyService,
     settings: settingsService,

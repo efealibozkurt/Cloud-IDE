@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react'
-import { Usb } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { Loader2, Usb } from 'lucide-react'
 import { temelFqbn } from '@shared/boardFqbn'
 import { usbCipiBul } from '@shared/usbCipleri'
 import { portTuru } from '@shared/portTanima'
@@ -13,6 +13,19 @@ interface Oneri {
   port: string
   kart?: { name: string; fqbn: string }
   cip?: { ad: string; aciklama: string }
+}
+
+const KART_TANI_EVENT = 'cloudide:kart-tani'
+
+async function cipOnerisi(port: string): Promise<Oneri | null> {
+  try {
+    const liste = await window.api.serial.listPorts()
+    const bilgi = liste.find((x) => x.path === port)
+    const cip = usbCipiBul(bilgi?.vendorId, bilgi?.productId)
+    return cip ? { port, cip } : null
+  } catch {
+    return null
+  }
 }
 
 function Yerlestir(metin: string, degerler: Record<string, string>): ReactElement {
@@ -33,13 +46,18 @@ function Yerlestir(metin: string, degerler: Record<string, string>): ReactElemen
   )
 }
 
-/** Yeni bir USB kart takıldığında üstte çıkan öneri şeridi. */
+/**
+ * Yeni bir USB kart takıldığında üstte çıkan öneri şeridi.
+ * "Kartı tanı" düğmesine basılınca AVR bootloader imzası da okunur (ör. CH340 klon Mega 2560).
+ * İmza okumak kartı yeniden başlattığı için yalnız kullanıcı isteyince yapılır.
+ */
 function KartTanimaBandi(): ReactElement | null {
   const t = useT()
   const { toastGoster } = useToast()
   const { state, selectFqbn, selectPort } = useAppState()
   const { ports, selectedFqbn, selectedPort } = state.arduinoCli
   const [oneri, setOneri] = useState<Oneri | null>(null)
+  const [taniyor, setTaniyor] = useState(false)
   const oncekiPortlar = useRef<Set<string> | null>(null)
   const reddedilen = useRef<Set<string>>(new Set())
 
@@ -82,16 +100,52 @@ function KartTanimaBandi(): ReactElement | null {
       return
     }
 
-    void window.api.serial
-      .listPorts()
-      .then((liste) => {
-        const bilgi = liste.find((x) => x.path === p.address)
-        const cip = usbCipiBul(bilgi?.vendorId, bilgi?.productId)
-        if (cip) setOneri({ port: p.address, cip })
-      })
-      .catch(() => undefined)
+    void cipOnerisi(p.address).then((o) => {
+      if (o) setOneri(o)
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ports])
+
+  const tani = useCallback(
+    async (port: string): Promise<void> => {
+      setTaniyor(true)
+      try {
+        const sonuc = await window.api.arduinoCli.probeBoard(port).catch(() => null)
+        if (sonuc) {
+          const ayni =
+            Boolean(selectedFqbn) && temelFqbn(selectedFqbn as string) === temelFqbn(sonuc.fqbn) && selectedPort === port
+          if (ayni) toastGoster(t('Kart: {ad} (zaten seçili)', { ad: sonuc.ad }), 'bilgi')
+          else setOneri({ port, kart: { name: sonuc.ad, fqbn: sonuc.fqbn } })
+          return
+        }
+        const o = await cipOnerisi(port)
+        if (o?.cip) {
+          setOneri(o)
+          toastGoster(t('Kart bootloader imzasına cevap vermedi. USB çipi: {cip}', { cip: o.cip.ad }), 'bilgi')
+        } else {
+          toastGoster(t('Seri porttaki kart tanınamadı (bootloader yanıt vermedi).'), 'hata')
+        }
+      } finally {
+        setTaniyor(false)
+      }
+    },
+    [selectedFqbn, selectedPort, toastGoster, t]
+  )
+
+  useEffect(() => {
+    const dinle = (): void => {
+      const seriKartlar = ports.filter((p) => p.protocol === 'serial' && portTuru(p) === 'kart')
+      const hedef = seriKartlar.find((p) => p.address === selectedPort) ?? seriKartlar[0]
+      if (!hedef) {
+        toastGoster(t('Takılı USB seri kart bulunamadı.'), 'hata')
+        return
+      }
+      reddedilen.current.delete(hedef.address)
+      void tani(hedef.address)
+    }
+    window.addEventListener(KART_TANI_EVENT, dinle)
+    return () => window.removeEventListener(KART_TANI_EVENT, dinle)
+  }, [ports, selectedPort, tani, toastGoster, t])
 
   useEffect(() => {
     if (!oneri) return
@@ -99,7 +153,14 @@ function KartTanimaBandi(): ReactElement | null {
     return () => clearTimeout(z)
   }, [oneri])
 
-  if (!oneri) return null
+  if (!oneri) {
+    return taniyor ? (
+      <div role="status" className="flex shrink-0 items-center gap-3 border-b border-accent-border bg-accent-soft px-3.5 py-1.5 text-[12px] text-ink-secondary">
+        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent-text" aria-hidden="true" />
+        {t('Kart taranıyor…')}
+      </div>
+    ) : null
+  }
 
   const kapat = (): void => {
     reddedilen.current.add(oneri.port)
@@ -113,7 +174,7 @@ function KartTanimaBandi(): ReactElement | null {
         {oneri.kart ? (
           <>
             {Yerlestir(t('{port} portunda {kart} bulundu.'), { port: oneri.port, kart: oneri.kart.name })}
-            {selectedFqbn && ` ${t('Seçili kart farklı.')}`}
+            {selectedFqbn && temelFqbn(selectedFqbn) !== temelFqbn(oneri.kart.fqbn) && ` ${t('Seçili kart farklı.')}`}
           </>
         ) : (
           <>

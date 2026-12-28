@@ -20,6 +20,7 @@ import type {
   SettingsAPI,
   SketchAPI,
   SkillsAPI,
+  SimulasyonModelleriAPI,
   WindowAPI
 } from '@shared/types'
 import { IPC_CHANNELS } from '@shared/types'
@@ -49,6 +50,7 @@ const arduinoCli: ArduinoCliAPI = {
   uninstallCore: (id) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.uninstallCore, id),
   listPorts: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listPorts),
   listAllBoards: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listAllBoards),
+  probeBoard: (port) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.probeBoard, port),
   listLibraries: (force) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listLibraries, force),
   getLibrarySymbols: (force) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.getLibrarySymbols, force),
   searchLibraries: (query) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.searchLibraries, query),
@@ -68,12 +70,20 @@ const arduinoCli: ArduinoCliAPI = {
   listExamples: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listExamples),
   compile: (sketchPath, fqbn, operationId) =>
     ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.compile, sketchPath, fqbn, operationId),
+  compileHex: (sketchPath, fqbn, operationId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.compileHex, sketchPath, fqbn, operationId),
   upload: (sketchPath, fqbn, port, operationId) =>
     ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.upload, sketchPath, fqbn, port, operationId),
   cancelOperation: (operationId) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.cancelOperation, operationId),
   onOperationEvent: (dinleyici) =>
     olayaAbolOl<ArduinoOperationEvent>(IPC_CHANNELS.arduinoCli.onOperationEvent, dinleyici),
   onBusyChanged: (dinleyici) => olayaAbolOl<boolean>(IPC_CHANNELS.arduinoCli.onBusyChanged, dinleyici)
+}
+
+const simulasyonModelleri: SimulasyonModelleriAPI = {
+  list: () => ipcRenderer.invoke(IPC_CHANNELS.simulasyonModelleri.list),
+  install: (id) => ipcRenderer.invoke(IPC_CHANNELS.simulasyonModelleri.install, id),
+  uninstall: (id) => ipcRenderer.invoke(IPC_CHANNELS.simulasyonModelleri.uninstall, id)
 }
 
 const sketch: SketchAPI = {
@@ -253,7 +263,8 @@ const api: DretAPI = {
   agent,
   skills,
   window: windowApi,
-  ota
+  ota,
+  simulasyonModelleri
 }
 
 contextBridge.exposeInMainWorld('api', api)

@@ -1,7 +1,7 @@
 import AracMenusu from '../tools/AracMenusu'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AppWindow, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, Compass, MessageSquareText, Moon, MoreHorizontal, RefreshCw, Settings, Sun, TerminalSquare, Wifi, Search } from 'lucide-react'
+import { AppWindow, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, CircuitBoard, Compass, MessageSquareText, Moon, MoreHorizontal, RefreshCw, Settings, Sun, TerminalSquare, Usb, Wifi, Search } from 'lucide-react'
 import { BAUD_RATES, type BaudRate } from '@shared/types'
 import { tumKartlariDuzlestir, useAppState } from '../../state/AppStateContext'
 import { useYardim } from '../../state/HelpContext'
@@ -23,6 +23,8 @@ import { Kbd } from '../common/Tus'
 interface TopBarProps {
   onToggleSerialMonitor: () => void
   serialMonitorActive: boolean
+  onToggleKartSimulasyonu?: () => void
+  kartSimulasyonuActive?: boolean
   onOpenAiMode: (origin: AIModeOrigin) => void
   onOpenSettings: () => void
   onOpenDeveloperMessage?: () => void
@@ -41,6 +43,8 @@ interface TopBarProps {
 function TopBar({
   onToggleSerialMonitor,
   serialMonitorActive,
+  onToggleKartSimulasyonu,
+  kartSimulasyonuActive,
   onOpenAiMode,
   onOpenSettings,
   onOpenDeveloperMessage,
@@ -328,6 +332,16 @@ function TopBar({
           >
             <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           </button>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event('cloudide:kart-tani'))}
+            disabled={busy || !status?.found}
+            title={t('Kartı tanı (bootloader imzası)')}
+            aria-label={t('Kartı tanı')}
+            className="hidden h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:enabled:bg-hover hover:enabled:text-ink disabled:cursor-not-allowed disabled:opacity-40 min-[1180px]:flex"
+          >
+            <Usb className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
         </div>
 
         <span role="separator" aria-orientation="vertical" className="mx-0.5 hidden h-4 w-px shrink-0 bg-hairline min-[960px]:block" />
@@ -370,6 +384,25 @@ function TopBar({
           <span className="hidden min-[1560px]:inline">{t('Komutlar')}</span>
           <Kbd>Ctrl K</Kbd>
         </button>
+
+      {onToggleKartSimulasyonu && (
+        <button
+          type="button"
+          onClick={onToggleKartSimulasyonu}
+          title={t('Kart simülasyonunu aç/kapat')}
+          aria-label={t('Kart simülasyonu')}
+          aria-pressed={Boolean(kartSimulasyonuActive)}
+          className={cn(
+            'inline-flex h-[30px] min-w-[30px] shrink-0 items-center justify-center gap-1.5 rounded-[7px] border px-2 text-[12px] font-medium transition-colors duration-150',
+            kartSimulasyonuActive
+              ? 'border-accent-border bg-accent-soft text-accent-text'
+              : 'border-transparent text-ink-secondary hover:bg-hover hover:text-ink'
+          )}
+        >
+          <CircuitBoard className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <span className="hidden whitespace-nowrap min-[1460px]:inline">{t('Kart')}</span>
+        </button>
+      )}
 
       <button
         type="button"

@@ -16,7 +16,8 @@ import { tumKartlariDuzlestir, useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
 import { ayniDosyaMi } from '../../utils/paths'
 import { useT } from '../../i18n'
-import { SECICI_SINIFI, Tus } from '../common/Tus'
+import { Led, SECICI_SINIFI, Tus } from '../common/Tus'
+import { useSimulasyonModelleri } from '../../state/SimulasyonModelContext'
 import { cn } from '../../utils/cn'
 
 const KATEGORI_ETIKET: Record<ModulKategorisi, string> = {
@@ -48,6 +49,9 @@ function ModulEkleModal({ kullanilanPinler, onClose, onEklendi }: ModulEkleModal
   const t = useT()
   const { state, updateTabContent, updateFileContent, openFileInTab } = useAppState()
   const { toastGoster } = useToast()
+  const { kutuphaneKur } = useSimulasyonModelleri()
+  const [kuruluKutuphaneler, setKuruluKutuphaneler] = useState<Set<string> | null>(null)
+  const [kutuphaneYukleniyor, setKutuphaneYukleniyor] = useState(false)
 
   const fqbn = state.arduinoCli.selectedFqbn
   const kartlar = tumKartlariDuzlestir(state.arduinoCli.platforms)
@@ -66,6 +70,47 @@ function ModulEkleModal({ kullanilanPinler, onClose, onEklendi }: ModulEkleModal
   useEffect(() => {
     setPinSecimleri(onerilenPinler(secili, fqbn, kullanilanPinler))
   }, [secili, fqbn, kullanilanPinler])
+
+  useEffect(() => {
+    let iptal = false
+    window.api.arduinoCli
+      .listLibraries()
+      .then((liste) => {
+        if (!iptal) setKuruluKutuphaneler(new Set(liste.map((k) => k.name.trim().toLowerCase())))
+      })
+      .catch(() => {
+        if (!iptal) setKuruluKutuphaneler(new Set())
+      })
+    return () => {
+      iptal = true
+    }
+  }, [])
+
+  const kutuphaneKuruluMu = (ad: string): boolean =>
+    kuruluKutuphaneler === null ? false : kuruluKutuphaneler.has(ad.trim().toLowerCase())
+
+  const kutuphaneIndir = async (): Promise<void> => {
+    if (!secili.kutuphane) return
+    setKutuphaneYukleniyor(true)
+    try {
+      const sonuc = await kutuphaneKur(secili.kutuphane, { operationId: crypto.randomUUID() })
+      if (sonuc.durum === 'iptal') return
+      const liste = await window.api.arduinoCli.listLibraries().catch(() => [])
+      setKuruluKutuphaneler(new Set(liste.map((k) => k.name.trim().toLowerCase())))
+      if (sonuc.modelKuruldu && sonuc.model) {
+        toastGoster(t('{lib} ve {model} simülatör modeli kuruldu', { lib: secili.kutuphane, model: sonuc.model.ad }), 'basari')
+      } else {
+        toastGoster(t('{lib} kuruldu', { lib: secili.kutuphane }), 'basari')
+      }
+      if (sonuc.modelHata) {
+        toastGoster(t('{lib} kuruldu ama simülatör modeli kurulamadı: {hata}', { lib: secili.kutuphane, hata: sonuc.modelHata }), 'hata')
+      }
+    } catch (hata) {
+      toastGoster(hata instanceof Error ? hata.message : t('{lib} kurulamadı', { lib: secili.kutuphane }), 'hata')
+    } finally {
+      setKutuphaneYukleniyor(false)
+    }
+  }
 
   useEffect(() => {
     const tus = (e: KeyboardEvent): void => {
@@ -207,6 +252,27 @@ function ModulEkleModal({ kullanilanPinler, onClose, onEklendi }: ModulEkleModal
                   </span>
                 )}
               </div>
+              {secili.kutuphane && (
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-control border border-hairline bg-elevated px-2.5 py-2">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-medium text-ink">
+                      {kutuphaneKuruluMu(secili.kutuphane) ? t('Kütüphane kurulu') : t('Kütüphane henüz kurulu değil')}
+                    </div>
+                    <div className="mt-0.5 text-[10.5px] text-ink-muted">
+                      {kutuphaneKuruluMu(secili.kutuphane)
+                        ? t('Kod derlenmeye hazır.')
+                        : t('Tek tıkla kur; simülatör modeli varsa ayrıca sorulur.')}
+                    </div>
+                  </div>
+                  {kutuphaneKuruluMu(secili.kutuphane) ? (
+                    <Led metin={t('Hazır')} />
+                  ) : (
+                    <Tus tur="birincil" onClick={() => void kutuphaneIndir()} disabled={kutuphaneYukleniyor || kuruluKutuphaneler === null}>
+                      {kutuphaneYukleniyor ? t('Kuruluyor…') : t('Kütüphaneyi kur')}
+                    </Tus>
+                  )}
+                </div>
+              )}
               {secili.not && (
                 <p className="mt-2.5 rounded-control border border-hairline bg-status-warn-soft px-2.5 py-1.5 text-[11.5px] text-status-warn">
                   {secili.not}

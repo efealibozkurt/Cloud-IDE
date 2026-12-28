@@ -1,9 +1,10 @@
 import { KUTUPHANE_OLAYI, araciCalistir } from '../tools/araclar'
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { ChevronDown, ChevronUp, Library, Loader2, RefreshCw, Search, X, PackagePlus } from 'lucide-react'
+import { ChevronDown, ChevronUp, Cpu, Library, Loader2, RefreshCw, Search, X, PackagePlus } from 'lucide-react'
 import type { LibraryInfo, LibrarySearchResult } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
+import { useSimulasyonModelleri } from '../../state/SimulasyonModelContext'
 import { useT } from '../../i18n'
 import { useKutuphaneGuncellemeleri } from '../../hooks/useKutuphaneGuncellemeleri'
 import { kutuphaneSembolleriniYenile } from '../editor/arduinoIntelliSense'
@@ -19,8 +20,14 @@ function temizAuthor(author?: string): string {
   return author.replace(/<[^>]+>/g, '').replace(/\([^)]+\)/g, '').trim() || author
 }
 
+interface ModelRozeti {
+  ad: string
+  installed: boolean
+}
+
 interface LibraryCardProps {
   lib: LibrarySearchResult
+  modelDurumu?: ModelRozeti | null
   seciliSurum: string
   onSurumSec: (surum: string) => void
   onKur: (name: string) => void
@@ -102,6 +109,7 @@ function GuncellemeBandi({ onBitti, etkin }: { onBitti: () => void; etkin: boole
 
 const LibraryCard = memo(function LibraryCard({
   lib,
+  modelDurumu,
   seciliSurum,
   onSurumSec,
   onKur,
@@ -126,6 +134,22 @@ const LibraryCard = memo(function LibraryCard({
         </div>
       )}
       {lib.sentence && <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-ink-secondary">{lib.sentence}</p>}
+      {modelDurumu && (
+        <div
+          className={cn(
+            'mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium',
+            modelDurumu.installed
+              ? 'border-status-ok/40 bg-status-ok-soft text-status-ok'
+              : 'border-accent-border bg-accent-soft text-accent-text'
+          )}
+          title={t('Bu kütüphanenin bir simülatör modeli var')}
+        >
+          <Cpu className="h-3 w-3 shrink-0" strokeWidth={1.8} />
+          <span className="truncate">
+            {t('Simülatör modeli')}: {modelDurumu.ad} · {modelDurumu.installed ? t('kurulu') : t('birlikte kurulabilir')}
+          </span>
+        </div>
+      )}
 
       <EylemSatiri>
         <select value={seciliSurum} onChange={(e) => onSurumSec(e.target.value)} className={SECICI_SINIFI}>
@@ -153,6 +177,7 @@ const LibraryCard = memo(function LibraryCard({
 interface InstalledLibraryCardProps {
   lib: LibraryInfo
   katalogBilgisi?: LibrarySearchResult
+  modelDurumu?: ModelRozeti | null
   seciliSurum: string
   onSurumSec: (surum: string) => void
   onKur: (name: string) => void
@@ -164,6 +189,7 @@ interface InstalledLibraryCardProps {
 const InstalledLibraryCard = memo(function InstalledLibraryCard({
   lib,
   katalogBilgisi,
+  modelDurumu,
   seciliSurum,
   onSurumSec,
   onKur,
@@ -188,6 +214,22 @@ const InstalledLibraryCard = memo(function InstalledLibraryCard({
         {yazar ? temizAuthor(yazar) : t('Yazar belirtilmemiş')}
       </div>
       {aciklama && <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-ink-secondary">{aciklama}</p>}
+      {modelDurumu && (
+        <div
+          className={cn(
+            'mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium',
+            modelDurumu.installed
+              ? 'border-status-ok/40 bg-status-ok-soft text-status-ok'
+              : 'border-accent-border bg-accent-soft text-accent-text'
+          )}
+          title={t('Bu kütüphanenin bir simülatör modeli var')}
+        >
+          <Cpu className="h-3 w-3 shrink-0" strokeWidth={1.8} />
+          <span className="truncate">
+            {t('Simülatör modeli')}: {modelDurumu.ad} · {modelDurumu.installed ? t('kurulu') : t('birlikte kurulabilir')}
+          </span>
+        </div>
+      )}
 
       <EylemSatiri>
         {katalogBilgisi && katalogBilgisi.availableVersions.length > 0 ? (
@@ -222,6 +264,21 @@ function LibraryManager(): ReactElement {
   const t = useT()
   const { state } = useAppState()
   const { toastGoster } = useToast()
+  const { durumlar: modelDurumlari, kutuphaneKur } = useSimulasyonModelleri()
+
+  const modelDurumuHaritasi = useMemo(() => {
+    const harita = new Map<string, ModelRozeti>()
+    for (const d of modelDurumlari) {
+      for (const k of d.model.kutuphaneler ?? []) {
+        harita.set(k.trim().toLowerCase(), { ad: d.model.ad, installed: d.installed })
+      }
+    }
+    return harita
+  }, [modelDurumlari])
+  const modelDurumuBul = useCallback(
+    (ad: string): ModelRozeti | undefined => modelDurumuHaritasi.get(ad.trim().toLowerCase()),
+    [modelDurumuHaritasi]
+  )
 
   const [aktifSekme, setAktifSekme] = useState<SekmeTuru>('tumu')
   const [sorgu, setSorgu] = useState('')
@@ -356,16 +413,24 @@ function LibraryManager(): ReactElement {
     setKuruluyorAd(name)
     setKurulumLogu('')
     try {
-      await window.api.arduinoCli.installLibrary(name, surum, operationId)
+      const sonuc = await kutuphaneKur(name, { version: surum, operationId })
+      if (sonuc.durum === 'iptal') return
       void kutuphaneSembolleriniYenile(true)
       await Promise.all([aramaYap(sorgu), kurululariYukle(true)])
-      toastGoster(t('{name} kuruldu', { name }), 'basari')
+      if (sonuc.modelKuruldu && sonuc.model) {
+        toastGoster(t('{name} ve {model} simülatör modeli kuruldu', { name, model: sonuc.model.ad }), 'basari')
+      } else {
+        toastGoster(t('{name} kuruldu', { name }), 'basari')
+      }
+      if (sonuc.modelHata) {
+        toastGoster(t('{name} kuruldu ama simülatör modeli kurulamadı: {hata}', { name, hata: sonuc.modelHata }), 'hata')
+      }
     } catch (hata) {
       toastGoster(hata instanceof Error ? hata.message : t('{name} kurulamadı', { name }), 'hata')
     } finally {
       setKuruluyorAd(null)
     }
-  }, [secilenSurumler, sorgu, aramaYap, kurululariYukle, toastGoster, t])
+  }, [secilenSurumler, sorgu, aramaYap, kurululariYukle, toastGoster, t, kutuphaneKur])
 
   const kaldir = useCallback(async (name: string): Promise<void> => {
     if (!window.confirm(t('{name} kütüphanesi kaldırılsın mı?', { name }))) return
@@ -512,6 +577,7 @@ function LibraryManager(): ReactElement {
                 <LibraryCard
                   key={lib.name}
                   lib={lib}
+                  modelDurumu={modelDurumuBul(lib.name)}
                   seciliSurum={secilenSurumler[lib.name] ?? lib.latestVersion}
                   onSurumSec={(surum) => handleSurumSec(lib.name, surum)}
                   onKur={kur}
@@ -554,6 +620,7 @@ function LibraryManager(): ReactElement {
                   key={lib.name}
                   lib={lib}
                   katalogBilgisi={katalogHaritasi.get(lib.name)}
+                  modelDurumu={modelDurumuBul(lib.name)}
                   seciliSurum={secilenSurumler[lib.name] ?? lib.version}
                   onSurumSec={(surum) => handleSurumSec(lib.name, surum)}
                   onKur={kur}

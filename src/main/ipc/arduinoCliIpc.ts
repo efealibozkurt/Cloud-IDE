@@ -121,6 +121,12 @@ export function arduinoCliIpcKaydet(
 
   ipcMain.handle(C.listPorts, () => service.listPorts())
   ipcMain.handle(C.listAllBoards, () => service.listAllBoards())
+  ipcMain.handle(C.probeBoard, (_e, port: unknown) => {
+    if (typeof port !== 'string' || !/^[A-Za-z0-9_./:\\-]{2,120}$/.test(port)) {
+      throw new Error('Geçersiz seri port adı')
+    }
+    return service.probeBoard(port)
+  })
 
   ipcMain.handle(C.listLibraries, (_e, force?: boolean) => service.listLibraries(force))
   ipcMain.handle(C.getLibrarySymbols, (_e, force?: unknown) =>
@@ -244,6 +250,15 @@ export function arduinoCliIpcKaydet(
       )
     )
   )
+
+  // Kart simülasyonu için sessiz derleme: Çıktı panelini açmaz, yalnız HEX döner
+  ipcMain.handle(C.compileHex, (e, sketchPathHam: unknown, fqbnHam: unknown, operationId: string) => {
+    const sketchPath = mutlakYol(sketchPathHam, 'Sketch yolu')
+    const fqbn = bayraksizMetin(fqbnHam, 'Kart kimliği')
+    return mesgulKoruyarakCalistir(e.sender, () =>
+      deviceLock.runExclusive(() => service.simulasyonHex(sketchPath, fqbn, operationId))
+    )
+  })
 
   // Not: arduino-cli'nin upload komutu kendi başına ASLA derlemez (yalnızca
   // önceden derlenmiş binary arar, bulamazsa "Compiled sketch not found"
