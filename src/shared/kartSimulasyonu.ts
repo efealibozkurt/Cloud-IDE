@@ -887,15 +887,24 @@ function gucKonumlari(tur: SimulasyonKartTuru, ad: 'GND' | '5V' | '3V3' | 'VIN')
   }[ad] as Array<[number, number]>)
 }
 
+/** Hat adıyla ("SDA", "MOSI"…) yazılan pinlerin kart karşılıkları; Deneyap'ınkiler takma adlardadır */
+const HAT_ADLARI: Partial<Record<SimulasyonKartTuru, Record<string, string>>> = {
+  uno: { RX: 'D0', TX: 'D1', SS: 'D10', MOSI: 'D11', MISO: 'D12', SCK: 'D13', SDA: 'A4', SCL: 'A5' },
+  mega: { RX: 'D0', TX: 'D1', MISO: 'D50', MOSI: 'D51', SCK: 'D52', SS: 'D53', SDA: 'D20', SCL: 'D21' },
+  esp32: { SS: 'GPIO5', SCK: 'GPIO18', MISO: 'GPIO19', SDA: 'GPIO21', SCL: 'GPIO22', MOSI: 'GPIO23' }
+}
+
 /**
  * Bağlantı kılavuzundaki kart pini yazısının ("D13", "GPIO21 (SDA)", "GND"…) çizimdeki yeri.
  * Güç uçlarının birden çok yeri olabilir; tanınmayan yazı için boş dizi döner.
  */
 export function kartPinKonumlari(tanim: KartSimulasyonTanimı, kartPini: string): Array<{ x: number; y: number }> {
   const parcalar = kartPini.split(/[()/,]/).map((p) => p.trim().toUpperCase()).filter(Boolean)
-  for (const ham of parcalar) {
+  for (const parca of parcalar) {
+    // Yapay zekâ "Pin 9", "Dijital Pin ~9", "Analog A0" gibi de yazabiliyor
+    const ham = parca.replace(/^(?:(?:DIGITAL|D[Iİ]J[Iİ]TAL|ANALOG|PWM)\s+)?(?:P[Iİ]N\s*)?~?\s*/, '')
     if (/^(GND|TOPRAK)\b/.test(ham)) return gucKonumlari(tanim.tur, 'GND')
-    if (/^(3\.3 ?V|3V3)\b/.test(ham)) return gucKonumlari(tanim.tur, '3V3')
+    if (/^\+?(3\.3 ?V|3V3)\b/.test(ham)) return gucKonumlari(tanim.tur, '3V3')
     if (/^(\+?5 ?V|VCC)\b/.test(ham)) return gucKonumlari(tanim.tur, '5V')
     if (/^VIN\b/.test(ham)) return gucKonumlari(tanim.tur, 'VIN')
 
@@ -905,10 +914,12 @@ export function kartPinKonumlari(tanim: KartSimulasyonTanimı, kartPini: string)
       : tanim.tur === 'esp32'
         ? ESP32_TAKMA_ADLAR[ham]
         : undefined
+    const hatAdi = HAT_ADLARI[tanim.tur]?.[ham]
     const pin =
       tanim.pinler.find((p) => p.id.toUpperCase() === ham) ??
       (gpio ? tanim.pinler.find((p) => p.numara === Number(gpio[1])) : undefined) ??
       (takma ? tanim.pinler.find((p) => p.id === takma) : undefined) ??
+      (hatAdi ? tanim.pinler.find((p) => p.id === hatAdi) : undefined) ??
       (/^\d+$/.test(ham) ? tanim.pinler.find((p) => p.numara === Number(ham)) : undefined)
     if (pin) return [{ x: pin.x, y: pin.y }]
   }

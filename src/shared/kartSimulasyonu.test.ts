@@ -310,6 +310,18 @@ describe('bağlantı şemasındaki pin yerleri', () => {
     expect(kartPinKonumlari(dny, 'SDA')).toEqual(yeri(dny, 'D8'))
   })
 
+  it('Cloud AI kılavuzundaki serbest yazımları da tanır', () => {
+    expect(kartPinKonumlari(uno, 'Pin 9')).toEqual(yeri(uno, 'D9'))
+    expect(kartPinKonumlari(uno, 'Dijital Pin ~9')).toEqual(yeri(uno, 'D9'))
+    expect(kartPinKonumlari(uno, 'Analog A0')).toEqual(yeri(uno, 'A0'))
+    expect(kartPinKonumlari(uno, 'SDA')).toEqual(yeri(uno, 'A4'))
+    const mega = kartSimulasyonuTanimla('arduino:avr:mega')!
+    expect(kartPinKonumlari(mega, 'SCL')).toEqual(yeri(mega, 'D21'))
+    const esp = kartSimulasyonuTanimla('esp32:esp32:esp32')!
+    expect(kartPinKonumlari(esp, 'SDA')).toEqual(yeri(esp, 'GPIO21'))
+    expect(kartPinKonumlari(uno, '+3.3V').length).toBeGreaterThan(0)
+  })
+
   it('güç uçlarını her kartta bulur, tanınmayan yazıda boş döner', () => {
     for (const fqbn of ['arduino:avr:uno', 'arduino:avr:mega', 'esp32:esp32:esp32', 'deneyap:esp32:deneyapminiv2']) {
       const tanim = kartSimulasyonuTanimla(fqbn)!
