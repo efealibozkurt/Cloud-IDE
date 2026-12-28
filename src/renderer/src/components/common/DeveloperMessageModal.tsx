@@ -35,7 +35,7 @@ const MEKTUP_YAZISI: CSSProperties = { fontFamily: "Georgia, 'Palatino Linotype'
  */
 function DeveloperMessageModal({ onClose }: DeveloperMessageModalProps): ReactElement {
   const t = useT()
-  const [surum, setSurum] = useState('1.9.1')
+  const [surum, setSurum] = useState('1.10.0')
 
   useEffect(() => {
     window.api.app.getVersion().then(setSurum).catch(() => undefined)

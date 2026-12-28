@@ -13,7 +13,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Windows-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Platform" />
   <img src="https://img.shields.io/badge/Linux-deneysel-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux (deneysel)" />
-  <img src="https://img.shields.io/badge/versiyon-v1.9.1%20Stratus--BETA-0e7fc4?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/versiyon-v1.10.0%20Stratus--BETA-0e7fc4?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/lisans-GPL--3.0-3b82f6?style=flat-square" alt="Lisans" />
   <img src="https://img.shields.io/github/stars/efealibozkurt/Cloud-IDE?style=flat-square&color=eab308" alt="Stars" />
   <img src="https://img.shields.io/github/last-commit/efealibozkurt/Cloud-IDE?style=flat-square&color=06b6d4" alt="Last commit" />
@@ -291,7 +291,7 @@ Cloud-IDE/
 
 ## 🗺️ Yol Haritası
 
-**Şu anki durum: v1.9.1 "Stratus" (Beta)**
+**Şu anki durum: v1.10.0 "Stratus" (Beta)**
 Editör, derleme/yükleme, Cloud AI agent'ı ve canlı kod yazımı, pin denetimi, bağlantı kılavuzu, sürüm geçmişi, şablonlar, notlar, Türkçe/İngilizce arayüz ve tek tıkla sorun bildirme bu sürümde. Linux desteği deneysel.
 
 **Sırada**
