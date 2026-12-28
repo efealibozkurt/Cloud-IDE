@@ -403,7 +403,8 @@ function megaKonumu(id: string): { x: number; y: number } | null {
     if (n >= 0 && n <= 15) {
       const satir = Math.floor(n / 8)
       const sutun = n % 8
-      return { x: 86 + sutun * 36, y: 672 + satir * 22 }
+      // İki sıra arasında üst sıranın etiketlerine yer kalmalı
+      return { x: 86 + sutun * 36, y: 664 + satir * 34 }
     }
   }
   return null

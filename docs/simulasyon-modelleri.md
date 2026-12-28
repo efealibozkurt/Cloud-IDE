@@ -166,9 +166,3 @@ eşleşen bir model varsa soruluyor, kabul edilirse ikisi birlikte indiriliyor.
   indirilsin mi?" penceresi çıktı, "İkisini de kur" denince kütüphane + BusIO + Unified
   Sensor + BME280 modeli kuruldu, panelde "BME280 (I2C)" düğmesi belirdi, bileşen eklenip
   sıcaklık kaydırıcısı 31.5 °C'ye çekildi ve localStorage'a yazıldı. v0.5.0'da beş yeni model eklendi; kütüphane + model kurulumu canlıda ayrıca test edilecek.
-
-## Açık kaynak ve ücretlendirme notu
-Buradaki simülasyon modeli katkıları ve belgeleri açık kaynak olarak, ücretsiz paylaşılmak
-üzere hazırlanmıştır. **Ücretlendirilemez.** Ücretli bir ürün veya hizmetin parçası
-yapılamaz; ücretli erişime kapatılamaz; olduğu gibi ya da değiştirilerek satılamaz.
-Projeyi kullanan veya dağıtan kişiler yalnızca gönüllü olarak yardım/bağış isteyebilir.

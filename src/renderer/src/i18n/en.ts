@@ -1349,7 +1349,6 @@ export const EN: Record<string, string> = {
   'Kartı tanı': 'Identify board',
   'Kart taranıyor…': 'Scanning board…',
   'Kart: {ad} (zaten seçili)': 'Board: {ad} (already selected)',
-  'Seri monitör açıkken kart tanınamaz; önce bağlantıyı kesin.': 'The board cannot be identified while the serial monitor is open; disconnect it first.',
   'Kart bootloader imzasına cevap vermedi. USB çipi: {cip}': 'The board did not answer the bootloader signature. USB chip: {cip}',
   'Seri porttaki kart tanınamadı (bootloader yanıt vermedi).': 'Could not identify the board on the serial port (no bootloader response).',
   'Takılı USB seri kart bulunamadı.': 'No USB serial board found.',

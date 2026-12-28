@@ -121,11 +121,11 @@ export function arduinoCliIpcKaydet(
 
   ipcMain.handle(C.listPorts, () => service.listPorts())
   ipcMain.handle(C.listAllBoards, () => service.listAllBoards())
-  ipcMain.handle(C.probeBoard, (_e, port: unknown) => {
+  ipcMain.handle(C.probeBoard, (e, port: unknown) => {
     if (typeof port !== 'string' || !/^[A-Za-z0-9_./:\\-]{2,120}$/.test(port)) {
       throw new Error('Geçersiz seri port adı')
     }
-    return service.probeBoard(port)
+    return mesgulKoruyarakCalistir(e.sender, () => deviceLock.runUpload(port, () => service.probeBoard(port)))
   })
 
   ipcMain.handle(C.listLibraries, (_e, force?: boolean) => service.listLibraries(force))

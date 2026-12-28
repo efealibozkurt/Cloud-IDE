@@ -182,13 +182,13 @@ geldi ve gönderilen "Merhaba" harf harf `GELEN:M`, `GELEN:e`… olarak yankıla
 - Kütüphane–model eşlemeleri: `Adafruit BME280 Library` ↔ `bme280`, `Adafruit BMP280 Library` ↔ `bmp280`, `Adafruit MPU6050` ↔ `mpu6050`, `Adafruit HMC5883 Unified` ↔ `hmc5883l`, `QMC5883LCompass` ↔ `qmc5883l`, `TinyGPSPlus` ↔ `gps-neo6m`. DHT22/DS18B20 gibi tek hat zamanlamalı modeller henüz katalogda yoktur.
 - Ayrıntılar, model ekleme rehberi ve sınırlar: [`simulasyon-modelleri.md`](simulasyon-modelleri.md).
 
-## Arduino Mega 2560 — tak-tanı ve görsel pin testi (v0.6.0)
+## Arduino Mega 2560 — kart tanıma ve görsel pin testi (v0.6.0)
 
-> Ayrıntılı rehber (otomatik tanıma, donanım özellikleri, iki butonlu örnek, sınırlar): [`mega-2560.md`](mega-2560.md)
+> Ayrıntılı rehber (kart tanıma, donanım özellikleri, iki butonlu örnek, sınırlar): [`mega-2560.md`](mega-2560.md)
 
-Mega 2560 eklendi; hem otomatik tanıma hem de sağ panelde görsel pin testi var.
+Mega 2560 eklendi; hem bootloader imzasıyla tanıma hem de sağ panelde görsel pin testi var.
 
-### Tak-tanı (bootloader imzası)
+### Kart tanıma (bootloader imzası)
 - Klon Mega'larda USB köprüsü CH340 olduğu için `arduino-cli` kartı tanıyamaz
   (`matching_boards` boş). Bu yüzden `ArduinoCliService.probeBoard(port)` avrdude ile
   **yalnız imza okur** (yazma yapmaz): `avrdude -c wiring -p m2560 -P <port> -b 115200
@@ -196,11 +196,10 @@ Mega 2560 eklendi; hem otomatik tanıma hem de sağ panelde görsel pin testi va
 - Okunan imza `src/shared/kartImza.ts` içinde eşlenir:
   - `1e 98 01` → **Arduino Mega 2560** (`arduino:avr:mega`, ATmega2560)
   - `1e 97 03` → Arduino Mega 1280 (`arduino:avr:mega`, ATmega1280)
-- `KartTanimaBandi` uygulama açılışında mevcut USB-seri portlarını sessizce yoklar; seçili
-  karttan farklı bir kart bulursa "`/dev/ttyUSB0` portunda Arduino Mega 2560 bulundu" şeridi
-  ve **Bu kartı kullan** düğmesi çıkar. Yeni port takıldığında da aynı akış çalışır.
-- Üst çubuktaki **Kartı tanı** düğmesi (USB ikonu) aynı yoklamayı elle başlatır; seri monitör
-  açıkken uyarı verir (port meşgulken imza okunamaz).
+- Yoklama yalnız üst çubuktaki **Kartı tanı** düğmesine (USB ikonu) basılınca çalışır: imza
+  okumak kartı yeniden başlattığı için açılışta ya da kart takılınca kendiliğinden yapılmaz.
+  Yoklama yükleme ile aynı kilidi kullanır; açık seri monitör geçici olarak kapatılıp geri açılır.
+  Bulunan kart seçilenden farklıysa **Bu kartı kullan** düğmeli şerit çıkar.
 - Port USB kimliğiyle bilinen bir kart değilse ve imza da okunamazsa eski davranış korunur:
   USB çipi (ör. CH340) açıklamasıyla bilgi şeridi gösterilir.
 
@@ -236,7 +235,7 @@ Mega 2560 eklendi; hem otomatik tanıma hem de sağ panelde görsel pin testi va
   `screenshots/mega-buton-testi.jpg`).
 
 ### Canlı doğrulama (gerçek Mega 2560, CH340, `/dev/ttyUSB0`)
-- Cloud IDE açılışta Mega'yı otomatik tanıdı ve "Bu kartı kullan" şeridi çıktı; tıklanınca
+- (Katkının ilk sürümünde yoklama açılışta çalışıyordu.) Cloud IDE Mega'yı tanıdı ve "Bu kartı kullan" şeridi çıktı; tıklanınca
   üst çubuk "Arduino Mega or Mega 2560" oldu, sağ panelde Mega kartı göründü.
 - Cloud IDE'nin **Yükle** düğmesiyle demo sketch Mega'ya yüklendi (6.7 KB Flash, %3);
   seri porttan `HAZIR`, `BUTON:0 POT:...` satırları okundu.
@@ -405,11 +404,3 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
   ![](screenshots/kart-simulasyonu-uno.jpg)
 - ESP32 DevKit (görsel pin testi): ![](screenshots/kart-simulasyonu-esp32.jpg)
 - Deneyap Mini v2 (görsel pin testi): ![](screenshots/kart-simulasyonu-deneyap.jpg)
-
-## Açık kaynak ve ücretlendirme notu
-
-Buradaki kart simülasyonu katkıları ve belgeleri açık kaynak olarak, ücretsiz paylaşılmak üzere
-hazırlanmıştır. **Ücretlendirilemez.** Ücretli bir ürün veya hizmetin parçası yapılamaz;
-ücretli erişime kapatılamaz; olduğu gibi ya da değiştirilerek satılamaz. Projeyi kullanan veya
-dağıtan kişiler yalnızca gönüllü olarak yardım/bağış isteyebilir. Bağış veya destek talebi,
-yazılımın ücretsiz ve açık kalması şartıyla yapılabilir.
