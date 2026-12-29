@@ -81,7 +81,8 @@ function KartTanimaBandi(): ReactElement | null {
     const kartPortlari = ports.filter((p) => portTuru(p) === 'kart')
     const gelen = kartPortlari.find((p) => !onceki?.has(p.address) && !sahipli.has(p.address))
     // Sketch'in kendi portu varsa, o kart takılı değilken de başka karta geçilmez
-    if (gelen && !aktifHedef?.port && !kartPortlari.some((p) => p.address === selectedPort)) {
+    // Seçili port (ör. kullanıcının seçtiği ST-Link) port listesinde hâlâ duruyorsa otomatik seçim onu ezmez
+    if (gelen && !aktifHedef?.port && !ports.some((p) => p.address === selectedPort)) {
       selectPort(gelen.address, false)
       toastGoster(t('Kartınız {port} portunda bulundu ve seçildi.', { port: gelen.address }), 'bilgi')
     }
@@ -246,8 +247,11 @@ function KartTanimaBandi(): ReactElement | null {
   const stm32KartiniKullan = (): void => {
     void setBoardOption(STM32_GENF4_FQBN, 'pnum', STM32F407_PNUM)
     selectFqbn(STM32_GENF4_FQBN)
-    const stlinkPort = ports.find((p) => p.protocol === 'stlink')
-    if (stlinkPort) selectPort(stlinkPort.address)
+    // Port listesi henüz taranmamış olabilir; ST-Link adresi USB bulgusundan doğrudan türetilir
+    const stlinkAdres =
+      usbBulgu && stlinkMi(usbBulgu) ? `stlink:${usbBulgu.yol}` : ports.find((p) => p.protocol === 'stlink')?.address
+    if (stlinkAdres) selectPort(stlinkAdres)
+    if (usbBulgu) kapatilanUsb.current.add(usbCihaziAnahtari(usbBulgu))
     setUsbBulgu(null)
     toastGoster(t('STM32F407 kartı seçildi (ST-Link).'), 'bilgi')
   }
