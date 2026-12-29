@@ -8,6 +8,7 @@ import {
   MODEL_BILESEN_TURLERI,
   simulasyonYuksekligi,
   type KartSimulasyonTanimı,
+  type PinModu,
   type SimBilesen,
   type SimulasyonPini
 } from '@shared/kartSimulasyonu'
@@ -15,6 +16,7 @@ import { modelDegerMetni, simulasyonModeliBul, type SimulasyonModeli } from '@sh
 import type { LcdDurumu } from './UnoSimulator'
 import WokwiParca from './WokwiParca'
 import KartGovdesi from './KartGovdesi'
+import Stm32Karti from './Stm32Karti'
 import { kosemliYol, pinKenari } from './kabloYolu'
 
 export interface BuzzerDurumu {
@@ -43,6 +45,12 @@ interface Props {
   onDavranisDegistir: (id: string) => void
   onDegerDegistir: (id: string, deger: number) => void
   onModelDegerDegistir: (id: string, anahtar: string, deger: number) => void
+  /** Pin modları (STM32: IN/OUT · dijital/analog/PWM) */
+  pinModlari?: Readonly<Record<string, PinModu>>
+  /** Kart üstü sabit butonlar (STM32: B1→PA0, B2→NRST) */
+  sabitButonlar?: Readonly<Record<string, boolean>>
+  onSabitButonBasla?: (ad: string) => void
+  onSabitButonBirak?: (ad: string) => void
 }
 
 /** Kablo kart çiziminin üstünden geçmez: pinin baktığı kenardan çıkıp dolaşır */
@@ -438,7 +446,7 @@ function BilesenKarti({
   const relayCekti = bilesen.tur === 'role' && parlak > 0.5
   const aralik = bilesenDegerAraligi(bilesen.tur)
   const deger = bilesen.deger ?? aralik?.varsayilan ?? 0
-  const sliderVar = aralik !== null && (bilesen.tur === 'potansiyometre' || bilesen.tur === 'ldr' || bilesen.tur === 'hc-sr04')
+  const sliderVar = aralik !== null && (bilesen.tur === 'potansiyometre' || bilesen.tur === 'ldr' || bilesen.tur === 'hc-sr04' || bilesen.tur === 'servo')
   const lcd = bilesen.tur === 'lcd16x2'
   const rgbParlak = {
     r: pinParlakliklari[harita.r ?? ''] ?? 0,
@@ -746,7 +754,7 @@ function BilesenKarti({
 }
 
 /** Kartın pin halkalarının yarıçapı; çizimdeki pin aralığına göre */
-const HALKA_YARICAPI = { uno: 6, mega: 4.7, esp32: 8, 'deneyap-mini-v2': 9.5 } as const
+const HALKA_YARICAPI = { uno: 6, mega: 4.7, stm32f407: 5.8, esp32: 8, 'deneyap-mini-v2': 9.5 } as const
 
 /** Kart, pinler, kablolar ve bileşenlerden oluşan SVG görünüm */
 function KartCizimi({
@@ -769,7 +777,11 @@ function KartCizimi({
   onGerilimDegistir,
   onDavranisDegistir,
   onDegerDegistir,
-  onModelDegerDegistir
+  onModelDegerDegistir,
+  pinModlari = {},
+  sabitButonlar = {},
+  onSabitButonBasla = () => {},
+  onSabitButonBirak = () => {}
 }: Props): ReactElement {
   const baslangic = tanim.bilesenBaslangici
   const yukseklik = simulasyonYuksekligi(bilesenler.length, baslangic)
@@ -793,7 +805,18 @@ function KartCizimi({
       aria-label={`${tanim.ad} etkileşimli kart simülasyonu`}
     >
       {/* Kart gövdesi */}
-      <KartGovdesi tanim={tanim} parlakliklar={parlakliklar} calisiyor={calisiyor} txAktif={txAktif} />
+      {tanim.tur === 'stm32f407' ? (
+        <Stm32Karti
+          board={board}
+          parlakliklar={parlakliklar}
+          calisiyor={calisiyor}
+          sabitButonlar={sabitButonlar}
+          onSabitButonBasla={onSabitButonBasla}
+          onSabitButonBirak={onSabitButonBirak}
+        />
+      ) : (
+        <KartGovdesi tanim={tanim} parlakliklar={parlakliklar} calisiyor={calisiyor} txAktif={txAktif} />
+      )}
 
       {/* Kablolar (pinlerden bileşen kartlarına) */}
       <g fill="none">
@@ -839,6 +862,23 @@ function KartCizimi({
           const yuksek = pinDurumlari[pin.id] ?? false
           const r = HALKA_YARICAPI[tanim.tur]
           const halka = secili ? '#38bdf8' : bagli ? kabloRengi(bagli.bilesen, bagli.rol) : kullanildi ? '#fbbf24' : null
+          const mod = pinModlari[pin.id] ?? { yon: 'out' as const, sinyali: 'dijital' as const }
+          const modEtiket = `${mod.yon === 'in' ? 'IN' : 'OUT'}·${mod.sinyali === 'dijital' ? 'D' : mod.sinyali === 'analog' ? 'A' : 'PWM'}`
+          const modRenk = mod.yon === 'in' ? '#7dd3fc' : mod.sinyali === 'pwm' ? '#f0abfc' : mod.sinyali === 'analog' ? '#c4b5fd' : '#fcd34d'
+          const ozet = pin.ozellikler
+            .filter((o) => ['adc', 'dac', 'pwm', 'i2c', 'spi', 'uart'].includes(o))
+            .map((o) => o.toUpperCase())
+            .join('/')
+          const stm = tanim.tur === 'stm32f407'
+          const sol = pin.x < board.x
+          const sag = pin.x > board.x + board.w
+          const etiketX = sol ? board.x + 16 : sag ? board.x + board.w - 16 : pin.x
+          const etiketY = sol || sag ? pin.y + 3.5 : pin.y + 20
+          const anchor = sol ? 'start' : sag ? 'end' : 'middle'
+          const altPin = !sol && !sag
+          const modX = altPin ? pin.x + 11 : etiketX
+          const modY = altPin ? pin.y + 2.5 : etiketY + 8.5
+          const modAnchor = altPin ? 'start' : anchor
           return (
             <g
               key={pin.id}
@@ -855,7 +895,7 @@ function KartCizimi({
               }}
               className="group cursor-pointer outline-none"
             >
-              <title>{pin.not ? `${pin.etiket} · ${pin.not}` : pin.etiket}</title>
+              <title>{`${pin.etiket}${ozet ? ' · ' + ozet : ''} · ${modEtiket}${pin.not ? ' · ' + pin.not : ''}`}</title>
               <circle cx={pin.x} cy={pin.y} r={r * 1.1} fill="transparent" />
               {parlak > 0.05 && <circle cx={pin.x} cy={pin.y} r={r * 1.8} fill="#facc15" opacity={parlak * 0.45} />}
               {calisiyor && kullanildi && pin.ozellikler.some((o) => o === 'uart' || o === 'i2c' || o === 'spi') && (
@@ -876,6 +916,35 @@ function KartCizimi({
                     : `${tanim.tur === 'esp32' ? 'opacity-70' : 'opacity-0'} group-hover:opacity-100 group-focus:opacity-100`
                 }
               />
+              {stm && (
+                <>
+                  <text
+                    x={etiketX}
+                    y={etiketY}
+                    textAnchor={anchor}
+                    fontSize={7.2}
+                    fontWeight={secili || kullanildi ? 700 : 500}
+                    fill={secili ? '#7dd3fc' : kullanildi ? '#fde68a' : '#e2e8f0'}
+                    fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                    pointerEvents="none"
+                  >
+                    {pin.etiket}
+                  </text>
+                  <text
+                    x={modX}
+                    y={modY}
+                    textAnchor={modAnchor}
+                    fontSize={4.6}
+                    fontWeight={700}
+                    fill={modRenk}
+                    fontFamily="ui-monospace, monospace"
+                    opacity={0.95}
+                    pointerEvents="none"
+                  >
+                    {modEtiket}
+                  </text>
+                </>
+              )}
             </g>
           )
         })}
@@ -899,7 +968,7 @@ function KartCizimi({
           pinParlakliklari={parlakliklar}
           basili={basiliIdler.has(b.id)}
           lcdDurumu={lcdDurumlari[b.id]}
-          servoAcisi={servoAcilari[b.id]}
+          servoAcisi={servoAcilari[b.id] ?? (b.tur === 'servo' ? (b.deger ?? null) : null)}
           buzzerDurumu={buzzerDurumlari[b.id]}
           onButonBasla={() => onButonBasla(b.id)}
           onButonBirak={() => onButonBirak(b.id)}

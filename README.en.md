@@ -159,6 +159,8 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 
 - **Board** tab in the right panel: shows the selected board with its pins; add LED, button, relay, buzzer, potentiometer, LDR, SG90 servo, RGB LED, HC-SR04 and 16×2 LCD (up to 12 components)
 - **Start** compiles the code with `arduino-cli` and runs real AVR simulation of the ATmega328P using `avr8js` (16 MHz)
+- **STM32F407 (ST-Link):** an STM32F405/407 target behind an ST-Link V2 is detected; **Use as STM32F407** selects the Generic F4 (`BLACK_F407VG`) board and the `stlink` port, compiles with STM32duino and uploads via `st-flash`; 82-GPIO visual simulation board; on-board 4 fixed LEDs (PD12–PD15) and B1/B2 buttons (PA0/NRST); timed `delay` patterns (police flasher) play in simulation; the ST-Link Reset button resets the live board and the simulation together; **Demos → Demo_Flasor** is available in the Examples menu; pin capabilities (ADC/DAC/PWM/I2C/SPI/UART), IN/OUT + digital/analog/PWM mode and component–pin constraints (potentiometer ADC only, servo PWM only)
+- **USB device detection:** Programmers/debuggers that do not create a serial port (ST-Link V2/V3, J-Link, CMSIS-DAP, USBasp) are identified via USB VID/PID (Linux); the top bar shows the device name, type and USB path; the target MCU and Cortex core behind an ST-Link (e.g. STM32F405/407 · Cortex-M4F) are read via `st-info` and shown on the same bar (`stlink` package required)
 - **Arduino Mega 2560:** CH340 clone boards can be identified from the bootloader signature with **Identify board** in the top bar; 70-pin visual board, board features and LED/button/relay/buzzer visual test; buttons can behave as **momentary** (active while held) or **latching** (toggle on each press); compile/upload/Serial Monitor work with Mega 2560
 - Holding a button changes the input pin; LED/relay/buzzer/servo/LCD outputs come alive according to the code; `analogRead`, `Servo`, `LiquidCrystal`, `tone`, `pulseIn` and PWM work
 - **Serial Monitor (simulation)** in the panel: shows `Serial.print/println` output, reads the baud rate from the sketch and sends text to the Arduino (`Serial.available`/`Serial.read`)
@@ -167,6 +169,8 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 - Pins used by the code are marked with an amber ring; button wiring can be switched between GND (INPUT_PULLUP) and VCC
 - Connections are kept **per board type** in local storage (separate keys for Arduino Uno, ESP32 and Deneyap; shared by all sketches on the same board); supported boards: Arduino Uno (real AVR simulation), ESP32 DevKit and Deneyap Mini v2 (visual pin test; firmware is not executed, simple `digitalRead/digitalWrite` rules are applied)
 - Arduino Mega 2560 — automatic detection (bootloader signature), board features and visual test guide (Turkish): [`docs/mega-2560.md`](docs/mega-2560.md)
+- USB device detection (ST-Link V2 and programmers, Turkish): [`docs/usb-tanima.md`](docs/usb-tanima.md)
+- STM32F407 — programming via ST-Link, STM32duino compile/upload and visual simulation (Turkish): [`docs/stm32-f407.md`](docs/stm32-f407.md)
 - Detailed notes, design decisions and limits: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) · Arduino issues and serial port research: [`docs/arduino-arastirma.md`](docs/arduino-arastirma.md) · simulator models: [`docs/simulasyon-modelleri.md`](docs/simulasyon-modelleri.md)
 
 ### 🌍 Language support

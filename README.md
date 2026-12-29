@@ -159,6 +159,8 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 
 - Sağ panelde **Kart** sekmesi: seçili kart pinleriyle görünür; LED, buton, röle, buzzer, potansiyometre, LDR, servo SG90, RGB LED, HC-SR04 ve 16×2 LCD eklenebilir (en fazla 12 bileşen)
 - **Başlat** kodu `arduino-cli` ile derler ve `avr8js` ile ATmega328P üzerinde gerçek AVR simülasyonu çalıştırır (16 MHz)
+- **STM32F407 (ST-Link):** ST-Link V2'ye bağlı STM32F405/407 hedefi tanınır; **STM32F407 olarak kullan** ile Generic F4 (`BLACK_F407VG`) kartı ve `stlink` portu seçilir, STM32duino ile derlenip `st-flash` ile yüklenir; 82 GPIO görsel simülasyon kartı; kart üstü 4 sabit LED (PD12–PD15) ve B1/B2 butonları (PA0/NRST); `delay` içeren zamanlı desenler (polis flaşörü) simülasyonda oynatılır; ST-Link Reset düğmesi canlı kartı ve simülasyonu birlikte resetler; Örnekler menüsünde **Demolar → Demo_Flasor** hazır; pin yetenekleri (ADC/DAC/PWM/I2C/SPI/UART), IN/OUT + dijital/analog/PWM modu ve bileşen–pin kısıtları (potansiyometre yalnız ADC, servo yalnız PWM)
+- **USB cihaz tanıma:** ST-Link V2/V3, J-Link, CMSIS-DAP, USBasp gibi seri port oluşturmayan programlayıcı/debugger'lar USB VID/PID ile tanınır (Linux); üst şeritte cihaz adı, türü ve USB yolu gösterilir; ST-Link'e bağlı hedef MCU ve Cortex çekirdeği (ör. STM32F405/407 · Cortex-M4F) `st-info` ile okunup aynı şeritte gösterilir (`stlink` paketi gerekir)
 - **Arduino Mega 2560:** CH340 klon kartlar üst çubuktaki **Kartı tanı** düğmesiyle bootloader imzasından tanınır; 70 pinli görsel kart, kart özellikleri ve LED/buton/röle/buzzer görsel testi; butonlarda **anlık** (basılı tutunca aktif) ve **mandallı** (her basışta aç/kapa) davranış seçilebilir; derleme/yükleme/Seri Monitör Mega 2560 ile çalışır
 - Butona basılı tutunca giriş pini değişir; LED/röle/buzzer/servo/LCD çıkışları koda göre canlanır; `analogRead`, `Servo`, `LiquidCrystal`, `tone`, `pulseIn` ve PWM çalışır
 - Panelde **Seri Monitör (simülasyon)**: `Serial.print/println` çıktısını gösterir, baud hızını koddan okur, Arduino'ya metin gönderir (`Serial.available`/`Serial.read`)
@@ -167,6 +169,8 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 - Kodda kullanılan pinler turuncu çerçeveyle işaretlenir; buton bağlantısı GND (INPUT_PULLUP) veya VCC olarak değiştirilebilir
 - Bağlantılar **kart türüne göre** tarayıcıda saklanır (Arduino Uno, ESP32 ve Deneyap için ayrı anahtarlar; aynı kartın tüm sketch'lerinde ortaktır); desteklenen kartlar: Arduino Uno (gerçek AVR simülasyonu), ESP32 DevKit ve Deneyap Mini v2 (görsel pin testi; firmware çalıştırılmaz, basit `digitalRead/digitalWrite` kuralları uygulanır)
 - Arduino Mega 2560 — bootloader imzasıyla kart tanıma, kart özellikleri ve görsel test rehberi: [`docs/mega-2560.md`](docs/mega-2560.md)
+- USB cihaz tanıma (ST-Link V2 ve programlayıcılar): [`docs/usb-tanima.md`](docs/usb-tanima.md)
+- STM32F407 — ST-Link ile programlama, STM32duino derleme/yükleme ve görsel simülasyon: [`docs/stm32-f407.md`](docs/stm32-f407.md)
 - Ayrıntılı açıklama, tasarım notları ve sınırlar: [`docs/kart-simulasyonu.md`](docs/kart-simulasyonu.md) · Arduino sorunları ve seri port araştırması: [`docs/arduino-arastirma.md`](docs/arduino-arastirma.md) · simülatör modelleri: [`docs/simulasyon-modelleri.md`](docs/simulasyon-modelleri.md)
 
 ### 🌍 Dil desteği

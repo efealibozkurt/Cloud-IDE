@@ -1,4 +1,6 @@
 import { ChildProcess, execFile, spawn } from 'child_process'
+import { stm32Mi } from '@shared/stm32'
+import { UYGULAMA_DEMOLARI } from '@shared/demolar'
 import { existsSync, type Dirent } from 'fs'
 import { access, copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
@@ -574,6 +576,17 @@ export class ArduinoCliService {
    * Mega 2560 STK500v2 ("wiring") kullanır; CH340 klonlarında kart modeli USB'den
    * anlaşılamadığı için bu yolla ATmega2560 olduğu doğrulanır.
    */
+  /** ST-Link üzerinden hedef MCU'yu resetler (st-flash reset) */
+  async resetTarget(): Promise<{ basarili: boolean; mesaj?: string }> {
+    try {
+      const { stdout, stderr } = await execFileBekle('st-flash', ['reset'], 8000)
+      const log = ansiTemizle([stdout, stderr].filter(Boolean).join('\n'))
+      return { basarili: true, mesaj: log }
+    } catch (hata) {
+      return { basarili: false, mesaj: hata instanceof Error ? hata.message : String(hata) }
+    }
+  }
+
   async probeBoard(port: string): Promise<KartTanimaSonucu | null> {
     const avrdude = await this.avrdudeBul()
     if (!avrdude) return null
@@ -935,6 +948,29 @@ export class ArduinoCliService {
   async listExamples(): Promise<ExampleGroup[]> {
     const gruplar: ExampleGroup[] = []
 
+    // Uygulama demoları (ör. Demo_Flasor): kullanıcı verisi altına yazılır, düzenlenmiş dosya ezilmez
+    const demoOrnekleri: ExampleItem[] = []
+    for (const demo of UYGULAMA_DEMOLARI) {
+      try {
+        const klasor = join(this.userDataDir, 'demolar', demo.ad)
+        await mkdir(klasor, { recursive: true })
+        const dosya = join(klasor, `${demo.ad}.ino`)
+        if (!existsSync(dosya)) await writeFile(dosya, demo.icerik, 'utf8')
+        demoOrnekleri.push({
+          name: demo.ad,
+          folderPath: klasor,
+          fqbn: demo.fqbn,
+          boardOptions: demo.boardOptions,
+          aciklama: demo.aciklama
+        })
+      } catch {
+        // Demo hazırlanamazsa atla
+      }
+    }
+    if (demoOrnekleri.length > 0) {
+      gruplar.push({ ownerName: 'Cloud IDE', source: 'demo', examples: demoOrnekleri })
+    }
+
     const kutuphaneler = await this.listLibraries()
     const kutuphaneOrnekleri = await Promise.all(kutuphaneler.map((lib) => kutuphaneOrnekleriniTara(lib.installDir)))
     kutuphaneler.forEach((lib, i) => {
@@ -971,9 +1007,56 @@ export class ArduinoCliService {
   ): Promise<CompileResult> {
     const etkin = await this.etkinFqbn(fqbn)
     if (etkin.not) onLog?.(etkin.not)
-    const sonuc = await this.compileOnarimli(sketchPath, etkin.fqbn, operationId, onLog, outputDir)
+    // STM32'de .bin çıktısı st-flash ile yüklenmek üzere kalıcı bir dizine yazılır
+    const stm32Dizini = stm32Mi(etkin.fqbn)
+      ? (outputDir ?? this.stm32DerlemeDizini(sketchPath) ?? undefined)
+      : undefined
+    if (stm32Dizini) await mkdir(stm32Dizini, { recursive: true }).catch(() => {})
+    const sonuc = await this.compileOnarimli(sketchPath, etkin.fqbn, operationId, onLog, stm32Dizini)
     if (sonuc.success) this.sonDerleme = derlemeAraclari(sonuc.log)
     return etkin.not ? { ...sonuc, log: `${etkin.not}\n${sonuc.log}` } : sonuc
+  }
+
+  /** STM32 derleme çıktılarının (.bin/.elf) kalıcı dizini */
+  private stm32DerlemeDizini(sketchPath: string): string | null {
+    return this.ortam ? join(this.ortam.dataDir, 'stm32-derleme', basename(sketchPath)) : null
+  }
+
+  /** STM32 .bin dosyasını ST-Link (st-flash) ile hedefe yazar */
+  private async stm32Yukle(
+    sketchPath: string,
+    operationId: string,
+    onLog?: (satir: string) => void
+  ): Promise<UploadResult> {
+    const dizin = this.stm32DerlemeDizini(sketchPath)
+    if (!dizin) return { success: false, log: 'STM32 derleme dizini hazır değil.', topLevelError: 'STM32 derleme dizini hazır değil.' }
+    let dosyalar: string[]
+    try {
+      dosyalar = await readdir(dizin)
+    } catch {
+      return { success: false, log: `${dizin} okunamadı.`, topLevelError: 'Derlenmiş çıktı bulunamadı; önce Derle düğmesine basın.' }
+    }
+    const binAdi = dosyalar.find((f) => f.endsWith('.ino.bin')) ?? dosyalar.find((f) => f.endsWith('.bin'))
+    if (!binAdi) return { success: false, log: 'Derlenmiş .bin dosyası yok.', topLevelError: 'Derlenmiş .bin bulunamadı; önce Derle düğmesine basın.' }
+    const binYolu = join(dizin, binAdi)
+    try {
+      const { stdout, stderr, kod } = await this.surecIzle('st-flash', ['--reset', 'write', binYolu, '0x08000000'], operationId, onLog)
+      const log = ansiTemizle([stdout, stderr].filter(Boolean).join('\n'))
+      if (kod === 0) return { success: true, log }
+      return {
+        success: false,
+        log,
+        topLevelError: ilkSatir(stderr) || ilkSatir(stdout) || 'st-flash yüklemesi başarısız oldu'
+      }
+    } catch (hata) {
+      if (hata instanceof OperationCancelledError) throw hata
+      const mesaj = hata instanceof Error ? hata.message : String(hata)
+      return {
+        success: false,
+        log: `st-flash çalıştırılamadı: ${mesaj}`,
+        topLevelError: 'st-flash çalıştırılamadı; Fedora’da `sudo dnf install stlink` kurulu olmalı.'
+      }
+    }
   }
 
   /** Test programını uygulama verisi altında bir sketch olarak yazar ve klasörünü döndürür */
@@ -1078,6 +1161,7 @@ export class ArduinoCliService {
     onLog?: (satir: string) => void
   ): Promise<UploadResult> {
     const etkin = await this.etkinFqbn(fqbn)
+    if (stm32Mi(etkin.fqbn)) return this.stm32Yukle(sketchPath, operationId, onLog)
     const { stdout, stderr, kod } = await this.calistirVeIzle(
       ['upload', '-p', port, '--fqbn', etkin.fqbn, sketchPath, '--verbose'],
       operationId,

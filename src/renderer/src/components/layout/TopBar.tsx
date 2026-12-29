@@ -1,10 +1,11 @@
 import AracMenusu from '../tools/AracMenusu'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AppWindow, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, CircuitBoard, Compass, MessageSquareText, Moon, MoreHorizontal, RefreshCw, Settings, Sun, TerminalSquare, Usb, Wifi, Search } from 'lucide-react'
+import { AppWindow, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, CircuitBoard, Compass, MessageSquareText, Moon, MoreHorizontal, Power, RefreshCw, Settings, Sun, TerminalSquare, Usb, Wifi, Search } from 'lucide-react'
 import { BAUD_RATES, type BaudRate } from '@shared/types'
 import { tumKartlariDuzlestir, useAppState } from '../../state/AppStateContext'
 import { useYardim } from '../../state/HelpContext'
+import { useToast } from '../../state/ToastContext'
 import CloudAiDugmesi from './CloudAiDugmesi'
 import KartAyarlari from '../boards/KartAyarlari'
 import GuncellemeDugmesi from './GuncellemeDugmesi'
@@ -66,6 +67,8 @@ function TopBar({
     setActiveSketch
   } = useAppState()
   const { platforms, ports, busy, selectedFqbn, selectedPort, selectedBaud, status } = state.arduinoCli
+  const { toastGoster } = useToast()
+  const stm32Kart = Boolean(selectedFqbn && /^STMicroelectronics:stm32:/i.test(selectedFqbn))
   const editorTheme = state.settings?.editorTheme
   const isLight = acikTemaMi(editorTheme)
 
@@ -342,6 +345,32 @@ function TopBar({
           >
             <Usb className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           </button>
+          {stm32Kart && (
+            <button
+              type="button"
+              onClick={() => {
+                void window.api.arduinoCli
+                  .resetTarget()
+                  .then((sonuc) => {
+                    window.dispatchEvent(new Event('cloudide:kart-reset'))
+                    toastGoster(
+                      sonuc.basarili ? t('Kart resetlendi.') : t('Kart resetlenemedi (ST-Link bağlı mı?).'),
+                      sonuc.basarili ? 'bilgi' : 'hata'
+                    )
+                  })
+                  .catch(() => {
+                    window.dispatchEvent(new Event('cloudide:kart-reset'))
+                    toastGoster(t('Kart resetlenemedi (ST-Link bağlı mı?).'), 'hata')
+                  })
+              }}
+              disabled={busy}
+              title={t('Canlı kartı ve simülasyonu resetle (ST-Link)')}
+              aria-label={t('Kartı resetle')}
+              className="hidden h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:enabled:bg-hover hover:enabled:text-ink disabled:cursor-not-allowed disabled:opacity-40 min-[1180px]:flex"
+            >
+              <Power className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         <span role="separator" aria-orientation="vertical" className="mx-0.5 hidden h-4 w-px shrink-0 bg-hairline min-[960px]:block" />

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react'
 import { motion } from 'motion/react'
-import { BookOpen, ChevronRight, Cpu, Search } from 'lucide-react'
-import type { ExampleGroup } from '@shared/types'
+import { BookOpen, ChevronRight, Cpu, Search, Sparkles } from 'lucide-react'
+import type { ExampleGroup, ExampleItem } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
 import { useT } from '../../i18n'
 import { cn } from '../../utils/cn'
@@ -15,7 +15,7 @@ interface ExamplesMenuProps {
  */
 function ExamplesMenu({ onClose }: ExamplesMenuProps): ReactElement {
   const t = useT()
-  const { openExample } = useAppState()
+  const { openExample, selectFqbn, setBoardOption } = useAppState()
   const [gruplar, setGruplar] = useState<ExampleGroup[] | null>(null)
   const [hata, setHata] = useState<string | null>(null)
   const [arama, setArama] = useState('')
@@ -49,12 +49,19 @@ function ExamplesMenu({ onClose }: ExamplesMenuProps): ReactElement {
       .filter((g) => g.examples.length > 0)
   }, [gruplar, arama])
 
+  const demoGruplari = filtrelenmis.filter((g) => g.source === 'demo')
   const kutuphaneGruplari = filtrelenmis.filter((g) => g.source === 'library')
   const cekirdekGruplari = filtrelenmis.filter((g) => g.source === 'core')
   const aramaAktif = arama.trim().length > 0
 
-  const secildi = (folderPath: string, name: string): void => {
-    void openExample(folderPath, name)
+  const secildi = (ornek: ExampleItem): void => {
+    void openExample(ornek.folderPath, ornek.name)
+    if (ornek.fqbn) {
+      selectFqbn(ornek.fqbn)
+      for (const [anahtar, deger] of Object.entries(ornek.boardOptions ?? {})) {
+        void setBoardOption(ornek.fqbn, anahtar, deger)
+      }
+    }
     onClose()
   }
 
@@ -93,6 +100,17 @@ function ExamplesMenu({ onClose }: ExamplesMenuProps): ReactElement {
             {aramaAktif ? t('Eşleşen örnek yok') : t('Kurulu kütüphane/kart örneği yok')}
           </div>
         )}
+        {demoGruplari.length > 0 && (
+          <div className="mb-1.5">
+            <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-ink-muted">
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              {t('Demolar')}
+            </div>
+            {demoGruplari.map((g) => (
+              <ExampleGroupItem key={`demo-${g.ownerName}`} grup={g} zorlaAcik={aramaAktif} onSelect={secildi} />
+            ))}
+          </div>
+        )}
         {kutuphaneGruplari.length > 0 && (
           <div className="mb-1.5">
             <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-ink-muted">
@@ -128,7 +146,7 @@ function ExamplesMenu({ onClose }: ExamplesMenuProps): ReactElement {
 interface ExampleGroupItemProps {
   grup: ExampleGroup
   zorlaAcik: boolean
-  onSelect: (folderPath: string, name: string) => void
+  onSelect: (ornek: ExampleItem) => void
 }
 
 function ExampleGroupItem({ grup, zorlaAcik, onSelect }: ExampleGroupItemProps): ReactElement {
@@ -155,8 +173,8 @@ function ExampleGroupItem({ grup, zorlaAcik, onSelect }: ExampleGroupItemProps):
               key={o.folderPath}
               type="button"
               role="menuitem"
-              onClick={() => onSelect(o.folderPath, o.name)}
-              title={o.name}
+              onClick={() => onSelect(o)}
+              title={o.aciklama ?? o.name}
               className="block w-full truncate rounded-control px-2 py-1 text-left text-ink-muted transition-colors hover:bg-hover hover:text-ink"
             >
               {o.name}

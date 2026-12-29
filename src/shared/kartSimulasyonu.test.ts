@@ -14,10 +14,12 @@ import {
   kartPinKonumlari,
   koddaKullanilanPinler,
   kuralCikislariHesapla,
+  bilesenPinUygunMu,
   simulasyonKartTuru,
   simulasyonYuksekligi,
   varsayilanBilesenPinleri,
   yeniBilesen,
+  zamanliDeseniCikar,
   type SimBilesen
 } from './kartSimulasyonu'
 
@@ -328,5 +330,112 @@ describe('bağlantı şemasındaki pin yerleri', () => {
       for (const ad of ['GND', '5V', '3.3V']) expect(kartPinKonumlari(tanim, ad).length).toBeGreaterThan(0)
     }
     expect(kartPinKonumlari(uno, 'Harici kaynak')).toEqual([])
+  })
+})
+
+describe('STM32F407 / pin modları', () => {
+  it('koşulsuz digitalWrite çağrıları çıkışları koddaki gibi HIGH yapar (reset sonrası da)', () => {
+    const tanim = kartSimulasyonuTanimla('STMicroelectronics:stm32:GenF4:pnum=BLACK_F407VG')!
+    const kod = `void setup() {
+  pinMode(PD12, OUTPUT);
+  pinMode(PD13, OUTPUT);
+}
+void loop() {
+  digitalWrite(PD12, HIGH);
+  digitalWrite(PD13, HIGH);
+}`
+    const kurallar = basitKurallariCikar(kod, tanim)
+    expect(kurallar.some((k) => k.kosulsuz)).toBe(true)
+    expect(kuralCikislariHesapla(kurallar, {})).toEqual({ PD12: true, PD13: true })
+  })
+
+  it('if bloğu içindeki digitalWrite koşulsuz sayılmaz; dışındaki sayılır', () => {
+    const tanim = kartSimulasyonuTanimla('STMicroelectronics:stm32:GenF4:pnum=BLACK_F407VG')!
+    const kod = `void loop() {
+  if (digitalRead(PA0) == HIGH) { digitalWrite(PD12, HIGH); }
+  digitalWrite(PD13, HIGH);
+}`
+    const kurallar = basitKurallariCikar(kod, tanim)
+    expect(kurallar.filter((k) => k.kosulsuz)).toHaveLength(1)
+    expect(kuralCikislariHesapla(kurallar, { PA0: false })).toEqual({ PD12: false, PD13: true })
+    expect(kuralCikislariHesapla(kurallar, { PA0: true })).toEqual({ PD12: true, PD13: true })
+  })
+
+  it('loop içindeki digitalWrite + delay polis flaşörü desenine dönüşür', () => {
+    const tanim = kartSimulasyonuTanimla('STMicroelectronics:stm32:GenF4:pnum=BLACK_F407VG')!
+    const kod = `void setup() {
+  pinMode(PD14, OUTPUT);
+  pinMode(PD15, OUTPUT);
+}
+void loop() {
+  digitalWrite(PD14, HIGH);
+  digitalWrite(PD15, LOW);
+  delay(120);
+  digitalWrite(PD14, LOW);
+  digitalWrite(PD15, LOW);
+  delay(60);
+  digitalWrite(PD14, LOW);
+  digitalWrite(PD15, HIGH);
+  delay(120);
+  digitalWrite(PD14, LOW);
+  digitalWrite(PD15, LOW);
+  delay(180);
+}`
+    const desen = zamanliDeseniCikar(kod, tanim)
+    expect(desen).not.toBeNull()
+    expect(desen!.adimlar).toHaveLength(4)
+    expect(desen!.adimlar[0]).toEqual({
+      yazimlar: [
+        { pin: 'PD14', seviye: 'HIGH' },
+        { pin: 'PD15', seviye: 'LOW' }
+      ],
+      gecikmeMs: 120
+    })
+    expect(desen!.adimlar[2].yazimlar).toContainEqual({ pin: 'PD15', seviye: 'HIGH' })
+    expect(desen!.toplamMs).toBe(480)
+    expect(zamanliDeseniCikar('void loop() { digitalWrite(PD14, HIGH); }', tanim)).toBeNull()
+  })
+
+  it('STM32 pin uygunluğu: potansiyometre ADC, servo PWM, LED OUT dijital, buton IN dijital', () => {
+    const tanim = kartSimulasyonuTanimla('STMicroelectronics:stm32:GenF4:pnum=BLACK_F407VG')!
+    const pa5 = tanim.pinler.find((p) => p.id === 'PA5')!
+    const pc13 = tanim.pinler.find((p) => p.id === 'PC13')!
+    expect(pa5.ozellikler).toContain('dac')
+    expect(bilesenPinUygunMu('potansiyometre', pa5, { yon: 'in', sinyali: 'analog' })).toBeNull()
+    expect(bilesenPinUygunMu('potansiyometre', pc13, { yon: 'in', sinyali: 'analog' })).not.toBeNull()
+    expect(bilesenPinUygunMu('servo', pa5, { yon: 'out', sinyali: 'pwm' })).toBeNull()
+    expect(bilesenPinUygunMu('servo', pc13, { yon: 'out', sinyali: 'pwm' })).not.toBeNull()
+    expect(bilesenPinUygunMu('led', pa5, { yon: 'out', sinyali: 'dijital' })).toBeNull()
+    expect(bilesenPinUygunMu('led', pa5, { yon: 'in', sinyali: 'dijital' })).not.toBeNull()
+    expect(bilesenPinUygunMu('buton', pa5, { yon: 'in', sinyali: 'dijital' })).toBeNull()
+    expect(bilesenPinUygunMu('buton', pa5, { yon: 'out', sinyali: 'dijital' })).not.toBeNull()
+  })
+
+  it('STM32F407 tanımı 82 pini, görsel motoru ve 4 bileşeni içerir', () => {
+    expect(simulasyonKartTuru('STMicroelectronics:stm32:GenF4')).toBe('stm32f407')
+    expect(simulasyonKartTuru('STMicroelectronics:stm32:DiscoF407VG')).toBe('stm32f407')
+    const tanim = kartSimulasyonuTanimla('STMicroelectronics:stm32:GenF4:pnum=BLACK_F407VG')!
+    expect(tanim).not.toBeNull()
+    expect(tanim.tur).toBe('stm32f407')
+    expect(tanim.ad).toBe('STM32F407')
+    expect(tanim.motor).toBe('gorsel')
+    expect(tanim.pinler).toHaveLength(82)
+    const pa5 = tanim.pinler.find((p) => p.id === 'PA5')!
+    expect(pa5).toBeDefined()
+    expect(pa5.x).toBe(46)
+    expect(pa5.y).toBe(116 + 5 * 17)
+    expect(tanim.pinler.find((p) => p.id === 'PB0')!.y).toBe(116 + 16 * 17)
+    expect(tanim.pinler.find((p) => p.id === 'PD12')!.x).toBe(374)
+    expect(tanim.pinler.find((p) => p.id === 'PE0')!.y).toBe(672)
+    expect(tanim.pinler.find((p) => p.id === 'PH1')!.y).toBe(724)
+    expect(desteklenenBilesenler(tanim)).toEqual(['led', 'buton', 'role', 'buzzer', 'potansiyometre', 'servo'])
+    const kullanilan = koddaKullanilanPinler(
+      'pinMode(PA5, OUTPUT); digitalWrite(PA5, HIGH); if (digitalRead(PC13) == LOW) digitalWrite(PB0, HIGH); analogRead(PA0);',
+      tanim
+    )
+    expect(kullanilan.has('PA5')).toBe(true)
+    expect(kullanilan.has('PC13')).toBe(true)
+    expect(kullanilan.has('PB0')).toBe(true)
+    expect(kullanilan.has('PA0')).toBe(true)
   })
 })

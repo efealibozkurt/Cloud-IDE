@@ -51,6 +51,7 @@ const arduinoCli: ArduinoCliAPI = {
   listPorts: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listPorts),
   listAllBoards: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listAllBoards),
   probeBoard: (port) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.probeBoard, port),
+  resetTarget: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.resetTarget),
   listLibraries: (force) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listLibraries, force),
   getLibrarySymbols: (force) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.getLibrarySymbols, force),
   searchLibraries: (query) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.searchLibraries, query),
@@ -107,6 +108,8 @@ const sketch: SketchAPI = {
 
 const serial: SerialAPI = {
   listPorts: () => ipcRenderer.invoke(IPC_CHANNELS.serial.listPorts),
+  listUsbDevices: () => ipcRenderer.invoke(IPC_CHANNELS.serial.listUsbDevices),
+  stlinkHedef: () => ipcRenderer.invoke(IPC_CHANNELS.serial.stlinkHedef),
   open: (port, baud) => ipcRenderer.invoke(IPC_CHANNELS.serial.open, port, baud),
   close: (port) => ipcRenderer.invoke(IPC_CHANNELS.serial.close, port),
   write: (data, lineEnding, port) => ipcRenderer.invoke(IPC_CHANNELS.serial.write, data, lineEnding, port),

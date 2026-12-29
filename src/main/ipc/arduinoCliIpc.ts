@@ -127,6 +127,9 @@ export function arduinoCliIpcKaydet(
     }
     return mesgulKoruyarakCalistir(e.sender, () => deviceLock.runUpload(port, () => service.probeBoard(port)))
   })
+  ipcMain.handle(C.resetTarget, (e) =>
+    mesgulKoruyarakCalistir(e.sender, () => deviceLock.runExclusive(() => service.resetTarget()))
+  )
 
   ipcMain.handle(C.listLibraries, (_e, force?: boolean) => service.listLibraries(force))
   ipcMain.handle(C.getLibrarySymbols, (_e, force?: unknown) =>

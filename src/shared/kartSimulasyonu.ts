@@ -6,10 +6,11 @@ import { yorumlariTemizle } from './pinCheck'
  * Saf veri ve kurallar burada tutulur; çizim ve simülasyon renderer tarafındadır.
  */
 
-export type SimulasyonKartTuru = 'uno' | 'mega' | 'esp32' | 'deneyap-mini-v2'
+export type SimulasyonKartTuru = 'uno' | 'mega' | 'stm32f407' | 'esp32' | 'deneyap-mini-v2'
 
 export const TEMEL_BILESEN_TURLERI = ['led', 'buton', 'role'] as const
 export const MEGA_BILESEN_TURLERI = ['led', 'buton', 'role', 'buzzer'] as const
+export const STM32_BILESEN_TURLERI = ['led', 'buton', 'role', 'buzzer', 'potansiyometre', 'servo'] as const
 export const BILESEN_TURLERI = [
   'led',
   'buton',
@@ -201,6 +202,7 @@ export const BILESEN_VARSAYILAN_PINLERI: Partial<Record<BilesenTuru, Record<stri
 /** Kartın motoruna göre panelde sunulan bileşenler */
 export function desteklenenBilesenler(tanim: KartSimulasyonTanimı): readonly BilesenTuru[] {
   if (tanim.motor === 'avr') return BILESEN_TURLERI
+  if (tanim.tur === 'stm32f407') return STM32_BILESEN_TURLERI
   if (tanim.tur === 'mega') return MEGA_BILESEN_TURLERI
   return TEMEL_BILESEN_TURLERI
 }
@@ -237,7 +239,58 @@ export function analogGirisleri(bilesenler: readonly SimBilesen[]): Array<{ kana
 
 export function bilesenDegerAraligi(tur: BilesenTuru): { min: number; max: number; varsayilan: number; birim: string } | null {
   if (tur === 'potansiyometre' || tur === 'ldr') return { min: 0, max: 100, varsayilan: 50, birim: '%' }
+  if (tur === 'servo') return { min: 0, max: 180, varsayilan: 90, birim: '°' }
   if (tur === 'hc-sr04') return { min: 2, max: 400, varsayilan: 100, birim: 'cm' }
+  return null
+}
+
+// ── Pin modu (IN/OUT · dijital/analog/PWM) ve bileşen–pin uygunluğu ──
+export type PinYonu = 'in' | 'out'
+export type PinSinyali = 'dijital' | 'analog' | 'pwm'
+
+export interface PinModu {
+  yon: PinYonu
+  sinyali: PinSinyali
+}
+
+export const VARSAYILAN_PIN_MODU: PinModu = { yon: 'out', sinyali: 'dijital' }
+
+/** Bir bileşen eklendiğinde pinin otomatik alacağı mod */
+export function bilesenVarsayilanModu(tur: BilesenTuru): PinModu {
+  if (tur === 'potansiyometre' || tur === 'ldr') return { yon: 'in', sinyali: 'analog' }
+  if (tur === 'servo') return { yon: 'out', sinyali: 'pwm' }
+  if (tur === 'buton') return { yon: 'in', sinyali: 'dijital' }
+  return { yon: 'out', sinyali: 'dijital' }
+}
+
+/**
+ * Bileşenin pini ve pin modu bu bileşen için uygun mu? Uygun değilse
+ * kullanıcıya gösterilecek açıklamayı, uygunsa null döner.
+ */
+export function bilesenPinUygunMu(
+  tur: BilesenTuru,
+  pin: { ozellikler: readonly string[] },
+  mod: PinModu
+): string | null {
+  const oz = pin.ozellikler
+  if (tur === 'potansiyometre' || tur === 'ldr') {
+    if (!oz.includes('adc')) return 'Potansiyometre yalnız ADC girişli pinlere bağlanır (PA0–PA7, PB0–PB1, PC0–PC5).'
+    if (mod.yon !== 'in' || mod.sinyali !== 'analog') return 'Potansiyometre için pin IN · Analog (ADC) olmalı.'
+    return null
+  }
+  if (tur === 'servo') {
+    if (!oz.includes('pwm')) return 'Servo SG90 yalnız PWM çıkışlı pinlere bağlanır.'
+    if (mod.yon !== 'out' || mod.sinyali !== 'pwm') return 'Servo SG90 için pin OUT · PWM olmalı.'
+    return null
+  }
+  if (tur === 'buton') {
+    if (mod.yon !== 'in' || mod.sinyali !== 'dijital') return 'Buton için pin IN · Dijital olmalı.'
+    return null
+  }
+  if (tur === 'led' || tur === 'role' || tur === 'buzzer') {
+    if (mod.yon !== 'out' || mod.sinyali !== 'dijital') return `${BILESEN_ADLARI[tur]} için pin OUT · Dijital olmalı.`
+    return null
+  }
   return null
 }
 
@@ -406,6 +459,27 @@ function deneyapKonumu(id: string): { x: number; y: number } | null {
   return ustte ? yerlestir(...ustte) : null
 }
 
+const STM32_PIN_Y_BAS = 116
+const STM32_PIN_ADIM = 17
+const STM32_BOARD = { x: 56, y: 52, w: 308, h: 748 }
+const STM32_BILESEN_BASLANGICI = 824
+
+/** STM32F407 LQFP100 pin yerleşimi: PA/PB sol sütun, PC/PD sağ sütun, PE/PH altta */
+function stm32Konumu(id: string): { x: number; y: number } | null {
+  const m = /^(PA|PB|PC|PD|PE|PH)(\d+)$/.exec(id)
+  if (!m) return null
+  const port = m[1]
+  const n = Number(m[2])
+  if (port === 'PA' && n <= 15) return { x: 46, y: STM32_PIN_Y_BAS + n * STM32_PIN_ADIM }
+  if (port === 'PB' && n <= 15) return { x: 46, y: STM32_PIN_Y_BAS + (16 + n) * STM32_PIN_ADIM }
+  if (port === 'PC' && n <= 15) return { x: 374, y: STM32_PIN_Y_BAS + n * STM32_PIN_ADIM }
+  if (port === 'PD' && n <= 15) return { x: 374, y: STM32_PIN_Y_BAS + (16 + n) * STM32_PIN_ADIM }
+  if (port === 'PE' && n <= 15) return { x: 86 + (n % 8) * 36, y: 672 + Math.floor(n / 8) * 26 }
+  if (port === 'PH' && n <= 1) return { x: 86 + n * 36, y: 724 }
+  return null
+}
+
+
 /** Mega çizimi (@wokwi/elements, 388×192 px) */
 const MEGA_BOARD = { x: 15, y: 40, w: 390, h: 193 }
 const MEGA_BILESEN_BASLANGICI = 290
@@ -444,6 +518,7 @@ export function simulasyonKartTuru(fqbn: string | null | undefined): SimulasyonK
   const f = fqbn.trim().toLowerCase()
   if (/^arduino:avr:uno(:|$)/.test(f)) return 'uno'
   if (/^arduino:avr:mega(?:adk)?(:|$)/.test(f)) return 'mega'
+  if (/^stmicroelectronics:stm32:(genf4|discof407vg)(:|$)/.test(f)) return 'stm32f407'
   if (/^deneyap:esp32:deneyapminiv2(:|$)/.test(f)) return 'deneyap-mini-v2'
   const parca = f.split(':')
   if (parca[0] === 'esp32' && parca[1] === 'esp32' && !/(s2|s3|c2|c3|c5|c6|h2|p4)/.test(parca[2] ?? '')) {
@@ -497,6 +572,28 @@ export function kartSimulasyonuTanimla(fqbn: string | null | undefined): KartSim
       genislik: SIMULASYON_GENISLIGI,
       bilesenBaslangici: MEGA_BILESEN_BASLANGICI,
       board: MEGA_BOARD,
+      pinler
+    }
+  }
+  if (tur === 'stm32f407') {
+    const harita = pinHaritasi(fqbn)
+    if (!harita) return null
+    const pinler: SimulasyonPini[] = []
+    for (const grup of harita.gruplar) {
+      for (const p of grup.pinler) {
+        const konum = stm32Konumu(p.etiket)
+        if (!konum) continue
+        pinler.push({ ...p, id: p.etiket, x: konum.x, y: konum.y })
+      }
+    }
+    return {
+      tur: 'stm32f407',
+      ad: 'STM32F407',
+      fqbn,
+      motor: 'gorsel',
+      genislik: SIMULASYON_GENISLIGI,
+      bilesenBaslangici: STM32_BILESEN_BASLANGICI,
+      board: STM32_BOARD,
       pinler
     }
   }
@@ -685,6 +782,8 @@ export interface BasitKural {
   esitMi: boolean
   evetYazimlar: Array<{ pin: string; seviye: 'HIGH' | 'LOW' }>
   hayirYazimlar: Array<{ pin: string; seviye: 'HIGH' | 'LOW' }>
+  /** if/else dışında her zaman uygulanan digitalWrite (ör. loop içinde digitalWrite(LED, HIGH)) */
+  kosulsuz?: boolean
 }
 
 const ESP32_TAKMA_ADLAR: Record<string, string> = {
@@ -776,6 +875,7 @@ export function basitKurallariCikar(kod: string, tanim: KartSimulasyonTanimı): 
   const temiz = yorumlariTemizle(kod)
   const degiskenler = degiskenleriTopla(temiz, tanim)
   const kurallar: BasitKural[] = []
+  const kaplanan: Array<[number, number]> = []
   const desen = /\bif\s*\(\s*digitalRead\s*\(\s*([^()]+?)\s*\)\s*(==|!=)\s*(LOW|HIGH)\s*\)\s*/g
   for (const m of temiz.matchAll(desen)) {
     const indeks = (m.index ?? 0) + m[0].length
@@ -793,18 +893,26 @@ export function basitKurallariCikar(kod: string, tanim: KartSimulasyonTanimı): 
       sonraki = noktali + 1
     }
     let hayirBlok = ''
+    let blokSon = sonraki
     const kalan = temiz.slice(sonraki)
     const elseEsleme = /^\s*else\s*/.exec(kalan)
     if (elseEsleme) {
       const bas = sonraki + elseEsleme[0].length
       if (temiz[bas] === '{') {
         const son = blokSonuBul(temiz, bas)
-        if (son > bas) hayirBlok = temiz.slice(bas + 1, son)
+        if (son > bas) {
+          hayirBlok = temiz.slice(bas + 1, son)
+          blokSon = son + 1
+        }
       } else {
         const noktali = temiz.indexOf(';', bas)
-        if (noktali > bas) hayirBlok = temiz.slice(bas, noktali + 1)
+        if (noktali > bas) {
+          hayirBlok = temiz.slice(bas, noktali + 1)
+          blokSon = noktali + 1
+        }
       }
     }
+    kaplanan.push([m.index ?? 0, blokSon])
     const girisPin = pinIfadesiniCoz(m[1], tanim, degiskenler)
     if (!girisPin) continue
     const evetYazimlar = yazimlariCikar(evetBlok, tanim, degiskenler)
@@ -816,6 +924,26 @@ export function basitKurallariCikar(kod: string, tanim: KartSimulasyonTanimı): 
       esitMi: m[2] === '==',
       evetYazimlar,
       hayirYazimlar
+    })
+  }
+  // if/else bloklarının dışında kalan koşulsuz digitalWrite çağrıları:
+  // ör. loop() { digitalWrite(PD12, HIGH); } → çıkış her zaman HIGH kalır
+  let kosulsuzMetin = ''
+  let oncekiSon = 0
+  for (const [bas, son] of kaplanan.sort((a, b) => a[0] - b[0])) {
+    if (bas > oncekiSon) kosulsuzMetin += temiz.slice(oncekiSon, bas)
+    oncekiSon = Math.max(oncekiSon, son)
+  }
+  if (oncekiSon < temiz.length) kosulsuzMetin += temiz.slice(oncekiSon)
+  const kosulsuzYazimlar = yazimlariCikar(kosulsuzMetin, tanim, degiskenler)
+  if (kosulsuzYazimlar.length > 0) {
+    kurallar.push({
+      girisPin: '',
+      beklenen: 'HIGH',
+      esitMi: true,
+      evetYazimlar: kosulsuzYazimlar,
+      hayirYazimlar: [],
+      kosulsuz: true
     })
   }
   return kurallar
@@ -836,6 +964,10 @@ export function kuralCikislariHesapla(
     }
   }
   for (const k of kurallar) {
+    if (k.kosulsuz) {
+      for (const y of k.evetYazimlar) cikislar[y.pin] = y.seviye === 'HIGH'
+      continue
+    }
     const yuksek = Boolean(girisler[k.girisPin])
     const beklenenYuksek = k.beklenen === 'HIGH'
     const kosul = k.esitMi ? yuksek === beklenenYuksek : yuksek !== beklenenYuksek
@@ -843,6 +975,56 @@ export function kuralCikislariHesapla(
     for (const y of yazimlar) cikislar[y.pin] = y.seviye === 'HIGH'
   }
   return cikislar
+}
+
+export interface ZamanliAdim {
+  yazimlar: Array<{ pin: string; seviye: 'HIGH' | 'LOW' }>
+  gecikmeMs: number
+}
+
+export interface ZamanliDesen {
+  adimlar: ZamanliAdim[]
+  toplamMs: number
+}
+
+/**
+ * loop() gövdesindeki digitalWrite + delay sırasını zamanlı bir desene çevirir.
+ * Görsel testte delay() ile yanıp sönen çıkışlar (ör. polis flaşörü) bu desenle oynatılır.
+ */
+export function zamanliDeseniCikar(kod: string, tanim: KartSimulasyonTanimı): ZamanliDesen | null {
+  if (!kod.trim()) return null
+  const temiz = yorumlariTemizle(kod)
+  const dongu = /\bvoid\s+loop\s*\(\s*\)\s*\{/.exec(temiz)
+  if (!dongu) return null
+  const govdeBas = (dongu.index ?? 0) + dongu[0].length - 1
+  const govdeSon = blokSonuBul(temiz, govdeBas)
+  if (govdeSon < 0) return null
+  const govde = temiz.slice(govdeBas + 1, govdeSon)
+  if (!/\bdelay\s*\(/.test(govde)) return null
+  const degiskenler = degiskenleriTopla(temiz, tanim)
+  const adimlar: ZamanliAdim[] = []
+  let biriken: Array<{ pin: string; seviye: 'HIGH' | 'LOW' }> = []
+  const desen = /\b(digitalWrite|delay)\s*\(\s*([^()]*?)\s*\)/g
+  for (const m of govde.matchAll(desen)) {
+    if (m[1] === 'digitalWrite') {
+      const parcalar = m[2].split(',').map((x) => x.trim())
+      if (parcalar.length !== 2 || !/^(HIGH|LOW)$/.test(parcalar[1])) continue
+      const pin = pinIfadesiniCoz(parcalar[0], tanim, degiskenler)
+      if (pin) biriken.push({ pin, seviye: parcalar[1] as 'HIGH' | 'LOW' })
+    } else {
+      const ms = Number(m[2])
+      if (!Number.isFinite(ms) || ms <= 0) continue
+      const sure = Math.min(Math.round(ms), 10_000)
+      if (biriken.length > 0) {
+        adimlar.push({ yazimlar: biriken, gecikmeMs: sure })
+        biriken = []
+      } else if (adimlar.length > 0) {
+        adimlar[adimlar.length - 1].gecikmeMs += sure
+      }
+    }
+  }
+  if (adimlar.length === 0) return null
+  return { adimlar, toplamMs: adimlar.reduce((t, a) => t + a.gecikmeMs, 0) }
 }
 
 export function pinOzellikleri(pin: SimulasyonPini): PinOzellik[] {
@@ -877,6 +1059,16 @@ function gucKonumlari(tur: SimulasyonKartTuru, ad: 'GND' | '5V' | '3V3' | 'VIN')
       '3V3': [[101.3, 158.5]],
       VIN: [[5, 158.5]]
     }[ad] as Array<[number, number]>)
+  }
+  if (tur === 'stm32f407') {
+    // STM32F407 kartında güç uçları kartın alt kısmında (PE/PH başlığının yanında) gösterilir
+    const konum: Record<'GND' | '5V' | '3V3' | 'VIN', Array<[number, number]>> = {
+      GND: [[140, 756]],
+      '5V': [[115, 756]],
+      '3V3': [[165, 756]],
+      VIN: [[190, 756]]
+    }
+    return konum[ad].map(([x, y]) => ({ x, y }))
   }
   const satir = (n: number): number => 81 + n * 28.36
   return olcekle(DENEYAP_CIZIM, 227, {

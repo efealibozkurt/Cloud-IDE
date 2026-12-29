@@ -1,6 +1,10 @@
 import { EventEmitter } from 'events'
 import { SerialPort } from 'serialport'
 import { LineEnding, SerialPortInfo } from '@shared/types'
+import type { UsbCihazi } from '@shared/usbCihazlari'
+import type { StlinkHedefSonucu } from '@shared/stlinkHedefi'
+import { usbCihazlariniListele } from './usbCihazListesi'
+import { stlinkHedefiOku } from './stlinkHedefiOku'
 import { izinIpucuylaBirlestir } from '../utils/seriPortIzni'
 
 /** Satır sonu seçimine göre gönderilecek ek karakterler (Arduino IDE ile aynı: NL+CR sırasıyla \n sonra \r) */
@@ -131,6 +135,16 @@ export class SerialService extends EventEmitter {
       pnpId: p.pnpId,
       serialNumber: p.serialNumber
     }))
+  }
+
+  /** USB üzerinden bağlı cihazlar (seri port oluşturmayan ST-Link/J-Link gibi programlayıcılar dahil) */
+  async listUsbDevices(): Promise<UsbCihazi[]> {
+    return usbCihazlariniListele()
+  }
+
+  /** ST-Link'e bağlı hedef MCU bilgisini okur (st-info --probe) */
+  async stlinkHedef(): Promise<StlinkHedefSonucu> {
+    return stlinkHedefiOku()
   }
 
   /** Port verilirse o port, verilmezse herhangi biri açık mı */

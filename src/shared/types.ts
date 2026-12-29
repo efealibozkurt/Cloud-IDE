@@ -6,6 +6,9 @@ export * from './ozelSaglayici'
 
 import type { SistemBilgisi, TemizlemeBaglami } from './tanilama'
 import type { SimulasyonModelDurumu } from './simulasyonModelleri'
+import type { UsbCihazi } from './usbCihazlari'
+import { STM32_BOARD_MANAGER_URL } from './stm32'
+import type { StlinkHedefSonucu } from './stlinkHedefi'
 /**
  * Main, preload ve renderer arasında paylaşılan ortak tip tanımları.
  * Preload katmanının contextBridge ile expose ettiği API'nin tek doğruluk
@@ -58,6 +61,7 @@ export const IPC_CHANNELS = {
     listPorts: 'arduinoCli:listPorts',
     listAllBoards: 'arduinoCli:listAllBoards',
     probeBoard: 'arduinoCli:probeBoard',
+    resetTarget: 'arduinoCli:resetTarget',
     listLibraries: 'arduinoCli:listLibraries',
     getLibrarySymbols: 'arduinoCli:getLibrarySymbols',
     searchLibraries: 'arduinoCli:searchLibraries',
@@ -99,6 +103,8 @@ export const IPC_CHANNELS = {
   },
   serial: {
     listPorts: 'serial:listPorts',
+    listUsbDevices: 'serial:listUsbDevices',
+    stlinkHedef: 'serial:stlinkHedef',
     open: 'serial:open',
     close: 'serial:close',
     write: 'serial:write',
@@ -328,13 +334,19 @@ export interface ExampleItem {
   /** Kategori alt klasörü varsa "Kategori/OrnekAdi" biçiminde (bkz. Deneyap kütüphanesi) */
   name: string
   folderPath: string
+  /** Uygulama demolarında önerilen temel FQBN (ör. STM32F407) */
+  fqbn?: string
+  /** Demo açıldığında uygulanacak kart seçenekleri */
+  boardOptions?: Record<string, string>
+  /** Kısa açıklama (demolar için) */
+  aciklama?: string
 }
 
 /** Aynı kütüphaneye/çekirdeğe ait örneklerin gruplandığı yapı (Örnekler menüsü için) */
 export interface ExampleGroup {
   /** Kütüphane adı ya da çekirdek-gömülü kütüphane adı */
   ownerName: string
-  source: 'library' | 'core'
+  source: 'library' | 'core' | 'demo'
   /** source 'core' ise örneğin geldiği kart platformunun adı (ör. "Deneyap Kart") */
   coreName?: string
   examples: ExampleItem[]
@@ -661,7 +673,8 @@ export const DEFAULT_EDITOR_THEME: EditorTemasi = 'vs-dark'
 /** Ön tanımlı ek kart yöneticisi (board manager) URL'leri */
 export const DEFAULT_BOARD_MANAGER_URLS = [
   'https://espressif.github.io/arduino-esp32/package_esp32_index.json',
-  'https://raw.githubusercontent.com/deneyapkart/deneyapkart-arduino-core/master/package_deneyapkart_index.json'
+  'https://raw.githubusercontent.com/deneyapkart/deneyapkart-arduino-core/master/package_deneyapkart_index.json',
+  STM32_BOARD_MANAGER_URL
 ] as const
 
 export type ReasoningEffort = 'low' | 'medium' | 'high'
@@ -753,6 +766,8 @@ export interface ArduinoCliAPI {
   listAllBoards: () => Promise<BoardOption[]>
   /** Seri porttaki AVR bootloader imzasını okuyup kartı tanır (ör. CH340 klon Mega 2560) */
   probeBoard: (port: string) => Promise<KartTanimaSonucu | null>
+  /** ST-Link üzerinden hedef MCU'yu resetler (st-flash reset) */
+  resetTarget: () => Promise<{ basarili: boolean; mesaj?: string }>
   listLibraries: (force?: boolean) => Promise<LibraryInfo[]>
   /** Kurulu kütüphanelerin başlıklarından çıkarılan çevrimdışı IntelliSense sembollerini döner */
   getLibrarySymbols: (force?: boolean) => Promise<KutuphaneSembolIndeksi>
@@ -812,6 +827,10 @@ export interface SketchAPI {
 
 export interface SerialAPI {
   listPorts: () => Promise<SerialPortInfo[]>
+  /** USB cihazları (seri port oluşturmayan programlayıcı/debugger dahil; Linux) */
+  listUsbDevices: () => Promise<UsbCihazi[]>
+  /** ST-Link'e bağlı hedef MCU bilgisi (SWD IDCODE; st-info --probe) */
+  stlinkHedef: () => Promise<StlinkHedefSonucu>
   open: (port: string, baud: number) => Promise<void>
   /** Port verilmezse birincil (en son açılan) port kapatılır */
   close: (port?: string) => Promise<void>

@@ -137,9 +137,104 @@ function esp8266Haritasi(fqbn: string): PinHaritasi {
   return { kartAdi: 'ESP8266', gruplar: [{ ad: 'GPIO pinleri', pinler }] }
 }
 
+
+/** STM32F407 (LQFP100) GPIO pinleri: PA0–PA15, PB0–PB15, PC0–PC15, PD0–PD15, PE0–PE15, PH0–PH1 */
+function stm32Haritasi(): PinHaritasi {
+  const pinler: HaritaPini[] = []
+  const ekle = (ad: string, ozellikler: PinOzellik[], not?: string): void => {
+    pinler.push({ numara: pinler.length, etiket: ad, ozellikler, not })
+  }
+  const portEkle = (port: string, kurallar: Record<number, [PinOzellik[], string?]>): void => {
+    for (let n = 0; n < 16; n++) {
+      const kural = kurallar[n] ?? [[], undefined]
+      ekle(`${port}${n}`, kural[0], kural[1])
+    }
+  }
+
+  portEkle('PA', {
+    0: [['adc', 'pwm', 'uart'], 'UART4_TX / TIM2_CH1'],
+    1: [['adc', 'pwm', 'uart'], 'UART4_RX / TIM2_CH2'],
+    2: [['adc', 'pwm', 'uart'], 'USART2_TX'],
+    3: [['adc', 'pwm', 'uart'], 'USART2_RX'],
+    4: [['adc', 'spi', 'dac'], 'SPI1 NSS / DAC_OUT1'],
+    5: [['adc', 'pwm', 'spi', 'dac'], 'SPI1 SCK / DAC_OUT2 · LED (bazı F407 kartları)'],
+    6: [['adc', 'pwm', 'spi'], 'SPI1 MISO'],
+    7: [['adc', 'pwm', 'spi'], 'SPI1 MOSI'],
+    8: [['pwm', 'i2c'], 'I2C3 SCL'],
+    9: [['pwm', 'uart'], 'USART1_TX'],
+    10: [['pwm', 'uart'], 'USART1_RX'],
+    11: [['pwm'], 'USB OTG FS DM'],
+    12: [['pwm'], 'USB OTG FS DP'],
+    13: [[], 'SWDIO (SWD hata ayıklama)'],
+    14: [[], 'SWCLK (SWD hata ayıklama)'],
+    15: [['pwm', 'spi'], 'SPI3 NSS / JTAG TDI']
+  })
+  portEkle('PB', {
+    0: [['adc', 'pwm'], 'TIM3_CH3'],
+    1: [['adc', 'pwm'], 'TIM3_CH4'],
+    2: [['pwm'], 'BOOT1'],
+    3: [['pwm', 'spi'], 'SPI3 SCK / JTAG TDO'],
+    4: [['pwm', 'spi'], 'SPI3 MISO / NJTRST'],
+    5: [['pwm', 'spi'], 'SPI3 MOSI'],
+    6: [['pwm', 'i2c', 'uart'], 'I2C1 SCL / USART1_TX'],
+    7: [['pwm', 'i2c', 'uart'], 'I2C1 SDA / USART1_RX'],
+    8: [['pwm', 'i2c'], 'I2C1 SCL (alternatif)'],
+    9: [['pwm', 'i2c'], 'I2C1 SDA (alternatif)'],
+    10: [['pwm', 'i2c', 'uart'], 'I2C2 SCL / USART3_TX'],
+    11: [['pwm', 'i2c', 'uart'], 'I2C2 SDA / USART3_RX'],
+    12: [['spi'], 'SPI2 NSS'],
+    13: [['pwm', 'spi'], 'SPI2 SCK'],
+    14: [['pwm', 'spi'], 'SPI2 MISO'],
+    15: [['pwm', 'spi'], 'SPI2 MOSI']
+  })
+  portEkle('PC', {
+    0: [['adc']],
+    1: [['adc']],
+    2: [['adc']],
+    3: [['adc']],
+    4: [['adc']],
+    5: [['adc']],
+    6: [['pwm'], 'TIM3_CH1'],
+    7: [['pwm'], 'TIM3_CH2'],
+    8: [['pwm'], 'TIM3_CH3'],
+    9: [['pwm', 'i2c'], 'TIM3_CH4 / I2C3 SDA'],
+    10: [['spi', 'uart'], 'SPI3 SCK / USART3_TX'],
+    11: [['spi', 'uart'], 'SPI3 MISO / USART3_RX'],
+    12: [['spi', 'uart'], 'SPI3 MOSI / USART3_CK'],
+    13: [[], 'Kullanıcı LED (bazı F407 kartları) / RTC'],
+    14: [[], 'OSC32_IN (32 kHz kristal)'],
+    15: [[], 'OSC32_OUT (32 kHz kristal)']
+  })
+  portEkle('PD', {
+    5: [['uart'], 'USART2_TX'],
+    6: [['uart'], 'USART2_RX'],
+    8: [['uart'], 'USART3_TX'],
+    9: [['uart'], 'USART3_RX'],
+    12: [['pwm'], 'TIM4_CH1 · Discovery LED'],
+    13: [['pwm'], 'TIM4_CH2 · Discovery LED'],
+    14: [['pwm'], 'TIM4_CH3 · Discovery LED'],
+    15: [['pwm'], 'TIM4_CH4 · Discovery LED']
+  })
+  portEkle('PE', {
+    0: [['uart'], 'UART8_RX'],
+    1: [['uart'], 'UART8_TX'],
+    5: [['pwm'], 'TIM9_CH1'],
+    6: [['pwm'], 'TIM9_CH2'],
+    9: [['pwm'], 'TIM1_CH1'],
+    11: [['pwm'], 'TIM1_CH2'],
+    13: [['pwm'], 'TIM1_CH3'],
+    14: [['pwm'], 'TIM1_CH4']
+  })
+  ekle('PH0', [], 'HSE_IN (8 MHz kristal)')
+  ekle('PH1', [], 'HSE_OUT (8 MHz kristal)')
+  return { kartAdi: 'STM32F407', gruplar: [{ ad: 'GPIO pinleri', pinler }] }
+}
+
 export function pinHaritasi(fqbn: string | null | undefined): PinHaritasi | null {
+  if (!fqbn) return null
+  if (/^STMicroelectronics:stm32:(GenF4|DiscoF407VG)(:|$)/i.test(fqbn)) return stm32Haritasi()
   const profil = kartProfili(fqbn)
-  if (!profil || !fqbn) return null
+  if (!profil) return null
   if (profil.ad === 'ESP32') return esp32Haritasi()
   if (profil.ad === 'ESP8266') return esp8266Haritasi(fqbn)
   return avrHaritasi(fqbn)

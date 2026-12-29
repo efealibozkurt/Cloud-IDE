@@ -24,7 +24,7 @@ const ROZET_W = 164
 /** Kartın üst kenarı: üstünde ad, voltaj ve üstten dolaşan kablolar için yer kalır */
 const KART_UST = 78
 /** Kart türüne göre çizim ölçeği; yanlarda kablo şeridi kalacak şekilde */
-const OLCEK = { uno: 0.76, mega: 0.8, esp32: 1, 'deneyap-mini-v2': 0.92 } as const
+const OLCEK = { uno: 0.76, mega: 0.8, stm32f407: 0.5, esp32: 1, 'deneyap-mini-v2': 0.92 } as const
 
 function kisalt(metin: string, max: number): string {
   return metin.length <= max ? metin : `${metin.slice(0, max - 1)}…`

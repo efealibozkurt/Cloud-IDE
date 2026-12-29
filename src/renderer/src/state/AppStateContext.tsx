@@ -32,20 +32,36 @@ import type {
 import { AI_PROVIDERS, DEFAULT_BAUD_RATE } from '@shared/types'
 import { fqbnSecenekleriyle, temelFqbn } from '@shared/boardFqbn'
 import { portlariSirala } from '@shared/portTanima'
+import { stlinkMi } from '@shared/usbCihazlari'
 import { ayrilirkenHedef, hedefAnahtari, hedefTasi, hedefYaz, portSerisi, portuCoz, secimiHesapla } from '@shared/sketchHedefi'
 import { useToast } from './ToastContext'
 import { ayniDosyaMi, klasorIcindeMi } from '../utils/paths'
 
 /** arduino-cli port listesine USB kimliklerini ekler; kart portları başa gelir */
 async function portlariGetir(): Promise<DetectedPort[]> {
-  const [portlar, usb] = await Promise.all([window.api.arduinoCli.listPorts(), window.api.serial.listPorts().catch(() => [])])
-  return portlariSirala(
-    portlar.map((p) => {
-      const bilgi = usb.find((u) => u.path === p.address)
-      if (!bilgi) return p
-      return { ...p, vendorId: bilgi.vendorId, productId: bilgi.productId, pnpId: bilgi.pnpId, serialNumber: bilgi.serialNumber }
-    })
-  )
+  const [portlar, usb, usbCihazlari] = await Promise.all([
+    window.api.arduinoCli.listPorts(),
+    window.api.serial.listPorts().catch(() => []),
+    window.api.serial.listUsbDevices().catch(() => [])
+  ])
+  const seriPortlar = portlar.map((p) => {
+    const bilgi = usb.find((u) => u.path === p.address)
+    if (!bilgi) return p
+    return { ...p, vendorId: bilgi.vendorId, productId: bilgi.productId, pnpId: bilgi.pnpId, serialNumber: bilgi.serialNumber }
+  })
+  // USB programlayıcılar (ör. ST-Link V2) seri port değildir; yükleme hedefi olarak seçilebilsin
+  const stlinkPortlari: DetectedPort[] = usbCihazlari
+    .filter((c) => stlinkMi(c))
+    .map((c) => ({
+      address: `stlink:${c.yol}`,
+      label: `ST-Link (USB ${c.yol})`,
+      protocol: 'stlink',
+      protocolLabel: 'ST-Link',
+      matchingBoards: [],
+      vendorId: c.vendorId,
+      productId: c.productId
+    }))
+  return portlariSirala([...seriPortlar, ...stlinkPortlari])
 }
 
 // ────────────────────────────────────────────────────────────────────────
