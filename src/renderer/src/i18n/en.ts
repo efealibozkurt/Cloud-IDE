@@ -138,7 +138,7 @@ export const EN: Record<string, string> = {
   'Silmek için yeniden tıklayın': 'Click again to delete',
   'Sağlayıcı kaydedilemedi': 'The provider could not be saved',
   'Yapay zekâ hata yapabilir. Kodu ve bağlantıları kontrol edin.': 'AI can make mistakes. Check the code and the wiring.',
-  'İlk kurulumda Arduino Uno önerilir: paketi küçüktür, hızlı kurulur (Nano ve Mega da aynı paketi kullanır). ESP32, Deneyap gibi kartların paketleri büyüktür; internet hızınıza göre kurulum uzun sürebilir.': 'For the first setup Arduino Uno is recommended: its package is small and installs quickly (Nano and Mega use the same package). Packages for boards such as ESP32 and Deneyap are large; installation can take a long time depending on your internet speed.',
+  'İlk kurulumda Arduino Uno önerilir: paketi küçüktür, hızlı kurulur (Nano ve Mega da aynı paketi kullanır). ESP32, Deneyap ve STM32 gibi kartların paketleri büyüktür; internet hızınıza göre kurulum uzun sürebilir. STM32F407 için ayrıca ST-Link V2 gerekir.': 'For the first setup Arduino Uno is recommended: its package is small and installs quickly (Nano and Mega use the same package). Packages for boards such as ESP32, Deneyap and STM32 are large; installation can take a long time depending on your internet speed. STM32F407 additionally requires an ST-Link V2.',
   '{kart} için paket indiriliyor ve kuruluyor…': 'Downloading and installing the package for {kart}…',
   'Paket listesi hazırlanıyor…': 'Preparing the package list…',
   'Bitene kadar bu pencere açık kalsın.': 'Keep this window open until it finishes.',

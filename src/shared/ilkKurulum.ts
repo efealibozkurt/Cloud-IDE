@@ -1,4 +1,5 @@
 import type { BoardOption, PlatformSummary } from './types'
+import { STM32F407_PNUM, STM32_GENF4_FQBN } from './stm32'
 
 /** İlk kurulum sihirbazında önerilen, sık kullanılan kartlar */
 export interface KartOnerisi {
@@ -10,6 +11,8 @@ export interface KartOnerisi {
   /** Tam FQBN biliniyorsa; yoksa `adDeseni` ile çekirdeğin kartları arasından bulunur */
   fqbn?: string
   adDeseni?: RegExp
+  /** Kart seçilince uygulanacak kart seçenekleri (ör. STM32 pnum=BLACK_F407VG) */
+  boardSecenekleri?: Record<string, string>
 }
 
 export const KART_ONERILERI: readonly KartOnerisi[] = [
@@ -17,7 +20,15 @@ export const KART_ONERILERI: readonly KartOnerisi[] = [
   { id: 'nano', ad: 'Arduino Nano', aciklama: 'Küçük, breadboard dostu', cekirdek: 'arduino:avr', fqbn: 'arduino:avr:nano' },
   { id: 'mega', ad: 'Arduino Mega 2560', aciklama: 'Çok pinli, büyük projeler', cekirdek: 'arduino:avr', fqbn: 'arduino:avr:mega' },
   { id: 'esp32', ad: 'ESP32 Dev Module', aciklama: 'Wi-Fi ve Bluetooth\'lu', cekirdek: 'esp32:esp32', fqbn: 'esp32:esp32:esp32' },
-  { id: 'deneyap-mini-v2', ad: 'Deneyap Mini v2', aciklama: 'TÜBİTAK Deneyap kartı', cekirdek: 'deneyap:esp32', adDeseni: /deneyap\s*mini\s*v2/i }
+  { id: 'deneyap-mini-v2', ad: 'Deneyap Mini v2', aciklama: 'TÜBİTAK Deneyap kartı', cekirdek: 'deneyap:esp32', adDeseni: /deneyap\s*mini\s*v2/i },
+  {
+    id: 'stm32f407',
+    ad: 'STM32F407 (ST-Link)',
+    aciklama: 'ST-Link V2 gerekir · Generic F4',
+    cekirdek: 'STMicroelectronics:stm32',
+    fqbn: STM32_GENF4_FQBN,
+    boardSecenekleri: { pnum: STM32F407_PNUM }
+  }
 ]
 
 /** Çekirdek (platform) kurulu mu */

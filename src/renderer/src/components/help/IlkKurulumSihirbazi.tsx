@@ -29,7 +29,7 @@ interface Props {
 
 function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactElement {
   const t = useT()
-  const { state, selectFqbn, refreshPlatforms, setSelectedAiProvider, setSelectedAiModel, saveApiKey } = useAppState()
+  const { state, selectFqbn, setBoardOption, refreshPlatforms, setSelectedAiProvider, setSelectedAiModel, saveApiKey } = useAppState()
   const [adim, setAdim] = useState(0)
   const canli = useRef(true)
 
@@ -134,6 +134,12 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
     if (!kart) {
       if (canli.current) setKartHatasi(t('Kart paketi kuruldu ama bu kart listede bulunamadı. Kart yöneticisinden seçebilirsiniz.'))
       return
+    }
+    if (oneri.boardSecenekleri) {
+      const temel = kart.fqbn.split(':').slice(0, 3).join(':')
+      for (const [anahtar, deger] of Object.entries(oneri.boardSecenekleri)) {
+        await setBoardOption(temel, anahtar, deger)
+      }
     }
     selectFqbn(kart.fqbn)
     if (canli.current) setSecilenKartAdi(kart.name)
@@ -257,7 +263,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
                 {t('Seçtiğiniz kart, derleme ve pin denetimi için kullanılır. Kart paketi kurulu değilse indirilir (birkaç dakika sürebilir).')}
               </p>
               <Alert tur="warn" className="mt-2.5">
-                {t('İlk kurulumda Arduino Uno önerilir: paketi küçüktür, hızlı kurulur (Nano ve Mega da aynı paketi kullanır). ESP32, Deneyap gibi kartların paketleri büyüktür; internet hızınıza göre kurulum uzun sürebilir.')}
+                {t('İlk kurulumda Arduino Uno önerilir: paketi küçüktür, hızlı kurulur (Nano ve Mega da aynı paketi kullanır). ESP32, Deneyap ve STM32 gibi kartların paketleri büyüktür; internet hızınıza göre kurulum uzun sürebilir. STM32F407 için ayrıca ST-Link V2 gerekir.')}
               </Alert>
               {kuruluyor && (
                 <div className="sticky top-0 z-10 mt-3 rounded-panel border border-accent-border bg-elevated px-3 py-2.5 shadow-popover" role="status">
