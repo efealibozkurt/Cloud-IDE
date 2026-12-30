@@ -118,8 +118,13 @@ function KartTanimaBandi(): ReactElement | null {
     try {
       const cihazlar = await window.api.serial.listUsbDevices()
       const taninanlar = cihazlar.filter((c) => c.tanim !== null)
-      // Cihaz USB'den çıktıysa otomatik seçim hatırasını sıfırla; aynı cihaz yeniden takılınca tekrar otomatik seçilir
-      if (otomatikUsbRef.current && !taninanlar.some((c) => usbCihaziAnahtari(c) === otomatikUsbRef.current)) {
+      const mevcutAnahtarlar = new Set(taninanlar.map(usbCihaziAnahtari))
+      // Cihaz USB'den çıktıysa otomatik seçim ve "Kapat" hatırasını sıfırla;
+      // aynı cihaz yeniden takılınca tekrar otomatik algılanır/seçilir.
+      for (const anahtar of [...kapatilanUsb.current]) {
+        if (!mevcutAnahtarlar.has(anahtar)) kapatilanUsb.current.delete(anahtar)
+      }
+      if (otomatikUsbRef.current && !mevcutAnahtarlar.has(otomatikUsbRef.current)) {
         otomatikUsbRef.current = null
       }
       return taninanlar.find((c) => !kapatilanUsb.current.has(usbCihaziAnahtari(c))) ?? null
