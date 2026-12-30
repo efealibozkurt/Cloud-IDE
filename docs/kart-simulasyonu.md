@@ -385,6 +385,11 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
   kart tanımına `motor`/`bilesenBaslangici` alanları.
 - **v0.2.2 — Deneyap Mini v2:** D0–D14 ve A0–A7 pinleri, GPKEY/RGB takma adları, görsel test,
   kırmızı Deneyap kart çizimi, kaynak metninden pin kullanımı taraması.
+- **Otomatik STM32 tanıma (v1.10.0 tabanlı katkı):** ST-Link V2 + STM32F407 hedefi
+  açılışta takılıysa ilk USB taramasında, sonradan takılırsa 3 saniyelik taramada otomatik
+  seçilir (Generic STM32F4 `BLACK_F407VG` + `stlink:<yol>` + simülasyon kartı). Açık
+  sketch'in kayıtlı hedefi korunur; pencere gizliyken tarama duraklar. İlk kurulum
+  sihirbazına **STM32F407 (ST-Link)** kartı eklendi. Ayrıntı: `stm32-f407.md`, `usb-tanima.md`.
 - **v0.6.12 — STM32 pin yetenekleri ve modları:** pin başına ADC/DAC/PWM/I2C/SPI/UART
   rozetleri; Giriş/Çıkış + Dijital/Analog (ADC-DAC)/PWM modu; kart üzerinde `IN·D`,
   `OUT·A`, `OUT·PWM` rozeti; potansiyometre yalnız ADC pinlerine, Servo yalnız PWM
