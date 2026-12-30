@@ -1372,6 +1372,7 @@ export const EN: Record<string, string> = {
   'Sınır: STM32F407 için firmware emülasyonu yoktur; pinler, LED, buton, röle ve buzzer görsel test edilir; koddaki basit digitalRead/digitalWrite kuralları uygulanır. Programlama ST-Link ile Derle/Yükle üzerinden yapılır.': 'Limit: there is no firmware emulation for STM32F407; pins, LED, button, relay and buzzer are tested visually and simple digitalRead/digitalWrite rules are applied. Programming is done via Compile/Upload over ST-Link.',
   'STM32F407 olarak kullan': 'Use as STM32F407',
   'STM32F407 kartı seçildi (ST-Link).': 'STM32F407 board selected (ST-Link).',
+  'ST-Link bulundu: STM32F407 seçildi.': 'ST-Link detected: STM32F407 selected.',
   'ST-Link (USB programlayıcı)': 'ST-Link (USB programmer)',
   'Kart üstü sabit LED’ler: LD3 PD12 (yeşil) · LD4 PD13 (turuncu) · LD5 PD14 (kırmızı) · LD6 PD15 (mavi) — pin HIGH olunca yanar.': 'On-board fixed LEDs: LD3 PD12 (green) · LD4 PD13 (orange) · LD5 PD14 (red) · LD6 PD15 (blue) — lit when the pin is HIGH.',
   'Kart üstü sabit butonlar: B1 kullanıcı butonu → PA0 (basılıyken HIGH) · B2 → NRST (reset).': 'On-board fixed buttons: B1 user button → PA0 (HIGH while pressed) · B2 → NRST (reset).',

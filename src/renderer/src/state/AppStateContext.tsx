@@ -824,6 +824,8 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     if (!state.arduinoCli.status?.found) return
     let iptalEdildi = false
     const yenile = async (): Promise<void> => {
+      // Pencere arka planda/minimize iken 3 sn'de bir arduino-cli port taraması yapma
+      if (document.hidden) return
       try {
         const ports = await portlariGetir()
         if (!iptalEdildi) dispatch({ type: 'arduinoCli/ports', ports })

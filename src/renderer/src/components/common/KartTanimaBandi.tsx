@@ -66,6 +66,7 @@ function KartTanimaBandi(): ReactElement | null {
   const oncekiPortlar = useRef<Set<string> | null>(null)
   const reddedilen = useRef<Set<string>>(new Set())
   const kapatilanUsb = useRef<Set<string>>(new Set())
+  const otomatikUsbRef = useRef<string | null>(null)
 
   useEffect(() => {
     const simdiki = new Set(ports.map((p) => p.address))
@@ -116,7 +117,12 @@ function KartTanimaBandi(): ReactElement | null {
   const usbTara = useCallback(async (): Promise<UsbCihazi | null> => {
     try {
       const cihazlar = await window.api.serial.listUsbDevices()
-      return cihazlar.find((c) => c.tanim !== null && !kapatilanUsb.current.has(usbCihaziAnahtari(c))) ?? null
+      const taninanlar = cihazlar.filter((c) => c.tanim !== null)
+      // Cihaz USB'den çıktıysa otomatik seçim hatırasını sıfırla; aynı cihaz yeniden takılınca tekrar otomatik seçilir
+      if (otomatikUsbRef.current && !taninanlar.some((c) => usbCihaziAnahtari(c) === otomatikUsbRef.current)) {
+        otomatikUsbRef.current = null
+      }
+      return taninanlar.find((c) => !kapatilanUsb.current.has(usbCihaziAnahtari(c))) ?? null
     } catch {
       return null
     }
@@ -192,10 +198,20 @@ function KartTanimaBandi(): ReactElement | null {
       })
     }
     void tara()
-    const zaman = setInterval(() => void tara(), 3000)
+    const zaman = setInterval(() => {
+      // Pencere arka planda/minimize iken boşuna donanım taramayalım; görünür olunca hemen tarar
+      if (!document.hidden) void tara()
+    }, 3000)
+    const gorunurluk = (): void => {
+      if (!document.hidden) void tara()
+    }
+    document.addEventListener('visibilitychange', gorunurluk)
+    window.addEventListener('focus', gorunurluk)
     return () => {
       iptal = true
       clearInterval(zaman)
+      document.removeEventListener('visibilitychange', gorunurluk)
+      window.removeEventListener('focus', gorunurluk)
     }
   }, [usbTara])
 
@@ -232,6 +248,40 @@ function KartTanimaBandi(): ReactElement | null {
     return () => clearTimeout(z)
   }, [oneri])
 
+  const stm32KartiniUygula = useCallback(
+    (bulgu: UsbCihazi, otomatik: boolean): void => {
+      void setBoardOption(STM32_GENF4_FQBN, 'pnum', STM32F407_PNUM)
+      selectFqbn(STM32_GENF4_FQBN, !otomatik)
+      // Port listesi henüz taranmamış olabilir; ST-Link adresi USB bulgusundan doğrudan türetilir
+      const stlinkAdres =
+        stlinkMi(bulgu) ? `stlink:${bulgu.yol}` : ports.find((p) => p.protocol === 'stlink')?.address
+      if (stlinkAdres) selectPort(stlinkAdres, !otomatik)
+      kapatilanUsb.current.add(usbCihaziAnahtari(bulgu))
+      setUsbBulgu(null)
+      toastGoster(
+        otomatik
+          ? t('ST-Link bulundu: STM32F407 seçildi.')
+          : t('STM32F407 kartı seçildi (ST-Link).'),
+        'bilgi'
+      )
+    },
+    [ports, selectFqbn, selectPort, setBoardOption, t, toastGoster]
+  )
+
+  useEffect(() => {
+    const anahtar = usbBulgu ? usbCihaziAnahtari(usbBulgu) : null
+    if (!anahtar || !usbBulgu || !stlinkMi(usbBulgu)) return
+    if (stlinkSonuc?.durum !== 'hedef' || stlinkSonuc.hedef.chipId !== '0x413') return
+    if (otomatikUsbRef.current === anahtar) return
+    const aktifHedef =
+      state.sketch.activeSketchPath && state.settings?.sketchTargets
+        ? state.settings.sketchTargets[hedefAnahtari(state.sketch.activeSketchPath)]
+        : undefined
+    if (aktifHedef?.port || aktifHedef?.fqbn) return
+    otomatikUsbRef.current = anahtar
+    stm32KartiniUygula(usbBulgu, true)
+  }, [usbBulgu, stlinkSonuc, state.sketch.activeSketchPath, state.settings?.sketchTargets, stm32KartiniUygula])
+
   if (!oneri && !taniyor && !usbBulgu) return null
 
   const kapat = (): void => {
@@ -245,16 +295,13 @@ function KartTanimaBandi(): ReactElement | null {
   }
 
   const stm32KartiniKullan = (): void => {
-    void setBoardOption(STM32_GENF4_FQBN, 'pnum', STM32F407_PNUM)
-    selectFqbn(STM32_GENF4_FQBN)
-    // Port listesi henüz taranmamış olabilir; ST-Link adresi USB bulgusundan doğrudan türetilir
-    const stlinkAdres =
-      usbBulgu && stlinkMi(usbBulgu) ? `stlink:${usbBulgu.yol}` : ports.find((p) => p.protocol === 'stlink')?.address
-    if (stlinkAdres) selectPort(stlinkAdres)
-    if (usbBulgu) kapatilanUsb.current.add(usbCihaziAnahtari(usbBulgu))
-    setUsbBulgu(null)
-    toastGoster(t('STM32F407 kartı seçildi (ST-Link).'), 'bilgi')
+    if (usbBulgu) stm32KartiniUygula(usbBulgu, false)
   }
+
+  // ST-Link + STM32F407 (SWD IDCODE 0x413) algılanınca kartı ve simülasyonu otomatik hazırla.
+  // Açılışta takılıysa ilk USB taramasında, sonradan takılırsa cihaz görünür görünmez çalışır.
+  // Kullanıcının açık bir sketch hedefi varsa ona dokunulmaz; elle "STM32F407 olarak kullan" kalır.
+
 
   if (taniyor && !oneri) {
     return (
