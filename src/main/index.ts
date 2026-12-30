@@ -33,6 +33,8 @@ import { agentIpcKaydet } from './ipc/agentIpc'
 import { AgentService } from './services/agent/AgentService'
 import { modelleriListele } from './services/agent/models'
 import { serialIpcKaydet } from './ipc/serialIpc'
+import { swdIpcKaydet } from './ipc/swdIpc'
+import { SwdDebugService } from './services/SwdDebugService'
 import { settingsIpcKaydet } from './ipc/settingsIpc'
 import { pencereArkaplanRengi, pencereTemasiniUygula } from './ipc/pencereTemasi'
 import { secretsIpcKaydet } from './ipc/secretsIpc'
@@ -241,6 +243,7 @@ app.whenReady().then(async () => {
   const serialService = new SerialService()
   const otaService = new OtaService(arduinoCliService, secretsService)
   const deviceLock = new DeviceLock(serialService)
+  const swdService = new SwdDebugService()
   const agentService = new AgentService({
     secrets: secretsService,
     settings: settingsService,
@@ -276,6 +279,14 @@ app.whenReady().then(async () => {
   })
   sketchIpcKaydet(mainWindow, app.getPath('documents'), sketchService, settingsService)
   serialIpcKaydet(mainWindow, serialService, deviceLock)
+  swdIpcKaydet(swdService)
+  swdService.on('durdu', (olay) => {
+    for (const w of BrowserWindow.getAllWindows()) w.webContents.send(IPC_CHANNELS.swd.onOlay, { tur: 'durdu', ...olay })
+  })
+  swdService.on('kopuk', (mesaj) => {
+    for (const w of BrowserWindow.getAllWindows()) w.webContents.send(IPC_CHANNELS.swd.onOlay, { tur: 'kopuk', mesaj })
+  })
+  app.on('before-quit', () => void swdService.kapat())
   otaIpcKaydet(mainWindow, otaService, secretsService)
   settingsIpcKaydet(settingsService, secretsService)
   tanilamaIpcKaydet(new TanilamaService(arduinoCliService))

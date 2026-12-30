@@ -120,6 +120,19 @@ ST-Link adaptörü tanındığında IDE, arkasındaki hedefin **SWD IDCODE**'unu
   Firmware yazma kullanıcı **Derle/Yükle** dediğinde `st-flash` ile yapılır; hata ayıklama
   (breakpoint/adım) henüz yoktur.
 
+## STM32 DFU ve USB CDC
+- **DFU (`0483:df11`):** STM32 bootloader modunda port listesine **`dfu:<yol>`** sanal portu
+  olarak eklenir (`dfu:3-9 · STM32 DFU (USB yükleyici)`). DFU chip kimliği vermediği için
+  otomatik kart seçimi yapılmaz; kart seçilip port `dfu:…` yapıldığında **Yükle** `dfu-util`
+  ile çalışır (`dfu-util` kurulu olmalı: `sudo dnf install dfu-util`). DFU modunda otomatik
+  Flash yedeği alınmaz; yedek için ST-Link kullanın. Ayrıntı: [`stm32-f407.md`](stm32-f407.md).
+- **USB CDC (`0483:5740`):** STM32 Virtual COM Port, seri port listesinde normal port gibi
+  görünür (`/dev/ttyACM*`, etiket *STM32 Virtual COM Port*). Kart ayarında `usb=CDC` seçilince
+  **Seri Monitör** bu portu kullanır.
+- **SWD hata ayıklama:** STM32 seçiliyken üst çubuktaki 🐞 düğmesi `st-util` ile SWD
+  oturumu açar (kayıt/bellek okuma, duraklat/devam/adım, 6 donanım kesme noktası); ayrıntı
+  [`stm32-f407.md`](stm32-f407.md) §4d.
+
 ## Tanınan cihazlar
 | Cihaz | VID:PID | Tür |
 |---|---|---|
@@ -197,8 +210,9 @@ Yeni cihaz eklemek için `src/shared/usbCihazlari.ts` içindeki `TABLO`'ya `vid`
   geri gelir.
 - **Birim testler:** `src/shared/usbCihazlari.test.ts` (5),
   `src/shared/stlinkHedefi.test.ts` (4), `src/main/services/usbCihazListesi.test.ts` (2),
-  `src/shared/ilkKurulum.test.ts` (8), `src/main/services/stm32Yedek.test.ts` (5) dahil tam
-  paket **763 test geçti**, 75 atlandı.
+  `src/shared/ilkKurulum.test.ts` (8), `src/main/services/stm32Yedek.test.ts` (6),
+  `src/main/services/stm32Dfu.test.ts` (2), `src/shared/swdProtokol.test.ts` (4) dahil tam
+  paket **774 test geçti**, 75 atlandı.
 - Ekran görüntüleri: `screenshots/usb-stlink-tanima.jpg`,
   `screenshots/stlink-hedef-mcu.jpg`, `screenshots/stm32f407-acilis-otomatik.jpg`,
   `screenshots/stm32f407-hotplug-otomatik.jpg`, `screenshots/sihirbaz-stm32f407.jpg`.

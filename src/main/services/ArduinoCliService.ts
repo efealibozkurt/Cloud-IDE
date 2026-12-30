@@ -1,5 +1,5 @@
 import { ChildProcess, execFile, spawn } from 'child_process'
-import { stm32Mi } from '@shared/stm32'
+import { stm32Mi, stm32ProfilFqbn } from '@shared/stm32'
 import { UYGULAMA_DEMOLARI } from '@shared/demolar'
 import { existsSync, type Dirent } from 'fs'
 import { access, copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'fs/promises'
@@ -99,9 +99,8 @@ function yedekZamanDamgasi(t: Date = new Date()): string {
   return `${t.getFullYear()}${iki(t.getMonth() + 1)}${iki(t.getDate())}-${iki(t.getHours())}${iki(t.getMinutes())}${iki(t.getSeconds())}`
 }
 
-const STM32_YEDEK_ADI_DESENI = /^stm32f407-yedek-\d{8}-\d{6}(?:-\d+)?\.bin$/
+const STM32_YEDEK_ADI_DESENI = /^stm32[a-z0-9]+-yedek-\d{8}-\d{6}(?:-\d+)?\.bin$/
 const STM32_FLASH_ADRES = '0x08000000'
-const STM32_FLASH_BOYUT = '0x100000'
 
 /**
  * Çıktı panelinde CANLI gösterilecek satırları süzer. `compile`/`upload`
@@ -629,24 +628,27 @@ export class ArduinoCliService {
 
   /** Karta yazmadan önce mevcut Flash'ın tamamını (1 MB) yedek dosyasına okur */
   private async stm32YedekAl(
-    operationId: string
+    operationId: string,
+    profilId: string,
+    flashKb: number
   ): Promise<{ basarili: boolean; yol?: string; hata?: string }> {
     const klasor = this.stm32YedekKlasoru()
     try {
       await mkdir(klasor, { recursive: true })
-      const temel = `stm32f407-yedek-${yedekZamanDamgasi()}`
+      const temel = `${profilId}-yedek-${yedekZamanDamgasi()}`
       let dosya = `${temel}.bin`
       let sira = 1
       while (await yolVarMi(join(klasor, dosya))) dosya = `${temel}-${sira++}.bin`
       const hedef = join(klasor, dosya)
+      const flashBayt = flashKb * 1024
       const { stdout, stderr, kod } = await this.surecIzle(
         'st-flash',
-        ['read', hedef, STM32_FLASH_ADRES, STM32_FLASH_BOYUT],
+        ['read', hedef, STM32_FLASH_ADRES, `0x${flashBayt.toString(16)}`],
         operationId
       )
       const log = ansiTemizle([stdout, stderr].filter(Boolean).join('\n')).trim()
       const bilgi = await stat(hedef).catch(() => null)
-      if (kod !== 0 || !bilgi || bilgi.size < 1024 * 1024) {
+      if (kod !== 0 || !bilgi || bilgi.size < flashBayt) {
         await rm(hedef, { force: true }).catch(() => {})
         return { basarili: false, hata: log || 'st-flash read başarısız oldu' }
       }
@@ -1139,6 +1141,7 @@ export class ArduinoCliService {
   /** STM32 .bin dosyasını ST-Link (st-flash) ile hedefe yazar */
   private async stm32Yukle(
     sketchPath: string,
+    fqbn: string,
     operationId: string,
     onLog?: (satir: string) => void
   ): Promise<UploadResult> {
@@ -1154,7 +1157,8 @@ export class ArduinoCliService {
     if (!binAdi) return { success: false, log: 'Derlenmiş .bin dosyası yok.', topLevelError: 'Derlenmiş .bin bulunamadı; önce Derle düğmesine basın.' }
     const binYolu = join(dizin, binAdi)
     // Yazmadan önce mevcut Flash'ın tam yedeğini al; alınamazsa karta dokunma
-    const yedek = await this.stm32YedekAl(operationId)
+    const profil = stm32ProfilFqbn(fqbn) ?? stm32ProfilFqbn('STMicroelectronics:stm32:GenF4')!
+    const yedek = await this.stm32YedekAl(operationId, profil.id, profil.flashKb)
     if (!yedek.basarili || !yedek.yol) {
       const hata = yedek.hata ?? 'Bilinmeyen hata'
       const log = `Yükleme öncesi Flash yedeği alınamadı; karta yazılmadı.\n${hata}`
@@ -1165,7 +1169,7 @@ export class ArduinoCliService {
         topLevelError: 'Yükleme öncesi Flash yedeği alınamadı; karta yazılmadı.'
       }
     }
-    onLog?.(`Yükleme öncesi Flash yedeği alındı: ${yedek.yol} (1 MB)`)
+    onLog?.(`Yükleme öncesi Flash yedeği alındı: ${yedek.yol} (${profil.flashKb} KB)`)
     try {
       const { stdout, stderr, kod } = await this.surecIzle('st-flash', ['--reset', 'write', binYolu, STM32_FLASH_ADRES], operationId, onLog)
       const log = ansiTemizle([stdout, stderr].filter(Boolean).join('\n'))
@@ -1182,6 +1186,51 @@ export class ArduinoCliService {
         success: false,
         log: `st-flash çalıştırılamadı: ${mesaj}`,
         topLevelError: 'st-flash çalıştırılamadı; Fedora’da `sudo dnf install stlink` kurulu olmalı.'
+      }
+    }
+  }
+
+  /** STM32 DFU bootloader modunda (ST-Link yokken) dfu-util ile yükleme */
+  private async dfuYukle(
+    sketchPath: string,
+    operationId: string,
+    onLog?: (satir: string) => void
+  ): Promise<UploadResult> {
+    const dizin = this.stm32DerlemeDizini(sketchPath)
+    if (!dizin) return { success: false, log: 'STM32 derleme dizini hazır değil.', topLevelError: 'STM32 derleme dizini hazır değil.' }
+    let dosyalar: string[]
+    try {
+      dosyalar = await readdir(dizin)
+    } catch {
+      return { success: false, log: `${dizin} okunamadı.`, topLevelError: 'Derlenmiş çıktı bulunamadı; önce Derle düğmesine basın.' }
+    }
+    const binAdi = dosyalar.find((f) => f.endsWith('.ino.bin')) ?? dosyalar.find((f) => f.endsWith('.bin'))
+    if (!binAdi) return { success: false, log: 'Derlenmiş .bin dosyası yok.', topLevelError: 'Derlenmiş .bin bulunamadı; önce Derle düğmesine basın.' }
+    const binYolu = join(dizin, binAdi)
+    onLog?.('DFU modu: dfu-util ile yükleniyor (ST-Link yokken otomatik Flash yedeği alınmaz).')
+    try {
+      const { stdout, stderr, kod } = await this.surecIzle(
+        'dfu-util',
+        ['-a', '0', '-s', '0x08000000:leave', '-D', binYolu],
+        operationId,
+        onLog
+      )
+      const log = ansiTemizle([stdout, stderr].filter(Boolean).join('\n'))
+      if (kod === 0) return { success: true, log }
+      return {
+        success: false,
+        log,
+        topLevelError: ilkSatir(stderr) || ilkSatir(stdout) || 'DFU yükleme başarısız oldu'
+      }
+    } catch (hata) {
+      if (hata instanceof OperationCancelledError) throw hata
+      const mesaj = hata instanceof Error ? hata.message : String(hata)
+      return {
+        success: false,
+        log: `dfu-util çalıştırılamadı: ${mesaj}`,
+        topLevelError: mesaj.includes('ENOENT')
+          ? 'dfu-util bulunamadı; Fedora’da `sudo dnf install dfu-util` kurun.'
+          : mesaj
       }
     }
   }
@@ -1288,7 +1337,10 @@ export class ArduinoCliService {
     onLog?: (satir: string) => void
   ): Promise<UploadResult> {
     const etkin = await this.etkinFqbn(fqbn)
-    if (stm32Mi(etkin.fqbn)) return this.stm32Yukle(sketchPath, operationId, onLog)
+    if (stm32Mi(etkin.fqbn)) {
+      if (/^dfu:/i.test(port)) return this.dfuYukle(sketchPath, operationId, onLog)
+      return this.stm32Yukle(sketchPath, etkin.fqbn, operationId, onLog)
+    }
     const { stdout, stderr, kod } = await this.calistirVeIzle(
       ['upload', '-p', port, '--fqbn', etkin.fqbn, sketchPath, '--verbose'],
       operationId,

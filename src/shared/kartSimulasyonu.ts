@@ -513,9 +513,13 @@ function megaKonumu(id: string): { x: number; y: number } | null {
 }
 
 /** FQBN'den desteklenen simülasyon kartını bulur */
-export function simulasyonKartTuru(fqbn: string | null | undefined): SimulasyonKartTuru | null {
+export function simulasyonKartTuru(fqbn: string | null | undefined, pnum?: string | null): SimulasyonKartTuru | null {
   if (!fqbn) return null
   const f = fqbn.trim().toLowerCase()
+  // BlackPill (F401/F411) ve F103 için henüz görsel simülasyon kartı yok
+  const etkinPnum = pnum ?? /(?:^|:)pnum=([^:]+)/i.exec(fqbn)?.[1]
+  if (etkinPnum && /^BLACKPILL_/i.test(etkinPnum)) return null
+  if (/^stmicroelectronics:stm32:genf1(:|$)/.test(f)) return null
   if (/^arduino:avr:uno(:|$)/.test(f)) return 'uno'
   if (/^arduino:avr:mega(?:adk)?(:|$)/.test(f)) return 'mega'
   if (/^stmicroelectronics:stm32:(genf4|discof407vg)(:|$)/.test(f)) return 'stm32f407'
@@ -528,8 +532,8 @@ export function simulasyonKartTuru(fqbn: string | null | undefined): SimulasyonK
 }
 
 /** Kartın pin listesi ve yerleşimini döner; bu kart için simülasyon yoksa null */
-export function kartSimulasyonuTanimla(fqbn: string | null | undefined): KartSimulasyonTanimı | null {
-  const tur = simulasyonKartTuru(fqbn)
+export function kartSimulasyonuTanimla(fqbn: string | null | undefined, pnum?: string | null): KartSimulasyonTanimı | null {
+  const tur = simulasyonKartTuru(fqbn, pnum)
   if (!tur || !fqbn) return null
   if (tur === 'uno') {
     const harita = pinHaritasi(fqbn)

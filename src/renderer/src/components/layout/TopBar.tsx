@@ -1,13 +1,14 @@
 import AracMenusu from '../tools/AracMenusu'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AppWindow, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, CircuitBoard, Compass, MessageSquareText, Moon, MoreHorizontal, Power, RefreshCw, Settings, Sun, TerminalSquare, Usb, Wifi, Search } from 'lucide-react'
+import { AppWindow, ArrowUp, BookOpen, Bug, Check, ChevronDown, CircleHelp, CircuitBoard, Compass, MessageSquareText, Moon, MoreHorizontal, Power, RefreshCw, Settings, Sun, TerminalSquare, Usb, Wifi, Search } from 'lucide-react'
 import { BAUD_RATES, type BaudRate } from '@shared/types'
 import { tumKartlariDuzlestir, useAppState } from '../../state/AppStateContext'
 import { useYardim } from '../../state/HelpContext'
 import { useToast } from '../../state/ToastContext'
 import CloudAiDugmesi from './CloudAiDugmesi'
 import Stm32YedekDugmesi from '../common/Stm32YedekDugmesi'
+import SwdDebugModal from '../common/SwdDebugModal'
 import KartAyarlari from '../boards/KartAyarlari'
 import GuncellemeDugmesi from './GuncellemeDugmesi'
 import ExamplesMenu from './ExamplesMenu'
@@ -70,6 +71,7 @@ function TopBar({
   const { platforms, ports, busy, selectedFqbn, selectedPort, selectedBaud, status } = state.arduinoCli
   const { toastGoster } = useToast()
   const stm32Kart = Boolean(selectedFqbn && /^STMicroelectronics:stm32:/i.test(selectedFqbn))
+  const [swdAcik, setSwdAcik] = useState(false)
   const editorTheme = state.settings?.editorTheme
   const isLight = acikTemaMi(editorTheme)
 
@@ -373,6 +375,18 @@ function TopBar({
             </button>
           )}
           {stm32Kart && <Stm32YedekDugmesi disabled={busy} />}
+          {stm32Kart && (
+            <button
+              type="button"
+              onClick={() => setSwdAcik(true)}
+              disabled={busy}
+              title={t('SWD hata ayıklama (ST-Link)')}
+              aria-label={t('SWD hata ayıklama')}
+              className="hidden h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:enabled:bg-hover hover:enabled:text-ink disabled:cursor-not-allowed disabled:opacity-40 min-[1180px]:flex"
+            >
+              <Bug className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         <span role="separator" aria-orientation="vertical" className="mx-0.5 hidden h-4 w-px shrink-0 bg-hairline min-[960px]:block" />
@@ -583,6 +597,7 @@ function TopBar({
         <Settings className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
       </button>
       </div>
+      {swdAcik && <SwdDebugModal onKapat={() => setSwdAcik(false)} />}
     </header>
   )
 }

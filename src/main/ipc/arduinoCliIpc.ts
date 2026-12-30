@@ -133,7 +133,7 @@ export function arduinoCliIpcKaydet(
   ipcMain.handle(C.stm32Yedekleri, () => service.stm32Yedekleri())
   ipcMain.handle(C.stm32YedekGeriYukle, (e, operationIdHam: unknown, dosyaHam: unknown) => {
     const operationId = bayraksizMetin(operationIdHam, 'İşlem kimliği', 120)
-    const dosya = typeof dosyaHam === 'string' && /^stm32f407-yedek-[0-9]{8}-[0-9]{6}(?:-[0-9]+)?\.bin$/.test(dosyaHam) ? dosyaHam : undefined
+    const dosya = typeof dosyaHam === 'string' && /^stm32[a-z0-9]+-yedek-[0-9]{8}-[0-9]{6}(?:-[0-9]+)?\.bin$/.test(dosyaHam) ? dosyaHam : undefined
     return mesgulKoruyarakCalistir(e.sender, () =>
       deviceLock.runExclusive(() =>
         islemOlaylariIleCalistir(e.sender, 'upload', operationId, () =>

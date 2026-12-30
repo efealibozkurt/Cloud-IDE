@@ -173,3 +173,8 @@ export function usbCihazTanimlari(): UsbCihazTanimi[] {
 export function stlinkMi(cihaz: Pick<UsbCihazi, 'vendorId' | 'productId'>): boolean {
   return cihaz.vendorId === '0483' && ['3748', '374B', '374E', '374F', '3752', '3754'].includes(cihaz.productId)
 }
+
+/** USB'den tanınan cihaz STM32 DFU bootloader mi? (ST-Link yokken DFU ile yükleme için) */
+export function dfuMi(cihaz: Pick<UsbCihazi, 'vendorId' | 'productId'>): boolean {
+  return cihaz.vendorId === '0483' && cihaz.productId === 'DF11'
+}

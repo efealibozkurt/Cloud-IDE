@@ -56,6 +56,26 @@ describe('pinHaritasi', () => {
     expect(ozellikli(f, 'flash')).toEqual([6, 7, 8, 9, 10, 11])
   })
 
+  it('STM32F103 (GenF1) BluePill 35 pini ve temel özellikleri', () => {
+    const h = pinHaritasi('STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8')
+    expect(h?.kartAdi).toBe('STM32F103C8T6')
+    const tum = h!.gruplar.flatMap((g) => g.pinler)
+    expect(tum).toHaveLength(35)
+    const bul = (etiket: string) => tum.find((p) => p.etiket === etiket)
+    expect(bul('PA5')?.ozellikler).toEqual(expect.arrayContaining(['adc', 'pwm', 'spi']))
+    expect(bul('PB6')?.ozellikler).toEqual(expect.arrayContaining(['i2c', 'pwm']))
+    expect(bul('PA13')?.not).toContain('SWDIO')
+    expect(bul('PC13')?.not).toContain('BluePill')
+  })
+
+  it('BlackPill (pnum=BLACKPILL_*) F401/F411 pin haritasını seçer', () => {
+    const f401 = pinHaritasi('STMicroelectronics:stm32:GenF4:pnum=BLACKPILL_F401CC')
+    expect(f401?.kartAdi).toBe('STM32F401CCU6')
+    expect(f401!.gruplar.flatMap((g) => g.pinler)).toHaveLength(35)
+    const f411 = pinHaritasi('STMicroelectronics:stm32:GenF4:pnum=BLACKPILL_F411CE')
+    expect(f411?.kartAdi).toBe('STM32F411CEU6')
+  })
+
   it('STM32F407 (GenF4) 82 GPIO pinini ve çekirdek özelliklerini içerir', () => {
     const h = pinHaritasi('STMicroelectronics:stm32:GenF4:pnum=BLACK_F407VG')
     expect(h).not.toBeNull()

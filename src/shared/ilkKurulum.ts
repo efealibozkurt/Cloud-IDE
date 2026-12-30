@@ -1,5 +1,5 @@
 import type { BoardOption, PlatformSummary } from './types'
-import { STM32F407_PNUM, STM32_CORE_ID, STM32_GENF4_FQBN } from './stm32'
+import { STM32F407_PNUM, STM32_CORE_ID, STM32_GENF1_FQBN, STM32_GENF4_FQBN } from './stm32'
 
 /** İlk kurulum sihirbazında önerilen, sık kullanılan kartlar */
 export interface KartOnerisi {
@@ -28,6 +28,30 @@ export const KART_ONERILERI: readonly KartOnerisi[] = [
     cekirdek: STM32_CORE_ID,
     fqbn: STM32_GENF4_FQBN,
     boardSecenekleri: { pnum: STM32F407_PNUM }
+  },
+  {
+    id: 'stm32f103',
+    ad: 'STM32F103 (BluePill)',
+    aciklama: 'ST-Link V2 gerekir · Cortex-M3',
+    cekirdek: STM32_CORE_ID,
+    fqbn: STM32_GENF1_FQBN,
+    boardSecenekleri: { pnum: 'BLUEPILL_F103C8' }
+  },
+  {
+    id: 'stm32f401',
+    ad: 'STM32F401 (BlackPill)',
+    aciklama: 'ST-Link V2 gerekir · Cortex-M4F',
+    cekirdek: STM32_CORE_ID,
+    fqbn: STM32_GENF4_FQBN,
+    boardSecenekleri: { pnum: 'BLACKPILL_F401CC' }
+  },
+  {
+    id: 'stm32f411',
+    ad: 'STM32F411 (BlackPill)',
+    aciklama: 'ST-Link V2 gerekir · Cortex-M4F',
+    cekirdek: STM32_CORE_ID,
+    fqbn: STM32_GENF4_FQBN,
+    boardSecenekleri: { pnum: 'BLACKPILL_F411CE' }
   }
 ]
 

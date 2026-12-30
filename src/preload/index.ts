@@ -10,6 +10,8 @@ import type {
   TrainingAPI,
   HistoryAPI,
   OtaAPI,
+  SwdAPI,
+  SwdOlay,
   OtaProgressEvent,
   UpdateStatus,
   UpdaterAPI,
@@ -251,7 +253,23 @@ const ota: OtaAPI = {
  * src/shared/types.ts içindeki DretAPI arayüzü genişletilmeli, sonra
  * burada gerçek implementasyon yazılmalıdır.
  */
+const swd: SwdAPI = {
+  baslat: () => ipcRenderer.invoke(IPC_CHANNELS.swd.baslat),
+  durum: () => ipcRenderer.invoke(IPC_CHANNELS.swd.durum),
+  devam: () => ipcRenderer.invoke(IPC_CHANNELS.swd.devam),
+  duraklat: () => ipcRenderer.invoke(IPC_CHANNELS.swd.duraklat),
+  adimla: () => ipcRenderer.invoke(IPC_CHANNELS.swd.adimla),
+  kayitlar: () => ipcRenderer.invoke(IPC_CHANNELS.swd.kayitlar),
+  bellekOku: (adres, uzunluk) => ipcRenderer.invoke(IPC_CHANNELS.swd.bellekOku, adres, uzunluk),
+  kesmeEkle: (adres) => ipcRenderer.invoke(IPC_CHANNELS.swd.kesmeEkle, adres),
+  kesmeSil: (adres) => ipcRenderer.invoke(IPC_CHANNELS.swd.kesmeSil, adres),
+  kesmeler: () => ipcRenderer.invoke(IPC_CHANNELS.swd.kesmeler),
+  kapat: () => ipcRenderer.invoke(IPC_CHANNELS.swd.kapat),
+  onOlay: (dinleyici) => olayaAbolOl<SwdOlay>(IPC_CHANNELS.swd.onOlay, dinleyici)
+}
+
 const api: DretAPI = {
+  swd,
   app: {
     getVersion: () => ipcRenderer.invoke(IPC_CHANNELS.app.getVersion),
     platform: process.platform

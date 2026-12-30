@@ -40,8 +40,9 @@ describe('STM32 yükleme öncesi Flash yedeği', () => {
   })
 
   it('yazmadan önce 1 MB Flash yedeği okur, sonra yazar', async () => {
-    const sonuc = await (servis as unknown as { stm32Yukle: (s: string, o: string, l?: (x: string) => void) => Promise<{ success: boolean }> }).stm32Yukle(
+    const sonuc = await (servis as unknown as { stm32Yukle: (s: string, f: string, o: string, l?: (x: string) => void) => Promise<{ success: boolean }> }).stm32Yukle(
       '/tmp/proje/Demo',
+      'STMicroelectronics:stm32:GenF4:pnum=BLACK_F407VG',
       'op-1',
       () => {}
     )
@@ -64,12 +65,25 @@ describe('STM32 yükleme öncesi Flash yedeği', () => {
         cagrilar.push({ komut, args })
         return { stdout: '', stderr: 'read error: target not responding', kod: 1 }
       }
-    const sonuc = await (servis as unknown as { stm32Yukle: (s: string, o: string) => Promise<{ success: boolean; topLevelError?: string }> }).stm32Yukle('/tmp/proje/Demo', 'op-2')
+    const sonuc = await (servis as unknown as { stm32Yukle: (s: string, f: string, o: string) => Promise<{ success: boolean; topLevelError?: string }> }).stm32Yukle('/tmp/proje/Demo', 'STMicroelectronics:stm32:GenF4:pnum=BLACK_F407VG', 'op-2')
     expect(sonuc.success).toBe(false)
     expect(sonuc.topLevelError).toContain('yedeği alınamadı')
     // read dışında write çağrısı yok
     expect(cagrilar.filter((c) => c.args.includes('write'))).toHaveLength(0)
     expect(await servis.stm32Yedekleri()).toHaveLength(0)
+  })
+
+  it('başka STM32 ailesinde (F103 BluePill) kendi Flash boyutu kadar yedek alır', async () => {
+    // F103 için okuma 64 KB olmalı; test mock'u 1 MB yazsa da dosya en az 64 KB olur
+    const sonuc = await (servis as unknown as { stm32Yukle: (s: string, f: string, o: string) => Promise<{ success: boolean }> }).stm32Yukle(
+      '/tmp/proje/Demo',
+      'STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8',
+      'op-f103'
+    )
+    expect(sonuc.success).toBe(true)
+    expect(cagrilar[0].args[3]).toBe('0x10000')
+    const yedekler = await servis.stm32Yedekleri()
+    expect(yedekler[0].dosya).toMatch(/^stm32f103-yedek-\d{8}-\d{6}(?:-\d+)?\.bin$/)
   })
 
   it('en yeni yedeği geri yükler; dosya adı verilirse onu seçer', async () => {

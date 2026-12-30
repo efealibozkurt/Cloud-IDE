@@ -6,7 +6,7 @@ import { portTuru } from '@shared/portTanima'
 import { hedefAnahtari, portuCoz } from '@shared/sketchHedefi'
 import { stlinkMi, usbCihaziAnahtari, usbCihaziGorunenAd, type UsbCihazi } from '@shared/usbCihazlari'
 import { stlinkHedefMetni, type StlinkHedefSonucu } from '@shared/stlinkHedefi'
-import { STM32F407_PNUM, STM32_GENF4_FQBN } from '@shared/stm32'
+import { stm32ProfilChipId, type Stm32Profil } from '@shared/stm32'
 import { useToast } from '../../state/ToastContext'
 import { useAppState } from '../../state/AppStateContext'
 import { Tus } from './Tus'
@@ -254,9 +254,9 @@ function KartTanimaBandi(): ReactElement | null {
   }, [oneri])
 
   const stm32KartiniUygula = useCallback(
-    (bulgu: UsbCihazi, otomatik: boolean): void => {
-      void setBoardOption(STM32_GENF4_FQBN, 'pnum', STM32F407_PNUM)
-      selectFqbn(STM32_GENF4_FQBN, !otomatik)
+    (bulgu: UsbCihazi, otomatik: boolean, profil: Stm32Profil): void => {
+      void setBoardOption(profil.fqbn, 'pnum', profil.pnum)
+      selectFqbn(profil.fqbn, !otomatik)
       // Port listesi henüz taranmamış olabilir; ST-Link adresi USB bulgusundan doğrudan türetilir
       const stlinkAdres =
         stlinkMi(bulgu) ? `stlink:${bulgu.yol}` : ports.find((p) => p.protocol === 'stlink')?.address
@@ -265,8 +265,8 @@ function KartTanimaBandi(): ReactElement | null {
       setUsbBulgu(null)
       toastGoster(
         otomatik
-          ? t('ST-Link bulundu: STM32F407 seçildi.')
-          : t('STM32F407 kartı seçildi (ST-Link).'),
+          ? t('ST-Link bulundu: {kart} seçildi.', { kart: profil.kisaAd })
+          : t('{kart} kartı seçildi (ST-Link).', { kart: profil.kisaAd }),
         'bilgi'
       )
     },
@@ -276,7 +276,8 @@ function KartTanimaBandi(): ReactElement | null {
   useEffect(() => {
     const anahtar = usbBulgu ? usbCihaziAnahtari(usbBulgu) : null
     if (!anahtar || !usbBulgu || !stlinkMi(usbBulgu)) return
-    if (stlinkSonuc?.durum !== 'hedef' || stlinkSonuc.hedef.chipId !== '0x413') return
+    const profil = stlinkSonuc?.durum === 'hedef' ? stm32ProfilChipId(stlinkSonuc.hedef.chipId) : null
+    if (!profil) return
     if (otomatikUsbRef.current === anahtar) return
     const aktifHedef =
       state.sketch.activeSketchPath && state.settings?.sketchTargets
@@ -284,7 +285,7 @@ function KartTanimaBandi(): ReactElement | null {
         : undefined
     if (aktifHedef?.port || aktifHedef?.fqbn) return
     otomatikUsbRef.current = anahtar
-    stm32KartiniUygula(usbBulgu, true)
+    stm32KartiniUygula(usbBulgu, true, profil)
   }, [usbBulgu, stlinkSonuc, state.sketch.activeSketchPath, state.settings?.sketchTargets, stm32KartiniUygula])
 
   if (!oneri && !taniyor && !usbBulgu) return null
@@ -299,8 +300,10 @@ function KartTanimaBandi(): ReactElement | null {
     setUsbBulgu(null)
   }
 
+  const hedefProfil = stlinkSonuc?.durum === 'hedef' ? stm32ProfilChipId(stlinkSonuc.hedef.chipId) : null
+
   const stm32KartiniKullan = (): void => {
-    if (usbBulgu) stm32KartiniUygula(usbBulgu, false)
+    if (usbBulgu && hedefProfil) stm32KartiniUygula(usbBulgu, false, hedefProfil)
   }
 
   // ST-Link + STM32F407 (SWD IDCODE 0x413) algılanınca kartı ve simülasyonu otomatik hazırla.
@@ -341,9 +344,9 @@ function KartTanimaBandi(): ReactElement | null {
             </div>
           )}
         </div>
-        {stlinkMi(usbBulgu) && stlinkSonuc?.durum === 'hedef' && stlinkSonuc.hedef.chipId === '0x413' && (
+        {stlinkMi(usbBulgu) && hedefProfil && (
           <Tus tur="birincil" onClick={stm32KartiniKullan}>
-            {t('STM32F407 olarak kullan')}
+            {t('{kart} olarak kullan', { kart: hedefProfil.kisaAd })}
           </Tus>
         )}
         <Tus tur="hayalet" onClick={usbKapat}>

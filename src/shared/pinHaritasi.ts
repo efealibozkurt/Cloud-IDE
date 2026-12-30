@@ -230,8 +230,119 @@ function stm32Haritasi(): PinHaritasi {
   return { kartAdi: 'STM32F407', gruplar: [{ ad: 'GPIO pinleri', pinler }] }
 }
 
+/** STM32F103C8T6 (BluePill, LQFP48): PA0–PA15, PB0–PB15, PC13–PC15 */
+function stm32F103Haritasi(): PinHaritasi {
+  const pinler: HaritaPini[] = []
+  const ekle = (ad: string, ozellikler: PinOzellik[], not?: string): void => {
+    pinler.push({ numara: pinler.length, etiket: ad, ozellikler, not })
+  }
+  const portEkle = (port: string, kurallar: Record<number, [PinOzellik[], string?]>): void => {
+    for (let n = 0; n < 16; n++) {
+      const kural = kurallar[n] ?? [[], undefined]
+      ekle(`${port}${n}`, kural[0], kural[1])
+    }
+  }
+  portEkle('PA', {
+    0: [['adc', 'pwm'], 'ADC12_IN0 / TIM2_CH1'],
+    1: [['adc', 'pwm'], 'ADC12_IN1 / TIM2_CH2'],
+    2: [['adc', 'pwm', 'uart'], 'ADC12_IN2 / USART2_TX'],
+    3: [['adc', 'pwm', 'uart'], 'ADC12_IN3 / USART2_RX'],
+    4: [['adc', 'pwm', 'spi'], 'ADC12_IN4 / SPI1 NSS'],
+    5: [['adc', 'pwm', 'spi'], 'ADC12_IN5 / SPI1 SCK'],
+    6: [['adc', 'pwm', 'spi'], 'ADC12_IN6 / SPI1 MISO'],
+    7: [['adc', 'pwm', 'spi'], 'ADC12_IN7 / SPI1 MOSI'],
+    8: [['pwm'], 'TIM1_CH1'],
+    9: [['pwm', 'uart'], 'USART1_TX'],
+    10: [['pwm', 'uart'], 'USART1_RX'],
+    11: [['pwm'], 'USB DM'],
+    12: [['pwm'], 'USB DP'],
+    13: [[], 'SWDIO (SWD hata ayıklama)'],
+    14: [[], 'SWCLK (SWD hata ayıklama)'],
+    15: [['pwm'], 'JTAG TDI']
+  })
+  portEkle('PB', {
+    0: [['adc', 'pwm'], 'ADC12_IN8 / TIM3_CH3'],
+    1: [['adc', 'pwm'], 'ADC12_IN9 / TIM3_CH4'],
+    2: [[], 'BOOT1'],
+    3: [['pwm'], 'JTAG TDO'],
+    4: [['pwm'], 'NJTRST'],
+    5: [['pwm'], 'TIM3_CH2'],
+    6: [['pwm', 'i2c'], 'I2C1 SCL / TIM4_CH1'],
+    7: [['pwm', 'i2c'], 'I2C1 SDA / TIM4_CH2'],
+    8: [['pwm'], 'TIM4_CH3'],
+    9: [['pwm'], 'TIM4_CH4'],
+    10: [['pwm', 'uart'], 'USART3_TX'],
+    11: [['pwm', 'uart'], 'USART3_RX'],
+    12: [['spi'], 'SPI2 NSS'],
+    13: [['spi', 'pwm'], 'SPI2 SCK'],
+    14: [['spi', 'pwm'], 'SPI2 MISO'],
+    15: [['spi', 'pwm'], 'SPI2 MOSI']
+  })
+  ekle('PC13', [], 'BluePill kart üstü LED (aktif LOW)')
+  ekle('PC14', [], 'OSC32_IN (32 kHz kristal)')
+  ekle('PC15', [], 'OSC32_OUT (32 kHz kristal)')
+  return { kartAdi: 'STM32F103C8T6', gruplar: [{ ad: 'GPIO pinleri', pinler }] }
+}
+
+/** STM32F401/F411 BlackPill (LQFP48): PA0–PA15, PB0–PB15, PC13–PC15 */
+function stm32BlackPillHaritasi(ad: string): PinHaritasi {
+  const pinler: HaritaPini[] = []
+  const ekle = (pinAdi: string, ozellikler: PinOzellik[], not?: string): void => {
+    pinler.push({ numara: pinler.length, etiket: pinAdi, ozellikler, not })
+  }
+  const portEkle = (port: string, kurallar: Record<number, [PinOzellik[], string?]>): void => {
+    for (let n = 0; n < 16; n++) {
+      const kural = kurallar[n] ?? [[], undefined]
+      ekle(`${port}${n}`, kural[0], kural[1])
+    }
+  }
+  portEkle('PA', {
+    0: [['adc', 'pwm', 'uart'], 'TIM2_CH1 / UART4_TX'],
+    1: [['adc', 'pwm', 'uart'], 'TIM2_CH2 / UART4_RX'],
+    2: [['adc', 'pwm', 'uart'], 'USART2_TX'],
+    3: [['adc', 'pwm', 'uart'], 'USART2_RX'],
+    4: [['adc', 'pwm', 'spi'], 'SPI1 NSS'],
+    5: [['adc', 'pwm', 'spi'], 'SPI1 SCK'],
+    6: [['adc', 'pwm', 'spi'], 'SPI1 MISO'],
+    7: [['adc', 'pwm', 'spi'], 'SPI1 MOSI'],
+    8: [['pwm', 'i2c'], 'I2C3 SCL / TIM1_CH1'],
+    9: [['pwm', 'uart'], 'USART1_TX'],
+    10: [['pwm', 'uart'], 'USART1_RX'],
+    11: [['pwm'], 'USB DM'],
+    12: [['pwm'], 'USB DP'],
+    13: [[], 'SWDIO (SWD hata ayıklama)'],
+    14: [[], 'SWCLK (SWD hata ayıklama)'],
+    15: [['pwm'], 'JTAG TDI']
+  })
+  portEkle('PB', {
+    0: [['adc', 'pwm'], 'TIM3_CH3'],
+    1: [['adc', 'pwm'], 'TIM3_CH4'],
+    2: [[], 'BOOT1'],
+    3: [['pwm', 'spi'], 'SPI3 SCK / JTAG TDO'],
+    4: [['pwm', 'spi'], 'SPI3 MISO / NJTRST'],
+    5: [['pwm', 'spi'], 'SPI3 MOSI'],
+    6: [['pwm', 'i2c', 'uart'], 'I2C1 SCL / USART1_TX'],
+    7: [['pwm', 'i2c', 'uart'], 'I2C1 SDA / USART1_RX'],
+    8: [['pwm', 'i2c'], 'I2C1 SCL'],
+    9: [['pwm', 'i2c'], 'I2C1 SDA'],
+    10: [['pwm', 'i2c', 'spi'], 'SPI2 SCK / I2C2 SCL'],
+    11: [['pwm', 'i2c', 'spi'], 'SPI2 MISO / I2C2 SDA'],
+    12: [['spi'], 'SPI2 NSS'],
+    13: [['pwm', 'spi'], 'SPI2 SCK'],
+    14: [['pwm', 'spi'], 'SPI2 MISO'],
+    15: [['pwm', 'spi'], 'SPI2 MOSI']
+  })
+  ekle('PC13', [], 'BlackPill kart üstü LED (aktif LOW)')
+  ekle('PC14', [], 'OSC32_IN (32 kHz kristal)')
+  ekle('PC15', [], 'OSC32_OUT (32 kHz kristal)')
+  return { kartAdi: ad, gruplar: [{ ad: 'GPIO pinleri', pinler }] }
+}
+
 export function pinHaritasi(fqbn: string | null | undefined): PinHaritasi | null {
   if (!fqbn) return null
+  if (/^STMicroelectronics:stm32:GenF1(:|$)/i.test(fqbn)) return stm32F103Haritasi()
+  if (/^STMicroelectronics:stm32:GenF4.*pnum=BLACKPILL_F401/i.test(fqbn)) return stm32BlackPillHaritasi('STM32F401CCU6')
+  if (/^STMicroelectronics:stm32:GenF4.*pnum=BLACKPILL_F411/i.test(fqbn)) return stm32BlackPillHaritasi('STM32F411CEU6')
   if (/^STMicroelectronics:stm32:(GenF4|DiscoF407VG)(:|$)/i.test(fqbn)) return stm32Haritasi()
   const profil = kartProfili(fqbn)
   if (!profil) return null

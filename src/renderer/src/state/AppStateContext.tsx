@@ -32,7 +32,7 @@ import type {
 import { AI_PROVIDERS, DEFAULT_BAUD_RATE } from '@shared/types'
 import { fqbnSecenekleriyle, temelFqbn } from '@shared/boardFqbn'
 import { portlariSirala } from '@shared/portTanima'
-import { stlinkMi } from '@shared/usbCihazlari'
+import { dfuMi, stlinkMi } from '@shared/usbCihazlari'
 import { ayrilirkenHedef, hedefAnahtari, hedefTasi, hedefYaz, portSerisi, portuCoz, secimiHesapla } from '@shared/sketchHedefi'
 import { useToast } from './ToastContext'
 import { ayniDosyaMi, klasorIcindeMi } from '../utils/paths'
@@ -61,7 +61,19 @@ async function portlariGetir(): Promise<DetectedPort[]> {
       vendorId: c.vendorId,
       productId: c.productId
     }))
-  return portlariSirala([...seriPortlar, ...stlinkPortlari])
+  // STM32 DFU bootloader modu (ST-Link yokken): dfu-util ile yükleme hedefi olarak seçilebilsin
+  const dfuPortlari: DetectedPort[] = usbCihazlari
+    .filter((c) => dfuMi(c))
+    .map((c) => ({
+      address: `dfu:${c.yol}`,
+      label: `STM32 DFU (USB ${c.yol})`,
+      protocol: 'dfu',
+      protocolLabel: 'DFU',
+      matchingBoards: [],
+      vendorId: c.vendorId,
+      productId: c.productId
+    }))
+  return portlariSirala([...seriPortlar, ...stlinkPortlari, ...dfuPortlari])
 }
 
 // ────────────────────────────────────────────────────────────────────────

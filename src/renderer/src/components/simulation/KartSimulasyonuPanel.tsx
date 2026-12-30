@@ -40,6 +40,7 @@ import { useToast } from '../../state/ToastContext'
 import { useSimulasyonModelleri } from '../../state/SimulasyonModelContext'
 import { usePinSorunlari } from '../../hooks/usePinSorunlari'
 import { useT } from '../../i18n'
+import { temelFqbn } from '@shared/boardFqbn'
 import { ayniDosyaMi } from '../../utils/paths'
 import { cn } from '../../utils/cn'
 import KartCizimi, { type BuzzerDurumu } from './KartCizimi'
@@ -1239,7 +1240,8 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanimÄ
 function KartSimulasyonuPanel({ onKapat }: { onKapat?: () => void }): ReactElement | null {
   const { state } = useAppState()
   const fqbn = state.arduinoCli.selectedFqbn
-  const tanim = useMemo(() => kartSimulasyonuTanimla(fqbn), [fqbn])
+  const pnum = fqbn ? (state.settings?.boardOptions?.[temelFqbn(fqbn)]?.pnum ?? null) : null
+  const tanim = useMemo(() => kartSimulasyonuTanimla(fqbn, pnum), [fqbn, pnum])
   if (!tanim) return null
   return <KartSimulasyonuIcerik key={tanim.tur} tanim={tanim} onKapat={onKapat} />
 }

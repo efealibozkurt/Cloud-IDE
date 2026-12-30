@@ -9,6 +9,7 @@ import type { SimulasyonModelDurumu } from './simulasyonModelleri'
 import type { UsbCihazi } from './usbCihazlari'
 import { STM32_BOARD_MANAGER_URL } from './stm32'
 import type { StlinkHedefSonucu } from './stlinkHedefi'
+import type { SwdKayit } from './swdProtokol'
 /**
  * Main, preload ve renderer arasında paylaşılan ortak tip tanımları.
  * Preload katmanının contextBridge ile expose ettiği API'nin tek doğruluk
@@ -117,6 +118,20 @@ export const IPC_CHANNELS = {
   settings: {
     get: 'settings:get',
     set: 'settings:set'
+  },
+  swd: {
+    baslat: 'swd:baslat',
+    durum: 'swd:durum',
+    devam: 'swd:devam',
+    duraklat: 'swd:duraklat',
+    adimla: 'swd:adimla',
+    kayitlar: 'swd:kayitlar',
+    bellekOku: 'swd:bellekOku',
+    kesmeEkle: 'swd:kesmeEkle',
+    kesmeSil: 'swd:kesmeSil',
+    kesmeler: 'swd:kesmeler',
+    kapat: 'swd:kapat',
+    onOlay: 'swd:onOlay'
   },
   training: {
     summary: 'training:summary',
@@ -469,6 +484,39 @@ export interface UploadResult {
   success: boolean
   log: string
   topLevelError?: string
+}
+
+/** SWD hata ayıklama oturumu durumu */
+export interface SwdDurum {
+  bagli: boolean
+  calisiyor: boolean
+  port: number | null
+}
+
+export interface SwdBellekSonucu {
+  adres: string
+  uzunluk: number
+  hex: string
+  dokum: string
+}
+
+export type SwdOlay =
+  | { tur: 'durdu'; sebep: string; kayitlar: SwdKayit[] }
+  | { tur: 'kopuk'; mesaj: string }
+
+export interface SwdAPI {
+  baslat: () => Promise<{ durum: SwdDurum; kayitlar: SwdKayit[] }>
+  durum: () => Promise<SwdDurum>
+  devam: () => Promise<SwdDurum>
+  duraklat: () => Promise<SwdDurum>
+  adimla: () => Promise<{ durum: SwdDurum; kayitlar: SwdKayit[] }>
+  kayitlar: () => Promise<SwdKayit[]>
+  bellekOku: (adres: string, uzunluk: number) => Promise<SwdBellekSonucu>
+  kesmeEkle: (adres: string) => Promise<string[]>
+  kesmeSil: (adres: string) => Promise<string[]>
+  kesmeler: () => Promise<string[]>
+  kapat: () => Promise<void>
+  onOlay: (dinleyici: (olay: SwdOlay) => void) => () => void
 }
 
 /** STM32 yükleme öncesi alınan tam Flash yedeği */
@@ -1462,6 +1510,7 @@ export interface HistoryAPI {
 
 /** Renderer'a preload üzerinden expose edilen tüm API'lerin birleşimi */
 export interface DretAPI {
+  swd: SwdAPI
   diagnostics: DiagnosticsAPI
   training: TrainingAPI
   updater: UpdaterAPI
