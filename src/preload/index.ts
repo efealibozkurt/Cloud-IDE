@@ -10,6 +10,8 @@ import type {
   TrainingAPI,
   HistoryAPI,
   OtaAPI,
+  SwdAPI,
+  SwdOlay,
   OtaProgressEvent,
   UpdateStatus,
   UpdaterAPI,
@@ -51,6 +53,10 @@ const arduinoCli: ArduinoCliAPI = {
   listPorts: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listPorts),
   listAllBoards: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listAllBoards),
   probeBoard: (port) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.probeBoard, port),
+  resetTarget: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.resetTarget),
+  stm32Yedekleri: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.stm32Yedekleri),
+  stm32YedekGeriYukle: (operationId, dosya) =>
+    ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.stm32YedekGeriYukle, operationId, dosya),
   listLibraries: (force) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listLibraries, force),
   getLibrarySymbols: (force) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.getLibrarySymbols, force),
   searchLibraries: (query) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.searchLibraries, query),
@@ -107,6 +113,8 @@ const sketch: SketchAPI = {
 
 const serial: SerialAPI = {
   listPorts: () => ipcRenderer.invoke(IPC_CHANNELS.serial.listPorts),
+  listUsbDevices: () => ipcRenderer.invoke(IPC_CHANNELS.serial.listUsbDevices),
+  stlinkHedef: () => ipcRenderer.invoke(IPC_CHANNELS.serial.stlinkHedef),
   open: (port, baud) => ipcRenderer.invoke(IPC_CHANNELS.serial.open, port, baud),
   close: (port) => ipcRenderer.invoke(IPC_CHANNELS.serial.close, port),
   write: (data, lineEnding, port) => ipcRenderer.invoke(IPC_CHANNELS.serial.write, data, lineEnding, port),
@@ -245,7 +253,23 @@ const ota: OtaAPI = {
  * src/shared/types.ts içindeki DretAPI arayüzü genişletilmeli, sonra
  * burada gerçek implementasyon yazılmalıdır.
  */
+const swd: SwdAPI = {
+  baslat: () => ipcRenderer.invoke(IPC_CHANNELS.swd.baslat),
+  durum: () => ipcRenderer.invoke(IPC_CHANNELS.swd.durum),
+  devam: () => ipcRenderer.invoke(IPC_CHANNELS.swd.devam),
+  duraklat: () => ipcRenderer.invoke(IPC_CHANNELS.swd.duraklat),
+  adimla: () => ipcRenderer.invoke(IPC_CHANNELS.swd.adimla),
+  kayitlar: () => ipcRenderer.invoke(IPC_CHANNELS.swd.kayitlar),
+  bellekOku: (adres, uzunluk) => ipcRenderer.invoke(IPC_CHANNELS.swd.bellekOku, adres, uzunluk),
+  kesmeEkle: (adres) => ipcRenderer.invoke(IPC_CHANNELS.swd.kesmeEkle, adres),
+  kesmeSil: (adres) => ipcRenderer.invoke(IPC_CHANNELS.swd.kesmeSil, adres),
+  kesmeler: () => ipcRenderer.invoke(IPC_CHANNELS.swd.kesmeler),
+  kapat: () => ipcRenderer.invoke(IPC_CHANNELS.swd.kapat),
+  onOlay: (dinleyici) => olayaAbolOl<SwdOlay>(IPC_CHANNELS.swd.onOlay, dinleyici)
+}
+
 const api: DretAPI = {
+  swd,
   app: {
     getVersion: () => ipcRenderer.invoke(IPC_CHANNELS.app.getVersion),
     platform: process.platform

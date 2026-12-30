@@ -6,6 +6,10 @@ export * from './ozelSaglayici'
 
 import type { SistemBilgisi, TemizlemeBaglami } from './tanilama'
 import type { SimulasyonModelDurumu } from './simulasyonModelleri'
+import type { UsbCihazi } from './usbCihazlari'
+import { STM32_BOARD_MANAGER_URL } from './stm32'
+import type { StlinkHedefSonucu } from './stlinkHedefi'
+import type { SwdKayit } from './swdProtokol'
 /**
  * Main, preload ve renderer arasında paylaşılan ortak tip tanımları.
  * Preload katmanının contextBridge ile expose ettiği API'nin tek doğruluk
@@ -58,6 +62,9 @@ export const IPC_CHANNELS = {
     listPorts: 'arduinoCli:listPorts',
     listAllBoards: 'arduinoCli:listAllBoards',
     probeBoard: 'arduinoCli:probeBoard',
+    resetTarget: 'arduinoCli:resetTarget',
+    stm32Yedekleri: 'arduinoCli:stm32Yedekleri',
+    stm32YedekGeriYukle: 'arduinoCli:stm32YedekGeriYukle',
     listLibraries: 'arduinoCli:listLibraries',
     getLibrarySymbols: 'arduinoCli:getLibrarySymbols',
     searchLibraries: 'arduinoCli:searchLibraries',
@@ -99,6 +106,8 @@ export const IPC_CHANNELS = {
   },
   serial: {
     listPorts: 'serial:listPorts',
+    listUsbDevices: 'serial:listUsbDevices',
+    stlinkHedef: 'serial:stlinkHedef',
     open: 'serial:open',
     close: 'serial:close',
     write: 'serial:write',
@@ -109,6 +118,20 @@ export const IPC_CHANNELS = {
   settings: {
     get: 'settings:get',
     set: 'settings:set'
+  },
+  swd: {
+    baslat: 'swd:baslat',
+    durum: 'swd:durum',
+    devam: 'swd:devam',
+    duraklat: 'swd:duraklat',
+    adimla: 'swd:adimla',
+    kayitlar: 'swd:kayitlar',
+    bellekOku: 'swd:bellekOku',
+    kesmeEkle: 'swd:kesmeEkle',
+    kesmeSil: 'swd:kesmeSil',
+    kesmeler: 'swd:kesmeler',
+    kapat: 'swd:kapat',
+    onOlay: 'swd:onOlay'
   },
   training: {
     summary: 'training:summary',
@@ -328,13 +351,19 @@ export interface ExampleItem {
   /** Kategori alt klasörü varsa "Kategori/OrnekAdi" biçiminde (bkz. Deneyap kütüphanesi) */
   name: string
   folderPath: string
+  /** Uygulama demolarında önerilen temel FQBN (ör. STM32F407) */
+  fqbn?: string
+  /** Demo açıldığında uygulanacak kart seçenekleri */
+  boardOptions?: Record<string, string>
+  /** Kısa açıklama (demolar için) */
+  aciklama?: string
 }
 
 /** Aynı kütüphaneye/çekirdeğe ait örneklerin gruplandığı yapı (Örnekler menüsü için) */
 export interface ExampleGroup {
   /** Kütüphane adı ya da çekirdek-gömülü kütüphane adı */
   ownerName: string
-  source: 'library' | 'core'
+  source: 'library' | 'core' | 'demo'
   /** source 'core' ise örneğin geldiği kart platformunun adı (ör. "Deneyap Kart") */
   coreName?: string
   examples: ExampleItem[]
@@ -455,6 +484,51 @@ export interface UploadResult {
   success: boolean
   log: string
   topLevelError?: string
+}
+
+/** SWD hata ayıklama oturumu durumu */
+export interface SwdDurum {
+  bagli: boolean
+  calisiyor: boolean
+  port: number | null
+}
+
+export interface SwdBellekSonucu {
+  adres: string
+  uzunluk: number
+  hex: string
+  dokum: string
+}
+
+export type SwdOlay =
+  | { tur: 'durdu'; sebep: string; kayitlar: SwdKayit[] }
+  | { tur: 'kopuk'; mesaj: string }
+
+export interface SwdAPI {
+  baslat: () => Promise<{ durum: SwdDurum; kayitlar: SwdKayit[] }>
+  durum: () => Promise<SwdDurum>
+  devam: () => Promise<SwdDurum>
+  duraklat: () => Promise<SwdDurum>
+  adimla: () => Promise<{ durum: SwdDurum; kayitlar: SwdKayit[] }>
+  kayitlar: () => Promise<SwdKayit[]>
+  bellekOku: (adres: string, uzunluk: number) => Promise<SwdBellekSonucu>
+  kesmeEkle: (adres: string) => Promise<string[]>
+  kesmeSil: (adres: string) => Promise<string[]>
+  kesmeler: () => Promise<string[]>
+  kapat: () => Promise<void>
+  onOlay: (dinleyici: (olay: SwdOlay) => void) => () => void
+}
+
+/** STM32 yükleme öncesi alınan tam Flash yedeği */
+export interface Stm32Yedek {
+  /** Dosya adı (stm32-yedek klasörü içinde) */
+  dosya: string
+  /** Tam yol */
+  yol: string
+  /** Değiştirilme zamanı (ms) */
+  olusturma: number
+  /** Bayt cinsinden boyut */
+  boyut: number
 }
 
 // ────────────────────────────────────────────────────────────────────────
@@ -661,7 +735,8 @@ export const DEFAULT_EDITOR_THEME: EditorTemasi = 'vs-dark'
 /** Ön tanımlı ek kart yöneticisi (board manager) URL'leri */
 export const DEFAULT_BOARD_MANAGER_URLS = [
   'https://espressif.github.io/arduino-esp32/package_esp32_index.json',
-  'https://raw.githubusercontent.com/deneyapkart/deneyapkart-arduino-core/master/package_deneyapkart_index.json'
+  'https://raw.githubusercontent.com/deneyapkart/deneyapkart-arduino-core/master/package_deneyapkart_index.json',
+  STM32_BOARD_MANAGER_URL
 ] as const
 
 export type ReasoningEffort = 'low' | 'medium' | 'high'
@@ -753,6 +828,12 @@ export interface ArduinoCliAPI {
   listAllBoards: () => Promise<BoardOption[]>
   /** Seri porttaki AVR bootloader imzasını okuyup kartı tanır (ör. CH340 klon Mega 2560) */
   probeBoard: (port: string) => Promise<KartTanimaSonucu | null>
+  /** ST-Link üzerinden hedef MCU'yu resetler (st-flash reset) */
+  resetTarget: () => Promise<{ basarili: boolean; mesaj?: string }>
+  /** STM32 yükleme öncesi alınan Flash yedekleri (en yeni önce) */
+  stm32Yedekleri: () => Promise<Stm32Yedek[]>
+  /** Bir STM32 Flash yedeğini ST-Link üzerinden karta geri yükler; dosya verilmezse en yeni yedek */
+  stm32YedekGeriYukle: (operationId: string, dosya?: string) => Promise<UploadResult>
   listLibraries: (force?: boolean) => Promise<LibraryInfo[]>
   /** Kurulu kütüphanelerin başlıklarından çıkarılan çevrimdışı IntelliSense sembollerini döner */
   getLibrarySymbols: (force?: boolean) => Promise<KutuphaneSembolIndeksi>
@@ -812,6 +893,10 @@ export interface SketchAPI {
 
 export interface SerialAPI {
   listPorts: () => Promise<SerialPortInfo[]>
+  /** USB cihazları (seri port oluşturmayan programlayıcı/debugger dahil; Linux) */
+  listUsbDevices: () => Promise<UsbCihazi[]>
+  /** ST-Link'e bağlı hedef MCU bilgisi (SWD IDCODE; st-info --probe) */
+  stlinkHedef: () => Promise<StlinkHedefSonucu>
   open: (port: string, baud: number) => Promise<void>
   /** Port verilmezse birincil (en son açılan) port kapatılır */
   close: (port?: string) => Promise<void>
@@ -1425,6 +1510,7 @@ export interface HistoryAPI {
 
 /** Renderer'a preload üzerinden expose edilen tüm API'lerin birleşimi */
 export interface DretAPI {
+  swd: SwdAPI
   diagnostics: DiagnosticsAPI
   training: TrainingAPI
   updater: UpdaterAPI

@@ -8,6 +8,8 @@ import { usbCipiBul } from './usbCipleri'
 export type PortTuru = 'kart' | 'bluetooth' | 'diger'
 
 export function portTuru(p: Pick<DetectedPort, 'address' | 'protocol' | 'matchingBoards' | 'vendorId' | 'pnpId'>): PortTuru {
+  // ST-Link bir seri port değildir; kart portu gibi otomatik seçilmez
+  if (p.protocol === 'stlink' || p.protocol === 'dfu') return 'diger'
   // Kart paketi kartı tanıdıysa ya da ağ üzerinden bulunduysa kesin karttır
   if (p.protocol === 'network' || p.matchingBoards.some((k) => k.fqbn)) return 'kart'
   // Windows: BTHENUM; macOS/Linux: aygıt adında bluetooth / rfcomm geçer
@@ -19,6 +21,8 @@ export function portTuru(p: Pick<DetectedPort, 'address' | 'protocol' | 'matchin
 
 /** Port adının yanında gösterilecek kısa açıklama (çeviri anahtarı olarak da kullanılır) */
 export function portAciklamasi(p: DetectedPort): string {
+  if (p.protocol === 'stlink') return 'ST-Link (USB programlayıcı)'
+  if (p.protocol === 'dfu') return 'STM32 DFU (USB yükleyici)'
   const tur = portTuru(p)
   if (tur === 'bluetooth') return 'Bluetooth, kart değil'
   if (tur === 'diger') return 'Bilgisayarın kendi portu'

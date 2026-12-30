@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { DEFAULT_EDITOR_THEME } from '@shared/types'
+import { temelFqbn } from '@shared/boardFqbn'
 import { kartSimulasyonuTanimla } from '@shared/kartSimulasyonu'
 import KartSimulasyonuPanel from './components/simulation/KartSimulasyonuPanel'
 import KartTanimaBandi from './components/common/KartTanimaBandi'
+import Stm32CekirdekBandi from './components/common/Stm32CekirdekBandi'
 import TopBar from './components/layout/TopBar'
 import StatusBar from './components/layout/StatusBar'
 import CommandPalette from './components/layout/CommandPalette'
@@ -108,7 +110,8 @@ function AppShell(): ReactElement {
   const [sagSekme, setSagSekme] = useState<SagSekme>('seri')
   const [sagKartAcik, setSagKartAcik] = useState(false)
   const seciliFqbn = state.arduinoCli.selectedFqbn
-  const kartDestekli = Boolean(kartSimulasyonuTanimla(seciliFqbn))
+  const seciliPnum = seciliFqbn ? (state.settings?.boardOptions?.[temelFqbn(seciliFqbn)]?.pnum ?? null) : null
+  const kartDestekli = Boolean(kartSimulasyonuTanimla(seciliFqbn, seciliPnum))
   const sagKart = sagKartAcik && kartDestekli
   const sagSeri = seriKonum === 'sag' && sagSeriAcik
   const sagAi = state.dretAi.open
@@ -129,13 +132,13 @@ function AppShell(): ReactElement {
 
   // Desteklenen bir kart seçildiğinde sağ panelde kart simülasyonunu aç
   useEffect(() => {
-    if (kartSimulasyonuTanimla(seciliFqbn)) {
+    if (kartSimulasyonuTanimla(seciliFqbn, seciliPnum)) {
       setSagKartAcik(true)
       setSagSekme('kart')
     } else {
       setSagKartAcik(false)
     }
-  }, [seciliFqbn])
+  }, [seciliFqbn, seciliPnum])
 
   const toggleKartSimulasyonu = (): void => {
     if (!kartDestekli) return
@@ -329,6 +332,7 @@ function AppShell(): ReactElement {
         />
         <CliStatusBanner />
         <KartTanimaBandi />
+        <Stm32CekirdekBandi />
 
         <div className="relative flex min-h-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col">

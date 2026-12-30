@@ -182,6 +182,20 @@ geldi ve gönderilen "Merhaba" harf harf `GELEN:M`, `GELEN:e`… olarak yankıla
 - Kütüphane–model eşlemeleri: `Adafruit BME280 Library` ↔ `bme280`, `Adafruit BMP280 Library` ↔ `bmp280`, `Adafruit MPU6050` ↔ `mpu6050`, `Adafruit HMC5883 Unified` ↔ `hmc5883l`, `QMC5883LCompass` ↔ `qmc5883l`, `TinyGPSPlus` ↔ `gps-neo6m`. DHT22/DS18B20 gibi tek hat zamanlamalı modeller henüz katalogda yoktur.
 - Ayrıntılar, model ekleme rehberi ve sınırlar: [`simulasyon-modelleri.md`](simulasyon-modelleri.md).
 
+## STM32F407 — ST-Link ile programlama + görsel kart (v0.6.4)
+
+ST-Link V2'ye bağlı STM32F405/407 hedefi **STM32F407 olarak kullan** ile Generic F4
+(`GenF4`, `pnum=BLACK_F407VG`) kartına ve `stlink` portuna bağlanır. STM32duino çekirdeğiyle
+derlenir, ST-Link üzerinden `st-flash` ile yüklenir; görsel simülasyon kartı 82 GPIO
+(PA0–PH1) ve LED/buton/röle/buzzer içerir. Ayrıntılı rehber: [`stm32-f407.md`](stm32-f407.md).
+
+## USB cihaz tanıma — ST-Link V2 ve programlayıcılar (v0.6.2 → v0.6.3)
+
+Seri port oluşturmayan USB programlayıcı/debugger'lar (ST-Link V2, J-Link, CMSIS-DAP,
+USBasp vb.) USB VID/PID ile tanınır ve üst şeritte adları, türleri ve USB yolları
+gösterilir. ST-Link için ayrıca **hedef MCU ve Cortex çekirdeği** `st-info --probe` ile
+okunur (v0.6.3). Ayrıntılı rehber: [`usb-tanima.md`](usb-tanima.md).
+
 ## Arduino Mega 2560 — kart tanıma ve görsel pin testi (v0.6.0)
 
 > Ayrıntılı rehber (kart tanıma, donanım özellikleri, iki butonlu örnek, sınırlar): [`mega-2560.md`](mega-2560.md)
@@ -371,6 +385,45 @@ takma adlarını da (`GPKEY`, `RGB_BUILTIN`, `LED_BUILTIN`) tanır.
   kart tanımına `motor`/`bilesenBaslangici` alanları.
 - **v0.2.2 — Deneyap Mini v2:** D0–D14 ve A0–A7 pinleri, GPKEY/RGB takma adları, görsel test,
   kırmızı Deneyap kart çizimi, kaynak metninden pin kullanımı taraması.
+- **Otomatik STM32 tanıma (v1.10.0 tabanlı katkı):** ST-Link V2 + STM32F407 hedefi
+  açılışta takılıysa ilk USB taramasında, sonradan takılırsa 3 saniyelik taramada otomatik
+  seçilir (Generic STM32F4 `BLACK_F407VG` + `stlink:<yol>` + simülasyon kartı). Açık
+  sketch'in kayıtlı hedefi korunur; pencere gizliyken tarama duraklar. İlk kurulum
+  sihirbazına **STM32F407 (ST-Link)** kartı eklendi. Ayrıntı: `stm32-f407.md`, `usb-tanima.md`.
+- **v0.6.12 — STM32 pin yetenekleri ve modları:** pin başına ADC/DAC/PWM/I2C/SPI/UART
+  rozetleri; Giriş/Çıkış + Dijital/Analog (ADC-DAC)/PWM modu; kart üzerinde `IN·D`,
+  `OUT·A`, `OUT·PWM` rozeti; potansiyometre yalnız ADC pinlerine, Servo yalnız PWM
+  pinlerine; uyumsuz bileşen/mod engellenir.
+- **v0.6.11 — Demo_Flasor:** Polis flaşörü sketch'i Örnekler menüsüne gömülü demo
+  olarak eklendi (Demolar → Cloud IDE → Demo_Flasor); açılınca STM32F407 kartı ve stlink
+  portu otomatik seçilir.
+- **v0.6.10 — Reset görünürlüğü:** B2/Reset sonrası zamanlı desen 250 ms sönük dönemden
+  sonra ilk adımdan yeniden başlar (resetin etkisi görünür).
+- **v0.6.9 — Polis flaşörü + birlikte reset:** `loop()` içindeki `digitalWrite` + `delay`
+  zamanlı deseni görsel motorda oynatılır (STM32 LD5 kırmızı PD14 / LD6 mavi PD15 polis
+  flaşörü). Üst çubukta **Kartı resetle** (`st-flash reset`) ve simülasyon B2 reset canlı
+  kartı da resetleyip simülasyonu baştan başlatır.
+- **v0.6.8 — Koşulsuz digitalWrite kuralları:** `if/else` dışındaki
+  `digitalWrite(pin, HIGH/LOW)` çağrıları görsel motorda uygulanır; B1/B2 veya reset
+  sonrası LED'ler yanık kalır (STM32 LED sketch'i).
+- **v0.6.7 — STM32F407 sabit butonları:** B1 (PA0 kullanıcı butonu, basılıyken HIGH) ve
+  B2 (NRST reset) simülasyon kartında sabit çizilir; B1 PA0 girişini sürer, B2 çıkışları
+  ve basılı bileşen butonlarını sıfırlar.
+- **v0.6.6 — STM32F407 sabit kart LED’leri:** LD3–LD6 (PD12 yeşil, PD13 turuncu,
+  PD14 kırmızı, PD15 mavi) simülasyon kartının üzerinde sabit çizilir; pin adı ve rengi
+  yazılıdır, pin HIGH olunca yanar.
+- **v0.6.5 — STM32F407 LED’leri:** kart üstü 4 sabit LED (LD3–LD6: PD12 yeşil, PD13
+  turuncu, PD14 kırmızı, PD15 mavi) sketch ile yakıldı ve simülasyon kartında aktive edildi.
+- **v0.6.4 — STM32F407 programlama + simülasyon:** ST-Link V2 hedefi STM32F405/407
+  (chipid 0x413) tanınınca "STM32F407 olarak kullan"; Generic F4 (BLACK_F407VG) + `stlink`
+  portu; STM32duino derleme, `.bin` çıktısı, `st-flash` ile ST-Link yükleme; STM32F407
+  görsel kartı (82 GPIO, pin özellikleri, LED/buton/röle/buzzer). Ayrıntı: `stm32-f407.md`.
+- **v0.6.3 — ST-Link hedef MCU tanıma:** ST-Link'e bağlı hedefin SWD IDCODE'u
+  `st-info --probe` ile okunur; MCU ailesi, Cortex çekirdeği, Flash/SRAM şeritte ikinci
+  satırda gösterilir. Ayrıntı: `usb-tanima.md`.
+- **v0.6.2 — USB cihaz tanıma:** ST-Link V2 ve benzeri programlayıcı/debugger'lar USB
+  VID/PID ile tanınır; şeritte ad, USB yolu ve bus gösterilir; "Kartı tanı" ile geri gelir.
+  Ayrıntı: `usb-tanima.md`.
 - **v0.6.1 — İki buton testi:** Buton kartına ANLIK/MANDAL davranışı, else'siz if kural desteği,
   Mega 2560 anlık + mandallı buton ile röle testi.
 - **v0.6.0 — Arduino Mega 2560:** bootloader imzasıyla tak-tanı (ATmega2560), kart özellikleri,

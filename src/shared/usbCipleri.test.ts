@@ -7,6 +7,7 @@ describe('usbCipiBul', () => {
     expect(usbCipiBul('1a86', '7523')?.ad).toMatch(/CH340/)
     expect(usbCipiBul('0x10c4', '0xea60')?.ad).toMatch(/CP210x/)
     expect(usbCipiBul('303A', '1001')?.ad).toMatch(/Espressif/)
+    expect(usbCipiBul('0483', '5740')?.ad).toMatch(/STM32/)
   })
   it('ürün kimliği gerektiren girdide yanlış ürünü eşlemez', () => {
     expect(usbCipiBul('10C4', '0001')).toBeNull()

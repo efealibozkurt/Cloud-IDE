@@ -2,6 +2,7 @@ import { type ReactElement } from 'react'
 import type { KartSimulasyonTanimı } from '@shared/kartSimulasyonu'
 import DeneyapKarti from './DeneyapKarti'
 import WokwiParca from './WokwiParca'
+import Stm32Karti from './Stm32Karti'
 
 interface Props {
   tanim: KartSimulasyonTanimı
@@ -17,6 +18,10 @@ interface Props {
 function KartGovdesi({ tanim, parlakliklar = {}, calisiyor = false, txAktif = false }: Props): ReactElement {
   const board = tanim.board
   const d13 = calisiyor && (parlakliklar.D13 ?? 0) > 0.08
+
+  if (tanim.tur === 'stm32f407') {
+    return <Stm32Karti board={board} parlakliklar={parlakliklar} calisiyor={calisiyor} />
+  }
 
   if (tanim.tur === 'deneyap-mini-v2') {
     return <DeneyapKarti board={board} parlakliklar={parlakliklar} calisiyor={calisiyor} />

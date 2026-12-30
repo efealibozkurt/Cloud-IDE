@@ -10,6 +10,8 @@ import {
   analogKanalNo,
   basitKurallariCikar,
   bilesenEklenebilirMi,
+  bilesenPinUygunMu,
+  bilesenVarsayilanModu,
   bilesenPinHaritasi,
   bilesenPinleri,
   bilesenRolEtiketi,
@@ -21,16 +23,24 @@ import {
   kuralCikislariHesapla,
   varsayilanBilesenPinleri,
   yeniBilesen,
+  zamanliDeseniCikar,
   type BilesenTuru,
   type KartSimulasyonTanimı,
+  type PinModu,
+  type PinSinyali,
+  type PinYonu,
+  VARSAYILAN_PIN_MODU,
   type SimBilesen,
   type SimulasyonKartTuru
 } from '@shared/kartSimulasyonu'
+const PIN_OZET_ETIKETI: Record<string, string> = { adc: 'ADC', dac: 'DAC', pwm: 'PWM', i2c: 'I2C', spi: 'SPI', uart: 'UART' }
+
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
 import { useSimulasyonModelleri } from '../../state/SimulasyonModelContext'
 import { usePinSorunlari } from '../../hooks/usePinSorunlari'
 import { useT } from '../../i18n'
+import { temelFqbn } from '@shared/boardFqbn'
 import { ayniDosyaMi } from '../../utils/paths'
 import { cn } from '../../utils/cn'
 import KartCizimi, { type BuzzerDurumu } from './KartCizimi'
@@ -135,6 +145,11 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   const [txAktif, setTxAktif] = useState(false)
   const [basiliIdler, setBasiliIdler] = useState<Set<string>>(() => new Set())
   const [gorselCikislar, setGorselCikislar] = useState<Record<string, boolean>>({})
+  const [sabitButonlar, setSabitButonlar] = useState<{ PA0: boolean; NRST: boolean }>({ PA0: false, NRST: false })
+  const [zamanliSeviyeler, setZamanliSeviyeler] = useState<Record<string, boolean>>({})
+  const [resetSayaci, setResetSayaci] = useState(0)
+  const [pinModlari, setPinModlari] = useState<Record<string, PinModu>>({})
+  const baslatRef = useRef<() => Promise<void>>(async () => {})
   const [modelMerkeziAcik, setModelMerkeziAcik] = useState(false)
 
   const simRef = useRef<UnoSimulator | null>(null)
@@ -232,6 +247,11 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
     [kaynakKod, tanim]
   )
 
+  const zamanliDesen = useMemo(
+    () => (tanim.motor === 'gorsel' ? zamanliDeseniCikar(kaynakKod, tanim) : null),
+    [kaynakKod, tanim]
+  )
+
   const desteklenmeyenler = useMemo(
     () => (tanim.motor === 'avr' ? desteklenmeyenOzellikler(kaynakKod) : []),
     [tanim.motor, kaynakKod]
@@ -253,20 +273,66 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   const gorselSeviyeler = useMemo(() => {
     if (tanim.motor !== 'gorsel' || durum !== 'calisiyor') return null
     const giris = girisSeviyeleri(bilesenler, tanim.pinler, basiliIdler)
+    // Kart üstü sabit B1 kullanıcı butonu (PA0): basılıyken giriş HIGH
+    if (sabitButonlar.PA0) giris.PA0 = true
+    for (const b of bilesenler) {
+      if (b.tur === 'potansiyometre') giris[b.pin] = (b.deger ?? 0) >= 50
+    }
     const kuralCikis = basitKurallar.length > 0 ? kuralCikislariHesapla(basitKurallar, giris) : {}
     const pinDurum: Record<string, boolean> = {}
     const parlak: Record<string, number> = {}
     for (const pin of tanim.pinler) {
       const butonlu = bilesenler.some((b) => b.tur === 'buton' && b.pin === pin.id)
+      const potansiyometre = bilesenler.find((b) => b.tur === 'potansiyometre' && b.pin === pin.id)
+      const servo = bilesenler.find((b) => b.tur === 'servo' && b.pin === pin.id)
       let deger: boolean
-      if (butonlu) deger = giris[pin.id]
+      if (pin.id in zamanliSeviyeler) deger = Boolean(zamanliSeviyeler[pin.id])
+      else if (potansiyometre) deger = (potansiyometre.deger ?? 0) >= 50
+      else if (servo) deger = (servo.deger ?? 0) > 0
+      else if (butonlu) deger = giris[pin.id]
       else if (pin.id in kuralCikis) deger = kuralCikis[pin.id]
+      else if (pin.id === 'PA0' && sabitButonlar.PA0) deger = true
       else deger = Boolean(gorselCikislar[pin.id])
       pinDurum[pin.id] = deger
-      parlak[pin.id] = deger ? 1 : 0
+      parlak[pin.id] = potansiyometre
+        ? Math.max(0, Math.min(100, potansiyometre.deger ?? 0)) / 100
+        : servo
+          ? Math.max(0, Math.min(180, servo.deger ?? 0)) / 180
+          : deger
+            ? 1
+            : 0
     }
     return { pinDurumlari: pinDurum, parlakliklar: parlak }
-  }, [tanim.motor, tanim.pinler, durum, bilesenler, basiliIdler, gorselCikislar, basitKurallar])
+  }, [tanim.motor, tanim.pinler, durum, bilesenler, basiliIdler, gorselCikislar, basitKurallar, sabitButonlar, zamanliSeviyeler])
+
+  // Görsel motorda delay() içeren loop() desenlerini (ör. polis flaşörü) gerçek zamanlı oynat
+  useEffect(() => {
+    if (tanim.motor !== 'gorsel' || durum !== 'calisiyor' || !zamanliDesen || zamanliDesen.adimlar.length === 0) {
+      setZamanliSeviyeler({})
+      return
+    }
+    let iptal = false
+    let zamanlayici: ReturnType<typeof setTimeout> | null = null
+    let indeks = 0
+    let seviyeler: Record<string, boolean> = {}
+    const adimUygula = (): void => {
+      if (iptal || !zamanliDesen) return
+      const adim = zamanliDesen.adimlar[indeks]
+      const yeni = { ...seviyeler }
+      for (const y of adim.yazimlar) yeni[y.pin] = y.seviye === 'HIGH'
+      seviyeler = yeni
+      setZamanliSeviyeler(yeni)
+      indeks = (indeks + 1) % zamanliDesen.adimlar.length
+      zamanlayici = setTimeout(adimUygula, Math.max(10, adim.gecikmeMs))
+    }
+    // Reset/başlatma sonrası kısa sönük dönem: resetin etkisi görünür olsun
+    zamanlayici = setTimeout(adimUygula, 250)
+    return () => {
+      iptal = true
+      if (zamanlayici) clearTimeout(zamanlayici)
+      setZamanliSeviyeler({})
+    }
+  }, [tanim.motor, durum, zamanliDesen, resetSayaci])
 
   const aktifSketch = useMemo(() => {
     const { info, workspaceSketches, activeSketchPath } = state.sketch
@@ -418,6 +484,8 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
     }
   }
 
+  baslatRef.current = baslatSimulasyon
+
   const bilesenEkle = (tur: BilesenTuru): void => {
     if (!seciliPin) {
       toastGoster(t('Önce karttan bir pin seçin'), 'hata')
@@ -453,12 +521,44 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
       toastGoster(t('Potansiyometre ve LDR yalnız analog pinlere (A0–A5) bağlanır.'), 'hata')
       return
     }
+    if (tanim.tur === 'stm32f407') {
+      const pin = tanim.pinler.find((p) => p.id === seciliPin)
+      const pinHata = pin ? bilesenPinUygunMu(tur, pin, bilesenVarsayilanModu(tur)) : 'Pin bulunamadı.'
+      if (pinHata) {
+        toastGoster(t(pinHata), 'hata')
+        return
+      }
+    }
     const engel = bilesenEklenebilirMi(bilesenler, tur, seciliPin)
     if (engel) {
       toastGoster(t(engel), 'hata')
       return
     }
     setBilesenler((onceki) => [...onceki, yeniBilesen(onceki, tur, seciliPin)])
+    if (tanim.tur === 'stm32f407') {
+      const mod = bilesenVarsayilanModu(tur)
+      setPinModlari((o) => ({ ...o, [seciliPin]: mod }))
+    }
+  }
+
+  const pinModuDegistir = (yon: PinYonu, sinyali: PinSinyali): void => {
+    if (!seciliPin || tanim.tur !== 'stm32f407') return
+    const pin = tanim.pinler.find((p) => p.id === seciliPin)
+    if (!pin) return
+    const oz = pin.ozellikler
+    let yeniSinyal: PinSinyali = sinyali
+    if (yeniSinyal === 'analog' && !(yon === 'in' ? oz.includes('adc') : oz.includes('dac'))) yeniSinyal = 'dijital'
+    if (yeniSinyal === 'pwm' && (yon !== 'out' || !oz.includes('pwm'))) yeniSinyal = 'dijital'
+    const yeni: PinModu = { yon, sinyali: yeniSinyal }
+    for (const b of bilesenler) {
+      if (b.pin !== seciliPin) continue
+      const hata = bilesenPinUygunMu(b.tur, pin, yeni)
+      if (hata) {
+        toastGoster(t(hata), 'hata')
+        return
+      }
+    }
+    setPinModlari((o) => ({ ...o, [seciliPin]: yeni }))
   }
 
   const modelBileseniEkle = (model: SimulasyonModeli): void => {
@@ -625,6 +725,45 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
     })
   }
 
+  // Canlı kart Reset düğmesi: simülasyondaki zamanlı deseni/pinleri de sıfırla ve gerekirse başlat
+  useEffect(() => {
+    const dinle = (): void => {
+      setResetSayaci((x) => x + 1)
+      setGorselCikislar({})
+      setPinDurumlari({})
+      setBasiliIdler(new Set())
+      if (tanim.motor === 'gorsel' && durum !== 'calisiyor') void baslatRef.current()
+    }
+    window.addEventListener('cloudide:kart-reset', dinle)
+    return () => window.removeEventListener('cloudide:kart-reset', dinle)
+  }, [tanim.motor, durum])
+
+  const sabitButonBasla = (ad: string): void => {
+    setSabitButonlar((o) => ({ ...o, [ad]: true }))
+    if (ad === 'PA0') setGorselCikislar((o) => ({ ...o, PA0: true }))
+    if (ad === 'NRST') {
+      // Reset: çıkışları ve basılı bileşen butonlarını sıfırla; canlı kartı da resetle
+      setGorselCikislar({})
+      setPinDurumlari({})
+      setBasiliIdler(new Set())
+      setResetSayaci((x) => x + 1)
+      if (tanim.tur === 'stm32f407') void window.api.arduinoCli.resetTarget().catch(() => {})
+      if (tanim.motor === 'gorsel' && durum !== 'calisiyor') void baslatRef.current()
+    }
+  }
+
+  const sabitButonBirak = (ad: string): void => {
+    setSabitButonlar((o) => ({ ...o, [ad]: false }))
+    if (ad === 'PA0') {
+      setGorselCikislar((o) => {
+        if (!o.PA0) return o
+        const yeni = { ...o }
+        delete yeni.PA0
+        return yeni
+      })
+    }
+  }
+
   const butonDavranisDegistir = (id: string): void => {
     setBasiliIdler((onceki) => {
       if (!onceki.has(id)) return onceki
@@ -743,25 +882,104 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
             {seciliPin ?? t('seçilmedi')}
           </span>
         </span>
-        {desteklenen.map((tur) => (
+        {tanim.tur === 'stm32f407' && seciliPin && (() => {
+          const pin = tanim.pinler.find((p) => p.id === seciliPin)
+          if (!pin) return null
+          const mod = pinModlari[seciliPin] ?? VARSAYILAN_PIN_MODU
+          const adcVar = pin.ozellikler.includes('adc')
+          const dacVar = pin.ozellikler.includes('dac')
+          const pwmVar = pin.ozellikler.includes('pwm')
+          const analogVar = mod.yon === 'in' ? adcVar : dacVar
+          const dugmeSinifi = (aktif: boolean): string =>
+            cn(
+              'h-5 rounded border px-1.5 text-[10px] transition-colors',
+              aktif
+                ? 'border-accent-border bg-accent-soft text-accent-text'
+                : 'border-hairline bg-elevated text-ink-secondary hover:border-strong',
+              'disabled:cursor-not-allowed disabled:opacity-40'
+            )
+          return (
+            <span className="inline-flex flex-wrap items-center gap-1" title={pin.not}>
+              {pin.ozellikler
+                .filter((o) => o in PIN_OZET_ETIKETI)
+                .map((o) => (
+                  <span
+                    key={o}
+                    className="rounded border border-hairline bg-inset px-1 font-mono text-[9px] font-semibold uppercase text-ink-muted"
+                  >
+                    {PIN_OZET_ETIKETI[o]}
+                  </span>
+                ))}
+              <span className="mx-0.5 h-4 w-px bg-hairline" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => pinModuDegistir('in', mod.sinyali)}
+                className={dugmeSinifi(mod.yon === 'in')}
+                title={t('Giriş (IN)')}
+              >
+                {t('Giriş')}
+              </button>
+              <button
+                type="button"
+                onClick={() => pinModuDegistir('out', mod.sinyali)}
+                className={dugmeSinifi(mod.yon === 'out')}
+                title={t('Çıkış (OUT)')}
+              >
+                {t('Çıkış')}
+              </button>
+              <button
+                type="button"
+                onClick={() => pinModuDegistir(mod.yon, 'dijital')}
+                className={dugmeSinifi(mod.sinyali === 'dijital')}
+              >
+                {t('Dijital')}
+              </button>
+              <button
+                type="button"
+                disabled={!analogVar}
+                onClick={() => pinModuDegistir(mod.yon, 'analog')}
+                className={dugmeSinifi(mod.sinyali === 'analog')}
+                title={mod.yon === 'in' ? t('Analog giriş (ADC)') : t('Analog çıkış (DAC)')}
+              >
+                {mod.yon === 'in' ? t('Analog (ADC)') : t('Analog (DAC)')}
+              </button>
+              <button
+                type="button"
+                disabled={mod.yon !== 'out' || !pwmVar}
+                onClick={() => pinModuDegistir(mod.yon, 'pwm')}
+                className={dugmeSinifi(mod.sinyali === 'pwm')}
+                title={t('PWM çıkışı')}
+              >
+                PWM
+              </button>
+            </span>
+          )
+        })()}
+        {desteklenen.map((tur) => {
+          const pinNesnesi = tanim.tur === 'stm32f407' && seciliPin ? tanim.pinler.find((p) => p.id === seciliPin) : undefined
+          const pinEngel = pinNesnesi ? bilesenPinUygunMu(tur, pinNesnesi, bilesenVarsayilanModu(tur)) : null
+          return (
           <button
             key={tur}
             type="button"
             onClick={() => bilesenEkle(tur)}
-            disabled={!seciliPin || bilesenler.length >= EN_FAZLA_BILESEN}
+            disabled={!seciliPin || bilesenler.length >= EN_FAZLA_BILESEN || Boolean(pinEngel)}
             title={
               !seciliPin
                 ? t('Önce karttan bir pin seçin')
-                : cokPinliMi(tur)
-                  ? `${t(BILESEN_ADLARI[tur])} — ${t('pinler otomatik atanır')}`
-                  : t(`${BILESEN_ADLARI[tur]} ekle`)
+                : pinEngel
+                  ? t(pinEngel)
+                  : cokPinliMi(tur)
+                    ? `${t(BILESEN_ADLARI[tur])} — ${t('pinler otomatik atanır')}`
+                    : t(`${BILESEN_ADLARI[tur]} ekle`)
             }
             className="flex h-6 items-center gap-1 rounded-control border border-hairline bg-elevated px-2 text-[10.5px] font-medium text-ink-secondary hover:border-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Plus className="h-3 w-3" />
             {t(BILESEN_ADLARI[tur])}
           </button>
-        ))}
+          )
+        })}
         {tanim.motor === 'avr' &&
           kuruluModeller.map((model) => {
             const pinGerekli = model.bilesenTuru === 'analog-sensor' || model.bilesenTuru === 'dijital-sensor'
@@ -874,6 +1092,10 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
           onDavranisDegistir={butonDavranisDegistir}
           onDegerDegistir={degerDegistir}
           onModelDegerDegistir={modelDegerDegistir}
+          pinModlari={pinModlari}
+          sabitButonlar={sabitButonlar}
+          onSabitButonBasla={sabitButonBasla}
+          onSabitButonBirak={sabitButonBirak}
         />
 
         <div className="mt-2 rounded-control border border-hairline bg-inset px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-muted">
@@ -884,6 +1106,20 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
                   ? t('Görsel pin testi açık: pini tıklayarak çıkış seviyesini HIGH/LOW yap; buton GND ise boşta yüksek, basınca düşüktür.')
                   : t('Başlat: görsel pin testini açar. Bu kart için firmware emülasyonu yoktur; pin ve bileşen davranışı elle test edilir.')}
               </p>
+              {tanim.tur === 'stm32f407' && (
+                <>
+                  <p className="mt-1 text-ink-secondary">
+                    {t('STM32F407: STM32F407VGT6, Cortex-M4F, 168 MHz, 1 MB Flash, 192 KB SRAM; 82 GPIO, 3×12-bit ADC, 3× I2C, 6× SPI, 4 UART, 2× CAN, USB OTG, SWD.')}
+                  </p>
+                  <p className="mt-1">{t('STM32F407 görsel test bileşenleri: LED, buton, röle ve buzzer.')}</p>
+                  <p className="mt-1 text-ink-muted">
+                    {t('Kart üstü sabit LED’ler: LD3 PD12 (yeşil) · LD4 PD13 (turuncu) · LD5 PD14 (kırmızı) · LD6 PD15 (mavi) — pin HIGH olunca yanar.')}
+                  </p>
+                  <p className="mt-1 text-ink-muted">
+                    {t('Kart üstü sabit butonlar: B1 kullanıcı butonu → PA0 (basılıyken HIGH) · B2 → NRST (reset).')}
+                  </p>
+                </>
+              )}
               {tanim.tur === 'mega' && (
                 <>
                   <p className="mt-1 text-ink-secondary">
@@ -928,6 +1164,8 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
             {tanim.motor === 'gorsel'
               ? tanim.tur === 'mega'
                 ? t('Sınır: Mega 2560 için firmware emülasyonu yoktur; pinler, LED, buton, röle ve buzzer görsel test edilir; koddaki basit digitalRead/digitalWrite kuralları uygulanır. Diğer çevre birimleri için gerçek kart kullanılmalıdır.')
+                : tanim.tur === 'stm32f407'
+                  ? t('Sınır: STM32F407 için firmware emülasyonu yoktur; pinler, LED, buton, röle ve buzzer görsel test edilir; koddaki basit digitalRead/digitalWrite kuralları uygulanır. Programlama ST-Link ile Derle/Yükle üzerinden yapılır.')
                 : t('Sınır: firmware çalıştırılmaz; pin, buton, LED ve röle görsel olarak test edilir. Gerçek kod davranışı için Wokwi/gerçek kart kullanılmalıdır.')
               : t('Sınır: dijital/analog pinler, Serial, EEPROM, Wire (I2C), Servo, LiquidCrystal, tone/buzzer, pulseIn/HC-SR04, PWM ve indirilebilir I2C/GPS modelleri desteklenir. SPI, SoftwareSerial, OLED/LoRa/SD/NeoPixel, DHT/OneWire ve Wi-Fi yoktur; desteklenmeyen bir şey kullanılırsa panel uyarı gösterir.')}
           </p>
@@ -1002,7 +1240,8 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
 function KartSimulasyonuPanel({ onKapat }: { onKapat?: () => void }): ReactElement | null {
   const { state } = useAppState()
   const fqbn = state.arduinoCli.selectedFqbn
-  const tanim = useMemo(() => kartSimulasyonuTanimla(fqbn), [fqbn])
+  const pnum = fqbn ? (state.settings?.boardOptions?.[temelFqbn(fqbn)]?.pnum ?? null) : null
+  const tanim = useMemo(() => kartSimulasyonuTanimla(fqbn, pnum), [fqbn, pnum])
   if (!tanim) return null
   return <KartSimulasyonuIcerik key={tanim.tur} tanim={tanim} onKapat={onKapat} />
 }

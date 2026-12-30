@@ -4,6 +4,9 @@ import { temelFqbn } from '@shared/boardFqbn'
 import { usbCipiBul } from '@shared/usbCipleri'
 import { portTuru } from '@shared/portTanima'
 import { hedefAnahtari, portuCoz } from '@shared/sketchHedefi'
+import { stlinkMi, usbCihaziAnahtari, usbCihaziGorunenAd, type UsbCihazi } from '@shared/usbCihazlari'
+import { stlinkHedefMetni, type StlinkHedefSonucu } from '@shared/stlinkHedefi'
+import { stm32ProfilChipId, type Stm32Profil } from '@shared/stm32'
 import { useToast } from '../../state/ToastContext'
 import { useAppState } from '../../state/AppStateContext'
 import { Tus } from './Tus'
@@ -54,12 +57,16 @@ function Yerlestir(metin: string, degerler: Record<string, string>): ReactElemen
 function KartTanimaBandi(): ReactElement | null {
   const t = useT()
   const { toastGoster } = useToast()
-  const { state, selectFqbn, selectPort } = useAppState()
+  const { state, selectFqbn, selectPort, setBoardOption } = useAppState()
   const { ports, selectedFqbn, selectedPort } = state.arduinoCli
   const [oneri, setOneri] = useState<Oneri | null>(null)
   const [taniyor, setTaniyor] = useState(false)
+  const [usbBulgu, setUsbBulgu] = useState<UsbCihazi | null>(null)
+  const [stlinkSonuc, setStlinkSonuc] = useState<StlinkHedefSonucu | null>(null)
   const oncekiPortlar = useRef<Set<string> | null>(null)
   const reddedilen = useRef<Set<string>>(new Set())
+  const kapatilanUsb = useRef<Set<string>>(new Set())
+  const otomatikUsbRef = useRef<string | null>(null)
 
   useEffect(() => {
     const simdiki = new Set(ports.map((p) => p.address))
@@ -75,7 +82,8 @@ function KartTanimaBandi(): ReactElement | null {
     const kartPortlari = ports.filter((p) => portTuru(p) === 'kart')
     const gelen = kartPortlari.find((p) => !onceki?.has(p.address) && !sahipli.has(p.address))
     // Sketch'in kendi portu varsa, o kart takılı değilken de başka karta geçilmez
-    if (gelen && !aktifHedef?.port && !kartPortlari.some((p) => p.address === selectedPort)) {
+    // Seçili port (ör. kullanıcının seçtiği ST-Link) port listesinde hâlâ duruyorsa otomatik seçim onu ezmez
+    if (gelen && !aktifHedef?.port && !ports.some((p) => p.address === selectedPort)) {
       selectPort(gelen.address, false)
       toastGoster(t('Kartınız {port} portunda bulundu ve seçildi.', { port: gelen.address }), 'bilgi')
     }
@@ -106,6 +114,25 @@ function KartTanimaBandi(): ReactElement | null {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ports])
 
+  const usbTara = useCallback(async (): Promise<UsbCihazi | null> => {
+    try {
+      const cihazlar = await window.api.serial.listUsbDevices()
+      const taninanlar = cihazlar.filter((c) => c.tanim !== null)
+      const mevcutAnahtarlar = new Set(taninanlar.map(usbCihaziAnahtari))
+      // Cihaz USB'den çıktıysa otomatik seçim ve "Kapat" hatırasını sıfırla;
+      // aynı cihaz yeniden takılınca tekrar otomatik algılanır/seçilir.
+      for (const anahtar of [...kapatilanUsb.current]) {
+        if (!mevcutAnahtarlar.has(anahtar)) kapatilanUsb.current.delete(anahtar)
+      }
+      if (otomatikUsbRef.current && !mevcutAnahtarlar.has(otomatikUsbRef.current)) {
+        otomatikUsbRef.current = null
+      }
+      return taninanlar.find((c) => !kapatilanUsb.current.has(usbCihaziAnahtari(c))) ?? null
+    } catch {
+      return null
+    }
+  }, [])
+
   const tani = useCallback(
     async (port: string): Promise<void> => {
       setTaniyor(true)
@@ -116,6 +143,7 @@ function KartTanimaBandi(): ReactElement | null {
             Boolean(selectedFqbn) && temelFqbn(selectedFqbn as string) === temelFqbn(sonuc.fqbn) && selectedPort === port
           if (ayni) toastGoster(t('Kart: {ad} (zaten seçili)', { ad: sonuc.ad }), 'bilgi')
           else setOneri({ port, kart: { name: sonuc.ad, fqbn: sonuc.fqbn } })
+          setUsbBulgu(null)
           return
         }
         const o = await cipOnerisi(port)
@@ -123,29 +151,101 @@ function KartTanimaBandi(): ReactElement | null {
           setOneri(o)
           toastGoster(t('Kart bootloader imzasına cevap vermedi. USB çipi: {cip}', { cip: o.cip.ad }), 'bilgi')
         } else {
-          toastGoster(t('Seri porttaki kart tanınamadı (bootloader yanıt vermedi).'), 'hata')
+          const usb = await usbTara()
+          if (usb) {
+            kapatilanUsb.current.delete(usbCihaziAnahtari(usb))
+            setUsbBulgu(usb)
+            toastGoster(t('Seri porttaki kart tanınamadı; USB’de {ad} bulundu.', { ad: usbCihaziGorunenAd(usb) }), 'bilgi')
+          } else {
+            toastGoster(t('Seri porttaki kart tanınamadı (bootloader yanıt vermedi).'), 'hata')
+          }
         }
       } finally {
         setTaniyor(false)
       }
     },
-    [selectedFqbn, selectedPort, toastGoster, t]
+    [selectedFqbn, selectedPort, toastGoster, t, usbTara]
   )
+
+  // ST-Link bulunduğunda hedef MCU'yu SWD üzerinden sorgula (st-info --probe).
+  // usbBulgu her "Kartı tanı"da yeni referansla geldiği için hedef de yeniden okunur.
+  useEffect(() => {
+    if (!usbBulgu || !stlinkMi(usbBulgu)) {
+      setStlinkSonuc(null)
+      return
+    }
+    let iptal = false
+    setStlinkSonuc(null)
+    window.api.serial
+      .stlinkHedef()
+      .then((sonuc) => {
+        if (!iptal) setStlinkSonuc(sonuc)
+      })
+      .catch(() => {
+        if (!iptal) setStlinkSonuc({ durum: 'yanit-yok' })
+      })
+    return () => {
+      iptal = true
+    }
+  }, [usbBulgu])
+
+  // Seri port oluşturmayan USB programlayıcı/debugger'ları (ör. ST-Link V2) düzenli yokla.
+  // Bu cihazlar takıldığında port listesi değişmediği için ayrıca USB taranması gerekir.
+  useEffect(() => {
+    let iptal = false
+    const tara = async (): Promise<void> => {
+      const bulgu = await usbTara()
+      if (iptal) return
+      setUsbBulgu((onceki) => {
+        const yeniAnahtar = bulgu ? usbCihaziAnahtari(bulgu) : null
+        const eskiAnahtar = onceki ? usbCihaziAnahtari(onceki) : null
+        return yeniAnahtar === eskiAnahtar ? onceki : bulgu
+      })
+    }
+    void tara()
+    const zaman = setInterval(() => {
+      // Pencere arka planda/minimize iken boşuna donanım taramayalım; görünür olunca hemen tarar
+      if (!document.hidden) void tara()
+    }, 3000)
+    const gorunurluk = (): void => {
+      if (!document.hidden) void tara()
+    }
+    document.addEventListener('visibilitychange', gorunurluk)
+    window.addEventListener('focus', gorunurluk)
+    return () => {
+      iptal = true
+      clearInterval(zaman)
+      document.removeEventListener('visibilitychange', gorunurluk)
+      window.removeEventListener('focus', gorunurluk)
+    }
+  }, [usbTara])
 
   useEffect(() => {
     const dinle = (): void => {
+      // Elle "Kartı tanı" daha önce kapatılmış USB bulgularını da yeniden gösterir
+      kapatilanUsb.current.clear()
       const seriKartlar = ports.filter((p) => p.protocol === 'serial' && portTuru(p) === 'kart')
       const hedef = seriKartlar.find((p) => p.address === selectedPort) ?? seriKartlar[0]
       if (!hedef) {
-        toastGoster(t('Takılı USB seri kart bulunamadı.'), 'hata')
+        void (async () => {
+          const usb = await usbTara()
+          if (usb) {
+            kapatilanUsb.current.delete(usbCihaziAnahtari(usb))
+            setUsbBulgu(usb)
+            toastGoster(t('Seri port yok; USB’de {ad} bulundu.', { ad: usbCihaziGorunenAd(usb) }), 'bilgi')
+          } else {
+            toastGoster(t('Takılı USB seri kart bulunamadı.'), 'hata')
+          }
+        })()
         return
       }
+      setUsbBulgu(null)
       reddedilen.current.delete(hedef.address)
       void tani(hedef.address)
     }
     window.addEventListener(KART_TANI_EVENT, dinle)
     return () => window.removeEventListener(KART_TANI_EVENT, dinle)
-  }, [ports, selectedPort, tani, toastGoster, t])
+  }, [ports, selectedPort, tani, toastGoster, t, usbTara])
 
   useEffect(() => {
     if (!oneri) return
@@ -153,18 +253,107 @@ function KartTanimaBandi(): ReactElement | null {
     return () => clearTimeout(z)
   }, [oneri])
 
-  if (!oneri) {
-    return taniyor ? (
+  const stm32KartiniUygula = useCallback(
+    (bulgu: UsbCihazi, otomatik: boolean, profil: Stm32Profil): void => {
+      void setBoardOption(profil.fqbn, 'pnum', profil.pnum)
+      selectFqbn(profil.fqbn, !otomatik)
+      // Port listesi henüz taranmamış olabilir; ST-Link adresi USB bulgusundan doğrudan türetilir
+      const stlinkAdres =
+        stlinkMi(bulgu) ? `stlink:${bulgu.yol}` : ports.find((p) => p.protocol === 'stlink')?.address
+      if (stlinkAdres) selectPort(stlinkAdres, !otomatik)
+      kapatilanUsb.current.add(usbCihaziAnahtari(bulgu))
+      setUsbBulgu(null)
+      toastGoster(
+        otomatik
+          ? t('ST-Link bulundu: {kart} seçildi.', { kart: profil.kisaAd })
+          : t('{kart} kartı seçildi (ST-Link).', { kart: profil.kisaAd }),
+        'bilgi'
+      )
+    },
+    [ports, selectFqbn, selectPort, setBoardOption, t, toastGoster]
+  )
+
+  useEffect(() => {
+    const anahtar = usbBulgu ? usbCihaziAnahtari(usbBulgu) : null
+    if (!anahtar || !usbBulgu || !stlinkMi(usbBulgu)) return
+    const profil = stlinkSonuc?.durum === 'hedef' ? stm32ProfilChipId(stlinkSonuc.hedef.chipId) : null
+    if (!profil) return
+    if (otomatikUsbRef.current === anahtar) return
+    const aktifHedef =
+      state.sketch.activeSketchPath && state.settings?.sketchTargets
+        ? state.settings.sketchTargets[hedefAnahtari(state.sketch.activeSketchPath)]
+        : undefined
+    if (aktifHedef?.port || aktifHedef?.fqbn) return
+    otomatikUsbRef.current = anahtar
+    stm32KartiniUygula(usbBulgu, true, profil)
+  }, [usbBulgu, stlinkSonuc, state.sketch.activeSketchPath, state.settings?.sketchTargets, stm32KartiniUygula])
+
+  if (!oneri && !taniyor && !usbBulgu) return null
+
+  const kapat = (): void => {
+    if (oneri) reddedilen.current.add(oneri.port)
+    setOneri(null)
+  }
+
+  const usbKapat = (): void => {
+    if (usbBulgu) kapatilanUsb.current.add(usbCihaziAnahtari(usbBulgu))
+    setUsbBulgu(null)
+  }
+
+  const hedefProfil = stlinkSonuc?.durum === 'hedef' ? stm32ProfilChipId(stlinkSonuc.hedef.chipId) : null
+
+  const stm32KartiniKullan = (): void => {
+    if (usbBulgu && hedefProfil) stm32KartiniUygula(usbBulgu, false, hedefProfil)
+  }
+
+  // ST-Link + STM32F407 (SWD IDCODE 0x413) algılanınca kartı ve simülasyonu otomatik hazırla.
+  // Açılışta takılıysa ilk USB taramasında, sonradan takılırsa cihaz görünür görünmez çalışır.
+  // Kullanıcının açık bir sketch hedefi varsa ona dokunulmaz; elle "STM32F407 olarak kullan" kalır.
+
+
+  if (taniyor && !oneri) {
+    return (
       <div role="status" className="flex shrink-0 items-center gap-3 border-b border-accent-border bg-accent-soft px-3.5 py-1.5 text-[12px] text-ink-secondary">
         <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent-text" aria-hidden="true" />
         {t('Kart taranıyor…')}
       </div>
-    ) : null
+    )
   }
-
-  const kapat = (): void => {
-    reddedilen.current.add(oneri.port)
-    setOneri(null)
+  if (!oneri) {
+    if (!usbBulgu) return null
+    const usbYol = usbBulgu.bus !== null ? `${usbBulgu.yol} (bus ${usbBulgu.bus})` : usbBulgu.yol
+    return (
+      <div role="status" className="flex shrink-0 items-center gap-3 border-b border-accent-border bg-accent-soft px-3.5 py-1.5 text-[12px]">
+        <Usb className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+        <div className="min-w-0 flex-1 text-ink-secondary">
+          <div>
+            {Yerlestir(t('USB {yol} yolunda {ad} bulundu.'), { yol: usbYol, ad: usbCihaziGorunenAd(usbBulgu) })}{' '}
+            <span className="text-ink-muted">
+              {t('Seri port oluşturmaz; programlayıcı/hata ayıklayıcı olarak bağlıdır.')}
+            </span>
+          </div>
+          {stlinkMi(usbBulgu) && (
+            <div className="mt-0.5 text-ink-muted">
+              {stlinkSonuc === null
+                ? t('Hedef MCU sorgulanıyor…')
+                : stlinkSonuc.durum === 'hedef'
+                  ? t('Hedef: {bilgi}', { bilgi: stlinkHedefMetni(stlinkSonuc.hedef) })
+                  : stlinkSonuc.durum === 'arac-yok'
+                    ? t('Hedef MCU için stlink aracı (st-info) kurulu değil.')
+                    : t('Hedef MCU yanıt vermiyor (SWD hattı veya bağlantı yok).')}
+            </div>
+          )}
+        </div>
+        {stlinkMi(usbBulgu) && hedefProfil && (
+          <Tus tur="birincil" onClick={stm32KartiniKullan}>
+            {t('{kart} olarak kullan', { kart: hedefProfil.kisaAd })}
+          </Tus>
+        )}
+        <Tus tur="hayalet" onClick={usbKapat}>
+          {t('Kapat')}
+        </Tus>
+      </div>
+    )
   }
 
   return (

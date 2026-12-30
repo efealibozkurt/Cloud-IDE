@@ -32,20 +32,48 @@ import type {
 import { AI_PROVIDERS, DEFAULT_BAUD_RATE } from '@shared/types'
 import { fqbnSecenekleriyle, temelFqbn } from '@shared/boardFqbn'
 import { portlariSirala } from '@shared/portTanima'
+import { dfuMi, stlinkMi } from '@shared/usbCihazlari'
 import { ayrilirkenHedef, hedefAnahtari, hedefTasi, hedefYaz, portSerisi, portuCoz, secimiHesapla } from '@shared/sketchHedefi'
 import { useToast } from './ToastContext'
 import { ayniDosyaMi, klasorIcindeMi } from '../utils/paths'
 
 /** arduino-cli port listesine USB kimliklerini ekler; kart portları başa gelir */
 async function portlariGetir(): Promise<DetectedPort[]> {
-  const [portlar, usb] = await Promise.all([window.api.arduinoCli.listPorts(), window.api.serial.listPorts().catch(() => [])])
-  return portlariSirala(
-    portlar.map((p) => {
-      const bilgi = usb.find((u) => u.path === p.address)
-      if (!bilgi) return p
-      return { ...p, vendorId: bilgi.vendorId, productId: bilgi.productId, pnpId: bilgi.pnpId, serialNumber: bilgi.serialNumber }
-    })
-  )
+  const [portlar, usb, usbCihazlari] = await Promise.all([
+    window.api.arduinoCli.listPorts(),
+    window.api.serial.listPorts().catch(() => []),
+    window.api.serial.listUsbDevices().catch(() => [])
+  ])
+  const seriPortlar = portlar.map((p) => {
+    const bilgi = usb.find((u) => u.path === p.address)
+    if (!bilgi) return p
+    return { ...p, vendorId: bilgi.vendorId, productId: bilgi.productId, pnpId: bilgi.pnpId, serialNumber: bilgi.serialNumber }
+  })
+  // USB programlayıcılar (ör. ST-Link V2) seri port değildir; yükleme hedefi olarak seçilebilsin
+  const stlinkPortlari: DetectedPort[] = usbCihazlari
+    .filter((c) => stlinkMi(c))
+    .map((c) => ({
+      address: `stlink:${c.yol}`,
+      label: `ST-Link (USB ${c.yol})`,
+      protocol: 'stlink',
+      protocolLabel: 'ST-Link',
+      matchingBoards: [],
+      vendorId: c.vendorId,
+      productId: c.productId
+    }))
+  // STM32 DFU bootloader modu (ST-Link yokken): dfu-util ile yükleme hedefi olarak seçilebilsin
+  const dfuPortlari: DetectedPort[] = usbCihazlari
+    .filter((c) => dfuMi(c))
+    .map((c) => ({
+      address: `dfu:${c.yol}`,
+      label: `STM32 DFU (USB ${c.yol})`,
+      protocol: 'dfu',
+      protocolLabel: 'DFU',
+      matchingBoards: [],
+      vendorId: c.vendorId,
+      productId: c.productId
+    }))
+  return portlariSirala([...seriPortlar, ...stlinkPortlari, ...dfuPortlari])
 }
 
 // ────────────────────────────────────────────────────────────────────────
@@ -808,6 +836,8 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     if (!state.arduinoCli.status?.found) return
     let iptalEdildi = false
     const yenile = async (): Promise<void> => {
+      // Pencere arka planda/minimize iken 3 sn'de bir arduino-cli port taraması yapma
+      if (document.hidden) return
       try {
         const ports = await portlariGetir()
         if (!iptalEdildi) dispatch({ type: 'arduinoCli/ports', ports })

@@ -40,6 +40,8 @@ export function serialIpcKaydet(_mainWindow: BrowserWindow, service: SerialServi
   })
 
   ipcMain.handle(C.listPorts, () => service.listPorts())
+  ipcMain.handle(C.listUsbDevices, () => service.listUsbDevices())
+  ipcMain.handle(C.stlinkHedef, () => service.stlinkHedef())
   ipcMain.handle(C.open, (_e, port: unknown, baud: unknown) => {
     if (typeof baud !== 'number' || !Number.isInteger(baud) || baud < 300 || baud > 4_000_000) throw new Error('Baud hızı geçersiz')
     return service.open(bayraksizMetin(port, 'Port', 200), baud)

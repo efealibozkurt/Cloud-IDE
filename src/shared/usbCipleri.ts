@@ -39,7 +39,15 @@ const TABLO: Array<{ vid: string; pid?: string; cip: UsbCipi }> = [
   { vid: '2E8A', cip: { ad: 'Raspberry Pi Pico', aciklama: 'Pico için “Raspberry Pi Pico/RP2040” kart paketi kurulu olmalı (Kart yöneticisi).' } },
   { vid: '2341', cip: { ad: 'Arduino', aciklama: 'Resmi bir Arduino kartı. İlgili kart paketi kuruluysa kart kendiliğinden tanınır.' } },
   { vid: '2A03', cip: { ad: 'Arduino (dog hunter)', aciklama: 'Arduino uyumlu kart. Kart seçiciden modelini seçin.' } },
-  { vid: '1209', cip: { ad: 'Deneyap / açık donanım kartı', aciklama: 'Kart paketi kuruluysa kendiliğinden tanınır; değilse Kart yöneticisinden “Deneyap” paketini kurun.' } }
+  { vid: '1209', cip: { ad: 'Deneyap / açık donanım kartı', aciklama: 'Kart paketi kuruluysa kendiliğinden tanınır; değilse Kart yöneticisinden “Deneyap” paketini kurun.' } },
+  {
+    vid: '0483',
+    pid: '5740',
+    cip: {
+      ad: 'STM32 Virtual COM Port',
+      aciklama: 'STM32 USB CDC seri portu (kart seçeneği usb=CDC). Seri Monitör’de bu portu seçin.'
+    }
+  }
 ]
 
 /** USB üretici/ürün kimliğinden (onaltılık, büyük/küçük harf fark etmez) çip bilgisini bulur. */

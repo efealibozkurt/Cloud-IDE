@@ -78,4 +78,23 @@ describe('ilkKurulum', () => {
   it('önerilerin kimlikleri benzersizdir', () => {
     expect(new Set(KART_ONERILERI.map((k) => k.id)).size).toBe(KART_ONERILERI.length)
   })
+
+  it('STM32F407 önerisi STM32 çekirdeğini ve BLACK_F407VG seçeneğini taşır', () => {
+    const o = oneri('stm32f407')
+    expect(o.cekirdek).toBe('STMicroelectronics:stm32')
+    expect(o.fqbn).toBe('STMicroelectronics:stm32:GenF4')
+    expect(o.boardSecenekleri).toEqual({ pnum: 'BLACK_F407VG' })
+    const p: PlatformSummary[] = [
+      {
+        id: 'STMicroelectronics:stm32',
+        name: 'STM32 MCU based boards',
+        installedVersion: '3.1.0',
+        latestVersion: '3.1.0',
+        boards: [
+          { name: 'Generic STM32F4 series', fqbn: 'STMicroelectronics:stm32:GenF4', platformId: 'STMicroelectronics:stm32', platformName: 'STM32 MCU based boards' }
+        ]
+      }
+    ]
+    expect(kartiBul(o, p)?.name).toBe('Generic STM32F4 series')
+  })
 })
