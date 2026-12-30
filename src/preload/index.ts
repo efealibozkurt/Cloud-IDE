@@ -52,6 +52,9 @@ const arduinoCli: ArduinoCliAPI = {
   listAllBoards: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listAllBoards),
   probeBoard: (port) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.probeBoard, port),
   resetTarget: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.resetTarget),
+  stm32Yedekleri: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.stm32Yedekleri),
+  stm32YedekGeriYukle: (operationId, dosya) =>
+    ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.stm32YedekGeriYukle, operationId, dosya),
   listLibraries: (force) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listLibraries, force),
   getLibrarySymbols: (force) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.getLibrarySymbols, force),
   searchLibraries: (query) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.searchLibraries, query),

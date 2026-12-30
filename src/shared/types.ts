@@ -62,6 +62,8 @@ export const IPC_CHANNELS = {
     listAllBoards: 'arduinoCli:listAllBoards',
     probeBoard: 'arduinoCli:probeBoard',
     resetTarget: 'arduinoCli:resetTarget',
+    stm32Yedekleri: 'arduinoCli:stm32Yedekleri',
+    stm32YedekGeriYukle: 'arduinoCli:stm32YedekGeriYukle',
     listLibraries: 'arduinoCli:listLibraries',
     getLibrarySymbols: 'arduinoCli:getLibrarySymbols',
     searchLibraries: 'arduinoCli:searchLibraries',
@@ -469,6 +471,18 @@ export interface UploadResult {
   topLevelError?: string
 }
 
+/** STM32 yükleme öncesi alınan tam Flash yedeği */
+export interface Stm32Yedek {
+  /** Dosya adı (stm32-yedek klasörü içinde) */
+  dosya: string
+  /** Tam yol */
+  yol: string
+  /** Değiştirilme zamanı (ms) */
+  olusturma: number
+  /** Bayt cinsinden boyut */
+  boyut: number
+}
+
 // ────────────────────────────────────────────────────────────────────────
 // Sketch ve dosya yönetimi
 // ────────────────────────────────────────────────────────────────────────
@@ -768,6 +782,10 @@ export interface ArduinoCliAPI {
   probeBoard: (port: string) => Promise<KartTanimaSonucu | null>
   /** ST-Link üzerinden hedef MCU'yu resetler (st-flash reset) */
   resetTarget: () => Promise<{ basarili: boolean; mesaj?: string }>
+  /** STM32 yükleme öncesi alınan Flash yedekleri (en yeni önce) */
+  stm32Yedekleri: () => Promise<Stm32Yedek[]>
+  /** Bir STM32 Flash yedeğini ST-Link üzerinden karta geri yükler; dosya verilmezse en yeni yedek */
+  stm32YedekGeriYukle: (operationId: string, dosya?: string) => Promise<UploadResult>
   listLibraries: (force?: boolean) => Promise<LibraryInfo[]>
   /** Kurulu kütüphanelerin başlıklarından çıkarılan çevrimdışı IntelliSense sembollerini döner */
   getLibrarySymbols: (force?: boolean) => Promise<KutuphaneSembolIndeksi>

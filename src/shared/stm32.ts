@@ -3,6 +3,8 @@
  */
 
 /** STM32duino kart yöneticisi indeksi */
+export const STM32_CORE_ID = 'STMicroelectronics:stm32'
+
 export const STM32_BOARD_MANAGER_URL =
   'https://raw.githubusercontent.com/stm32duino/BoardManagerFiles/main/package_stmicroelectronics_index.json'
 

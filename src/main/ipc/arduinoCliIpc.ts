@@ -130,6 +130,25 @@ export function arduinoCliIpcKaydet(
   ipcMain.handle(C.resetTarget, (e) =>
     mesgulKoruyarakCalistir(e.sender, () => deviceLock.runExclusive(() => service.resetTarget()))
   )
+  ipcMain.handle(C.stm32Yedekleri, () => service.stm32Yedekleri())
+  ipcMain.handle(C.stm32YedekGeriYukle, (e, operationIdHam: unknown, dosyaHam: unknown) => {
+    const operationId = bayraksizMetin(operationIdHam, 'İşlem kimliği', 120)
+    const dosya = typeof dosyaHam === 'string' && /^stm32f407-yedek-[0-9]{8}-[0-9]{6}(?:-[0-9]+)?\.bin$/.test(dosyaHam) ? dosyaHam : undefined
+    return mesgulKoruyarakCalistir(e.sender, () =>
+      deviceLock.runExclusive(() =>
+        islemOlaylariIleCalistir(e.sender, 'upload', operationId, () =>
+          service.stm32YedekGeriYukle(operationId, dosya, (satir) =>
+            e.sender.send(C.onOperationEvent, {
+              operationId,
+              kind: 'upload',
+              phase: 'log',
+              message: satir
+            } satisfies ArduinoOperationEvent)
+          )
+        )
+      )
+    )
+  })
 
   ipcMain.handle(C.listLibraries, (_e, force?: boolean) => service.listLibraries(force))
   ipcMain.handle(C.getLibrarySymbols, (_e, force?: unknown) =>

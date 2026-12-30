@@ -1,5 +1,5 @@
 import type { BoardOption, PlatformSummary } from './types'
-import { STM32F407_PNUM, STM32_GENF4_FQBN } from './stm32'
+import { STM32F407_PNUM, STM32_CORE_ID, STM32_GENF4_FQBN } from './stm32'
 
 /** İlk kurulum sihirbazında önerilen, sık kullanılan kartlar */
 export interface KartOnerisi {
@@ -25,7 +25,7 @@ export const KART_ONERILERI: readonly KartOnerisi[] = [
     id: 'stm32f407',
     ad: 'STM32F407 (ST-Link)',
     aciklama: 'ST-Link V2 gerekir · Generic F4',
-    cekirdek: 'STMicroelectronics:stm32',
+    cekirdek: STM32_CORE_ID,
     fqbn: STM32_GENF4_FQBN,
     boardSecenekleri: { pnum: STM32F407_PNUM }
   }

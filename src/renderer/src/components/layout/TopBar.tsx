@@ -7,6 +7,7 @@ import { tumKartlariDuzlestir, useAppState } from '../../state/AppStateContext'
 import { useYardim } from '../../state/HelpContext'
 import { useToast } from '../../state/ToastContext'
 import CloudAiDugmesi from './CloudAiDugmesi'
+import Stm32YedekDugmesi from '../common/Stm32YedekDugmesi'
 import KartAyarlari from '../boards/KartAyarlari'
 import GuncellemeDugmesi from './GuncellemeDugmesi'
 import ExamplesMenu from './ExamplesMenu'
@@ -371,6 +372,7 @@ function TopBar({
               <Power className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
+          {stm32Kart && <Stm32YedekDugmesi disabled={busy} />}
         </div>
 
         <span role="separator" aria-orientation="vertical" className="mx-0.5 hidden h-4 w-px shrink-0 bg-hairline min-[960px]:block" />

@@ -3,6 +3,7 @@ import { DEFAULT_EDITOR_THEME } from '@shared/types'
 import { kartSimulasyonuTanimla } from '@shared/kartSimulasyonu'
 import KartSimulasyonuPanel from './components/simulation/KartSimulasyonuPanel'
 import KartTanimaBandi from './components/common/KartTanimaBandi'
+import Stm32CekirdekBandi from './components/common/Stm32CekirdekBandi'
 import TopBar from './components/layout/TopBar'
 import StatusBar from './components/layout/StatusBar'
 import CommandPalette from './components/layout/CommandPalette'
@@ -329,6 +330,7 @@ function AppShell(): ReactElement {
         />
         <CliStatusBanner />
         <KartTanimaBandi />
+        <Stm32CekirdekBandi />
 
         <div className="relative flex min-h-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col">

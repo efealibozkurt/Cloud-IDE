@@ -106,7 +106,8 @@ ST-Link adaptörü tanındığında IDE, arkasındaki hedefin **SWD IDCODE**'unu
 - Hedef **STM32F405/407 (chipid 0x413)** ise genellikle hiçbir düğmeye gerek kalmaz:
   Cloud IDE `STMicroelectronics:stm32:GenF4` (`pnum=BLACK_F407VG`) kartını ve
   `stlink:<yol>` portunu **otomatik seçer**, STM32F407 simülasyon kartını açar ve bilgi
-  bildirimi gösterir. Otomatik seçim bir nedenle atlanmışsa (ör. açık sketch'in kendi hedefi
+  bildirimi gösterir. STM32duino çekirdeği kurulu değilse üstte **STM32 çekirdeğini kur**
+  şeridi çıkar (tek tıkla `STMicroelectronics:stm32` kurulumu). Otomatik seçim bir nedenle atlanmışsa (ör. açık sketch'in kendi hedefi
   varsa) ST-Link şeridindeki **STM32F407 olarak kullan** düğmesi aynı seçimi elle yapar.
   Derleme STM32duino, yükleme `st-flash` ile ST-Link üzerinden yapılır; ayrıntı ve donanım
   bağlantısı: [`stm32-f407.md`](stm32-f407.md).
@@ -196,7 +197,8 @@ Yeni cihaz eklemek için `src/shared/usbCihazlari.ts` içindeki `TABLO`'ya `vid`
   geri gelir.
 - **Birim testler:** `src/shared/usbCihazlari.test.ts` (5),
   `src/shared/stlinkHedefi.test.ts` (4), `src/main/services/usbCihazListesi.test.ts` (2),
-  `src/shared/ilkKurulum.test.ts` (8) dahil tam paket **758 test geçti**, 75 atlandı.
+  `src/shared/ilkKurulum.test.ts` (8), `src/main/services/stm32Yedek.test.ts` (5) dahil tam
+  paket **763 test geçti**, 75 atlandı.
 - Ekran görüntüleri: `screenshots/usb-stlink-tanima.jpg`,
   `screenshots/stlink-hedef-mcu.jpg`, `screenshots/stm32f407-acilis-otomatik.jpg`,
   `screenshots/stm32f407-hotplug-otomatik.jpg`, `screenshots/sihirbaz-stm32f407.jpg`.

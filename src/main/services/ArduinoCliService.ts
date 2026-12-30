@@ -2,7 +2,7 @@ import { ChildProcess, execFile, spawn } from 'child_process'
 import { stm32Mi } from '@shared/stm32'
 import { UYGULAMA_DEMOLARI } from '@shared/demolar'
 import { existsSync, type Dirent } from 'fs'
-import { access, copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'fs/promises'
+import { access, copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
 import { basename, join } from 'path'
 import {
@@ -21,7 +21,8 @@ import {
   PlatformSummary,
   KartTanimaSonucu,
   SimulasyonDerlemeSonucu,
-  UploadResult
+  UploadResult,
+  Stm32Yedek
 } from '@shared/types'
 import { imzadanKart } from '@shared/kartImza'
 import { kartKimligiOku, psramGuvenliFqbn } from './kartKimligi'
@@ -91,6 +92,16 @@ const ANSI_KODU_DESENI = /\x1b\[[0-9;]*m/g
 function ansiTemizle(metin: string): string {
   return metin.replace(ANSI_KODU_DESENI, '')
 }
+
+/** STM32 yedek dosya adı için yerel zaman damgası: YYYYMMDD-HHMMSS */
+function yedekZamanDamgasi(t: Date = new Date()): string {
+  const iki = (n: number): string => String(n).padStart(2, '0')
+  return `${t.getFullYear()}${iki(t.getMonth() + 1)}${iki(t.getDate())}-${iki(t.getHours())}${iki(t.getMinutes())}${iki(t.getSeconds())}`
+}
+
+const STM32_YEDEK_ADI_DESENI = /^stm32f407-yedek-\d{8}-\d{6}(?:-\d+)?\.bin$/
+const STM32_FLASH_ADRES = '0x08000000'
+const STM32_FLASH_BOYUT = '0x100000'
 
 /**
  * Çıktı panelinde CANLI gösterilecek satırları süzer. `compile`/`upload`
@@ -587,6 +598,109 @@ export class ArduinoCliService {
     }
   }
 
+  /** Yükleme öncesi STM32 Flash yedeklerinin klasörü */
+  private stm32YedekKlasoru(): string {
+    return join(this.userDataDir, 'stm32-yedek')
+  }
+
+  /** Kayıtlı STM32 Flash yedeklerini en yeni önce döner */
+  async stm32Yedekleri(): Promise<Stm32Yedek[]> {
+    const klasor = this.stm32YedekKlasoru()
+    let adlar: string[]
+    try {
+      adlar = await readdir(klasor)
+    } catch {
+      return []
+    }
+    const yedekler: Stm32Yedek[] = []
+    for (const dosya of adlar) {
+      if (!STM32_YEDEK_ADI_DESENI.test(dosya)) continue
+      try {
+        const bilgi = await stat(join(klasor, dosya))
+        if (bilgi.isFile()) {
+          yedekler.push({ dosya, yol: join(klasor, dosya), olusturma: bilgi.mtimeMs, boyut: bilgi.size })
+        }
+      } catch {
+        // silinmiş/erişilemeyen dosyayı atla
+      }
+    }
+    return yedekler.sort((a, b) => b.olusturma - a.olusturma)
+  }
+
+  /** Karta yazmadan önce mevcut Flash'ın tamamını (1 MB) yedek dosyasına okur */
+  private async stm32YedekAl(
+    operationId: string
+  ): Promise<{ basarili: boolean; yol?: string; hata?: string }> {
+    const klasor = this.stm32YedekKlasoru()
+    try {
+      await mkdir(klasor, { recursive: true })
+      const temel = `stm32f407-yedek-${yedekZamanDamgasi()}`
+      let dosya = `${temel}.bin`
+      let sira = 1
+      while (await yolVarMi(join(klasor, dosya))) dosya = `${temel}-${sira++}.bin`
+      const hedef = join(klasor, dosya)
+      const { stdout, stderr, kod } = await this.surecIzle(
+        'st-flash',
+        ['read', hedef, STM32_FLASH_ADRES, STM32_FLASH_BOYUT],
+        operationId
+      )
+      const log = ansiTemizle([stdout, stderr].filter(Boolean).join('\n')).trim()
+      const bilgi = await stat(hedef).catch(() => null)
+      if (kod !== 0 || !bilgi || bilgi.size < 1024 * 1024) {
+        await rm(hedef, { force: true }).catch(() => {})
+        return { basarili: false, hata: log || 'st-flash read başarısız oldu' }
+      }
+      return { basarili: true, yol: hedef }
+    } catch (hata) {
+      if (hata instanceof OperationCancelledError) throw hata
+      const mesaj = hata instanceof Error ? hata.message : String(hata)
+      return { basarili: false, hata: mesaj.includes('ENOENT') ? 'st-flash bulunamadı (dnf install stlink)' : mesaj }
+    }
+  }
+
+  /** Bir STM32 Flash yedeğini karta geri yazar (verilmezse en yeni yedek) */
+  async stm32YedekGeriYukle(
+    operationId: string,
+    dosyaAdi?: string,
+    onLog?: (satir: string) => void
+  ): Promise<UploadResult> {
+    const yedekler = await this.stm32Yedekleri()
+    const yedek = dosyaAdi
+      ? yedekler.find((y) => y.dosya === dosyaAdi)
+      : yedekler[0]
+    if (!yedek) {
+      return {
+        success: false,
+        log: dosyaAdi ? `STM32 yedeği bulunamadı: ${dosyaAdi}` : 'Henüz STM32 Flash yedeği yok; önce bir yükleme yapın.',
+        topLevelError: 'STM32 yedeği bulunamadı.'
+      }
+    }
+    try {
+      onLog?.(`Flash yedeği geri yükleniyor: ${yedek.yol} (${Math.round(yedek.boyut / 1024)} KB)`)
+      const { stdout, stderr, kod } = await this.surecIzle(
+        'st-flash',
+        ['--reset', 'write', yedek.yol, STM32_FLASH_ADRES],
+        operationId,
+        onLog
+      )
+      const log = ansiTemizle([stdout, stderr].filter(Boolean).join('\n'))
+      if (kod === 0) return { success: true, log: `${log}\nGeri yüklenen yedek: ${yedek.yol}` }
+      return {
+        success: false,
+        log,
+        topLevelError: ilkSatir(stderr) || ilkSatir(stdout) || 'Yedek geri yüklenemedi'
+      }
+    } catch (hata) {
+      if (hata instanceof OperationCancelledError) throw hata
+      const mesaj = hata instanceof Error ? hata.message : String(hata)
+      return {
+        success: false,
+        log: `st-flash çalıştırılamadı: ${mesaj}`,
+        topLevelError: 'st-flash çalıştırılamadı; Fedora’da `sudo dnf install stlink` kurulu olmalı.'
+      }
+    }
+  }
+
   async probeBoard(port: string): Promise<KartTanimaSonucu | null> {
     const avrdude = await this.avrdudeBul()
     if (!avrdude) return null
@@ -1039,8 +1153,21 @@ export class ArduinoCliService {
     const binAdi = dosyalar.find((f) => f.endsWith('.ino.bin')) ?? dosyalar.find((f) => f.endsWith('.bin'))
     if (!binAdi) return { success: false, log: 'Derlenmiş .bin dosyası yok.', topLevelError: 'Derlenmiş .bin bulunamadı; önce Derle düğmesine basın.' }
     const binYolu = join(dizin, binAdi)
+    // Yazmadan önce mevcut Flash'ın tam yedeğini al; alınamazsa karta dokunma
+    const yedek = await this.stm32YedekAl(operationId)
+    if (!yedek.basarili || !yedek.yol) {
+      const hata = yedek.hata ?? 'Bilinmeyen hata'
+      const log = `Yükleme öncesi Flash yedeği alınamadı; karta yazılmadı.\n${hata}`
+      onLog?.(log)
+      return {
+        success: false,
+        log,
+        topLevelError: 'Yükleme öncesi Flash yedeği alınamadı; karta yazılmadı.'
+      }
+    }
+    onLog?.(`Yükleme öncesi Flash yedeği alındı: ${yedek.yol} (1 MB)`)
     try {
-      const { stdout, stderr, kod } = await this.surecIzle('st-flash', ['--reset', 'write', binYolu, '0x08000000'], operationId, onLog)
+      const { stdout, stderr, kod } = await this.surecIzle('st-flash', ['--reset', 'write', binYolu, STM32_FLASH_ADRES], operationId, onLog)
       const log = ansiTemizle([stdout, stderr].filter(Boolean).join('\n'))
       if (kod === 0) return { success: true, log }
       return {
