@@ -70,8 +70,8 @@ const arduinoCli: ArduinoCliAPI = {
   listExamples: () => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.listExamples),
   compile: (sketchPath, fqbn, operationId) =>
     ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.compile, sketchPath, fqbn, operationId),
-  compileHex: (sketchPath, fqbn, operationId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.compileHex, sketchPath, fqbn, operationId),
+  compileHex: (sketchPath, fqbn, operationId, izliKod) =>
+    ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.compileHex, sketchPath, fqbn, operationId, izliKod),
   upload: (sketchPath, fqbn, port, operationId) =>
     ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.upload, sketchPath, fqbn, port, operationId),
   cancelOperation: (operationId) => ipcRenderer.invoke(IPC_CHANNELS.arduinoCli.cancelOperation, operationId),
@@ -88,7 +88,7 @@ const simulasyonModelleri: SimulasyonModelleriAPI = {
 
 const sketch: SketchAPI = {
   createFromTemplate: (name, code) => ipcRenderer.invoke(IPC_CHANNELS.sketch.createFromTemplate, name, code),
-  createNew: (name) => ipcRenderer.invoke(IPC_CHANNELS.sketch.createNew, name),
+  createNew: (name, ingilizce) => ipcRenderer.invoke(IPC_CHANNELS.sketch.createNew, name, ingilizce),
   createSiblingSketch: (baseFolderPath, sketchName, initialCode) =>
     ipcRenderer.invoke(IPC_CHANNELS.sketch.createSiblingSketch, baseFolderPath, sketchName, initialCode),
   getInitialSketchPath: () => ipcRenderer.invoke(IPC_CHANNELS.sketch.getInitialSketchPath),

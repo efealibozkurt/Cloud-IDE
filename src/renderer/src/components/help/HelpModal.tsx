@@ -98,7 +98,7 @@ function HelpModal({ baslangicKonusu, surum, onClose }: HelpModalProps): ReactEl
                     aria-current={aktif}
                     className={cn(
                       'relative block w-full rounded-control px-3 py-2 text-left transition-colors',
-                      aktif ? 'bg-accent-soft text-ink' : 'text-ink-secondary hover:bg-hover hover:text-ink'
+                      aktif ? 'secili-satir' : 'text-ink-secondary hover:bg-hover hover:text-ink'
                     )}
                   >
                     {aktif && <span className="absolute bottom-1.5 left-0 top-1.5 w-[2px] rounded-full bg-accent" />}

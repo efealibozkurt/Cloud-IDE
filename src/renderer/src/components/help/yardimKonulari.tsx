@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { Alert } from '../ui/Alert'
 
-export type YardimKonuId = 'baslangic' | 'projeler' | 'notlar' | 'kartlar' | 'derleme' | 'seri' | 'pin' | 'gecmis' | 'ai' | 'araclar' | 'kisayollar' | 'guncelleme' | 'sorunlar'
+export type YardimKonuId = 'baslangic' | 'projeler' | 'blok' | 'turkce' | 'eklenti' | 'notlar' | 'kartlar' | 'derleme' | 'seri' | 'pin' | 'gecmis' | 'ai' | 'araclar' | 'kisayollar' | 'guncelleme' | 'sorunlar'
 
 export interface YardimKonusu {
   id: YardimKonuId
@@ -81,7 +81,7 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
         <Par>Cloud IDE, Arduino uyumlu kartlara (Arduino, ESP32, Deneyap vb.) program yazıp yüklemeniz için hazırlanmış bir editördür. İlk programınız için:</Par>
         <Adimlar>
           <Adim no={1}>
-            <Ad>Yeni proje açın.</Ad> <Tus>Ctrl</Tus>+<Tus>N</Tus> ile boş bir proje oluşur. Hazır bir örnekle başlamak için üst çubuktaki <Ad>Örnekler</Ad> menüsünü kullanın.
+            <Ad>Yeni proje açın.</Ad> <Tus>Ctrl</Tus>+<Tus>N</Tus> ile yeni proje penceresi açılır: bloklarla ya da yazarak başlarsınız. Hazır bir örnekle başlamak için üst çubuktaki <Ad>Örnekler</Ad> menüsünü kullanın.
           </Adim>
           <Adim no={2}>
             <Ad>Kartınızı seçin.</Ad> Üst çubukta kart seçiciye tıklayın. Arduino Uno, ESP32 ve Deneyap Mini v2 gibi sık kullanılan kartlar paketi kurulu olmasa da listede görünür; seçince indirilir. Başka bir kart için soldaki <Ad>Kart yöneticisi</Ad>nden kartınızın paketini kurun (<Ad>Kartlar ve kütüphaneler</Ad> konusuna bakın).
@@ -139,6 +139,78 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
         </Par>
         <Ipucu tur="dikkat">Örnekler menüsünden açtığınız kodlar salt örnektir. Değişikliklerinizi korumak için önce projeye sağ tıklayıp <Ad>Farklı kaydet (kopya oluştur)</Ad> ile kendi klasörünüze kopyalayın.</Ipucu>
         <Par>Projeleriniz varsayılan olarak <Ad>Belgelerim › Cloud_IDE_Sketches</Ad> klasöründe tutulur.</Par>
+      </>
+    )
+  },
+  {
+    id: 'blok',
+    baslik: 'Blok kodlama',
+    ozet: 'Blokları birleştirerek program yazmak',
+    anahtarlar: 'blok bloklarla sürükle bırak scratch mblock yazılı görünüm karttakiler rgb led düğme deneyap esp32',
+    icerik: () => (
+      <>
+        <Par>Kod yazmadan, blokları sürükleyip birbirine takarak program yapabilirsiniz. Bloklar Türkçe koda dönüşür ve karta yazılı kodla aynı yoldan yüklenir.</Par>
+        <Adimlar>
+          <Adim no={1}><Ad>Yeni proje</Ad> penceresinden (<Tus>Ctrl</Tus>+<Tus>N</Tus>) <Ad>Bloklarla</Ad>'yı seçin; yanıp sönen hazır bir program açılır.</Adim>
+          <Adim no={2}>Soldaki bölümlerden bloğu çekip <Ad>başlangıçta bir kez</Ad> ya da <Ad>sürekli tekrarla</Ad> bloğunun içine takın.</Adim>
+          <Adim no={3}>Kartınızı seçip <Ad>Yükle</Ad>'ye basın.</Adim>
+        </Adimlar>
+        <Baslik>Ekrandakiler</Baslik>
+        <Liste>
+          <Madde baslik="Blokların kodu">Sağdaki panel blokların yazılı hâlini gösterir. Her komut, bloğunun bölümüyle aynı renktedir. <Ad>Gizle</Ad> ile kapatabilirsiniz.</Madde>
+          <Madde baslik="Blok / Yazılı">Editörün üstündeki düğme aynı programı iki görünümde açar. Yazılı görünümde kodu değiştirirseniz bloklara dönmek onay ister ve elle yaptığınız değişiklikler silinir.</Madde>
+          <Madde baslik="Karttakiler">Deneyap ve ESP32 seçiliyken karttaki LED, RGB LED ve düğme blokları burada çıkar.</Madde>
+          <Madde baslik="Pin adları">Deneyap seçiliyken pinler kartın üstündeki adlarla yazılır (<Ad>D4</Ad>, <Ad>A0</Ad>).</Madde>
+          <Madde baslik="Çalışan bloğu görme">Kart Arduino Uno ya da Nano iken kart simülasyonunu başlatırsanız o an çalışan blok çerçeveyle işaretlenir.</Madde>
+          <Madde baslik="Cloud AI">Blok görünümündeyken yapay zekâ da kod yazmaz, blok dizer.</Madde>
+        </Liste>
+        <Ipucu>OLED ekran, sıcaklık sensörü, servo gibi parçaların blokları eklentiyle gelir (<Ad>Blok eklentileri</Ad> konusuna bakın).</Ipucu>
+      </>
+    )
+  },
+  {
+    id: 'turkce',
+    baslik: 'Türkçe kod ve derleyici',
+    ozet: 'Arduino kodunu Türkçe komutlarla yazmak',
+    anahtarlar: 'türkçe derleyici kod dili c++ çeviri bayrak eğer döngü kurulum dijitalYaz bekle rgbYak butonBasılıMı',
+    icerik: () => (
+      <>
+        <Par>Komutları Türkçe yazarsınız; derlemeden hemen önce her satır Arduino C++ diline çevrilir. Aynı derleyici kullanıldığı için program aynı hızda çalışır.</Par>
+        <Baslik>Açmak</Baslik>
+        <Par><Ad>Ayarlar › Genel › Kod dili</Ad> bölümünden <Ad>Türkçe</Ad>'yi seçin (Basit modda kendiliğinden Türkçedir). Bu ayar yeni projeleri etkiler. Açık proje Türkçeyse <Ad>Derle</Ad> düğmesinde ay yıldız görünür.</Par>
+        <Baslik>Sık kullanılan komutlar</Baslik>
+        <Liste>
+          <Madde baslik="boş kurulum() / boş döngü()">Başta bir kez çalışan bölüm ve sürekli tekrarlanan bölüm.</Madde>
+          <Madde baslik="pinAyarla, dijitalYaz, dijitalOku">Pini ayarlar, açıp kapatır, okur. Değerler <Ad>ÇIKIŞ</Ad>, <Ad>GİRİŞ</Ad>, <Ad>YÜKSEK</Ad>, <Ad>DÜŞÜK</Ad>.</Madde>
+          <Madde baslik="bekle(1000)">Bir saniye bekler.</Madde>
+          <Madde baslik="eğer / değilse, için, sürece">Karar ve tekrar.</Madde>
+          <Madde baslik="Seri.başlat, Seri.satırYaz">Seri monitöre yazar.</Madde>
+          <Madde baslik="rgbYak(64, 0, 0), butonBasılıMı()">Deneyap ve ESP32 kartlarındaki RGB LED ve düğme. Kütüphane gerekmez; yalnızca Cloud IDE'de derlenir.</Madde>
+        </Liste>
+        <Baslik>C++ karşılığı</Baslik>
+        <Par>Editörün üstündeki <Ad>C++ karşılığı</Ad> düğmesi kodunuzu çevirisiyle yan yana açar ve programda geçen kelimelerin karşılığını listeler.</Par>
+        <Ipucu>Her Arduino kütüphanesi kendi adlarıyla kullanılabilir; tanınmayan kelimeler olduğu gibi kalır. Hata satır numaraları sizin yazdığınız satırlarla aynıdır.</Ipucu>
+      </>
+    )
+  },
+  {
+    id: 'eklenti',
+    baslik: 'Blok eklentileri',
+    ozet: 'Ekran, sensör ve motor blokları eklemek',
+    anahtarlar: 'eklenti blok kütüphane oled lcd dht11 servo neopixel mesafe deneyap json dosyadan yükle doğrulanmış',
+    icerik: () => (
+      <>
+        <Par>Eklenti, bir Arduino kütüphanesini Türkçe bloklar ve komutlar hâline getirir. Soldaki <Ad>Kütüphaneler</Ad> panelinin <Ad>Eklentiler</Ad> sekmesindedir.</Par>
+        <Adimlar>
+          <Adim no={1}>Bir blok projesi açın.</Adim>
+          <Adim no={2}>Eklentide <Ad>Ekle</Ad>'ye basın. Kütüphanesi kurulu değilse kurmadan önce sorulur.</Adim>
+          <Adim no={3}>Yeni bloklar blok menüsünün altında görünür.</Adim>
+        </Adimlar>
+        <Liste>
+          <Madde baslik="Doğrulanmış">Cloud IDE ile gelen, denetlenmiş eklentiler.</Madde>
+          <Madde baslik="Doğrulanmamış">Dışarıdan gelen eklentiler. Basit modda bunlar için kütüphane kurulmaz.</Madde>
+          <Madde baslik="Dosyadan eklenti yükle">Gelişmiş modda panelin üstündeki düğmeyle kendi <Ad>.json</Ad> tarifinizi yükleyebilirsiniz. Yüklemeden önce ne ekleyeceği gösterilir.</Madde>
+        </Liste>
       </>
     )
   },
@@ -440,7 +512,8 @@ export const YARDIM_KONULARI: YardimKonusu[] = [
           <Madde baslik="Hiçbir şey sormadan olmaz">Güncelleme siz onaylamadan indirilmez ve kurulmaz.</Madde>
           <Madde baslik="Gizlilik">Yalnızca sürüm bilgisi sorgulanır; projeleriniz ya da kullanımınızla ilgili hiçbir veri gönderilmez.</Madde>
           <Madde baslik="Kapatmak">Ayarlar › Güncelleme bölümünden arka plan denetimini kapatabilir veya <Ad>Şimdi denetle</Ad> ile elle bakabilirsiniz.</Madde>
-          <Madde baslik="Taşınabilir (portable) sürüm">Kendini güncelleyemez; düğme sizi sürümler sayfasına götürür, yeni dosyayı oradan indirirsiniz.</Madde>
+          <Madde baslik="Zip ve portable sürümler">Kendini güncelleyemez; düğme sizi sürümler sayfasına götürür, yeni dosyayı oradan indirirsiniz. Zip sürümünde yeni zip'i aynı klasörün üzerine açın; <Ad>data</Ad> ve <Ad>Cloud_IDE_Sketches</Ad> korunur.</Madde>
+          <Madde baslik="Zip sürümünde veriler">Ayarlar, sohbetler ve kart paketleri bilgisayara değil uygulama klasörüne yazılır. API anahtarları Windows kullanıcısına bağlı şifrelenir; başka bilgisayarda yeniden girilir.</Madde>
         </Liste>
       </>
     )

@@ -118,7 +118,7 @@ export function SerialProvider({ children }: { children: ReactNode }): ReactElem
       const { portlar, temporarilyClosedForUpload } = statusRef.current
       if (!temporarilyClosedForUpload && portlar.length === 1 && portlar[0].port === selectedPort && portlar[0].baud !== kodBaud) {
         void window.api.serial.open(selectedPort, kodBaud).catch((hata) => {
-          toastGoster(hata instanceof Error ? hata.message : 'Port açılamadı', 'hata')
+          toastGoster(hata instanceof Error ? hata.message : cevir('Port açılamadı'), 'hata')
         })
       }
     }, 800)
@@ -128,7 +128,7 @@ export function SerialProvider({ children }: { children: ReactNode }): ReactElem
   const connectSerial = useCallback(
     async (port?: string) => {
       const hedef = port ?? selectedPortRef.current
-      if (!hedef) return toastGoster(cevir('Önce üst çubuktan bir port seçin'), 'hata')
+      if (!hedef) return toastGoster(cevir(cevir('Önce üst çubuktan bir port seçin')), 'hata')
       try {
         await window.api.serial.open(hedef, selectedBaudRef.current)
       } catch (hata) {
@@ -143,7 +143,7 @@ export function SerialProvider({ children }: { children: ReactNode }): ReactElem
       try {
         await window.api.serial.close(port)
       } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : cevir('Port kapatılamadı'), 'hata')
+        toastGoster(hata instanceof Error ? hata.message : cevir(cevir('Port kapatılamadı')), 'hata')
       }
     },
     [toastGoster]
@@ -154,7 +154,7 @@ export function SerialProvider({ children }: { children: ReactNode }): ReactElem
       try {
         await window.api.serial.write(data, lineEnding, port)
       } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : cevir('Veri gönderilemedi'), 'hata')
+        toastGoster(hata instanceof Error ? hata.message : cevir(cevir('Veri gönderilemedi')), 'hata')
       }
     },
     [toastGoster]

@@ -49,6 +49,8 @@
 }
 
 [data-theme='light'] {
+  /* Kod panelindeki kategori renklerinin koyu yazıyla karışım oranı */
+  --kod-ton: 80%;
   color-scheme: light;
   --bg-canvas: #fcfcfd;
   --bg-chrome: #f1f2f5;
@@ -1019,4 +1021,147 @@ select optgroup {
   select::picker-icon {
     transition: none !important;
   }
+}
+
+/* Tailwind'in `svg { display: block }` kuralı Blockly'nin gizlediği parçaları geri gösteriyordu */
+.injectionDiv svg[display='none'] {
+  display: none;
+}
+
+/* Seçili durum: mavi dolgu ve mavi çerçeve yerine yükseltilmiş nötr yüzey + küçük bir vurgu çizgisi */
+.secili-dugme,
+.secili-satir,
+.secili-kart {
+  position: relative;
+  color: var(--text-primary);
+}
+.secili-dugme {
+  background-color: var(--bg-elevated);
+  border-color: var(--border-strong);
+  box-shadow: inset 0 1px 0 var(--border-hairline), 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+.secili-dugme::after,
+.secili-satir::before {
+  content: '';
+  position: absolute;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.secili-dugme::after {
+  left: calc(50% - 6px);
+  bottom: 1px;
+  width: 12px;
+  height: 2px;
+}
+.secili-satir {
+  background-color: rgba(128, 128, 128, 0.16);
+}
+.secili-satir::before {
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+}
+.secili-kart {
+  background-color: var(--bg-elevated);
+  border-color: var(--text-secondary);
+  box-shadow: 0 0 0 1px var(--text-secondary);
+}
+
+/* Blok editörünün yan menüsü (Blockly'nin kendi stilleri sonradan eklendiği için .injectionDiv ile güçlendirildi) */
+.injectionDiv .blocklyToolbox {
+  min-width: 148px;
+  padding: 10px 8px;
+  border-right: 1px solid var(--border-hairline);
+  font-family: Inter, system-ui, sans-serif;
+}
+.injectionDiv .blocklyToolboxCategoryContainer {
+  margin: 2px 0;
+}
+.injectionDiv .blocklyToolboxCategory {
+  height: 36px;
+  line-height: 36px;
+  padding: 0 8px !important;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.injectionDiv .blocklyToolboxCategory:hover {
+  background-color: var(--bg-hover);
+}
+.injectionDiv .blocklyToolboxSelected,
+.injectionDiv .blocklyToolboxSelected:hover {
+  background-color: var(--bg-elevated);
+  border-color: var(--border-strong);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+.injectionDiv .blocklyTreeRowContentContainer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+}
+.bi-kategori-simge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--kategori);
+  color: #fff;
+  transition: transform 0.12s;
+}
+.bi-kategori-simge svg {
+  width: 14px;
+  height: 14px;
+}
+.injectionDiv .blocklyToolboxSelected .bi-kategori-simge {
+  transform: scale(1.08);
+}
+.injectionDiv .blocklyToolboxCategoryLabel {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.injectionDiv .blocklyToolboxSelected .blocklyToolboxCategoryLabel {
+  font-weight: 650;
+  color: var(--text-primary);
+}
+.injectionDiv .blocklyFlyoutBackground {
+  stroke: var(--border-strong);
+}
+.injectionDiv .blocklySelected > .blocklyPath,
+.injectionDiv .blocklySelected > .blocklyPathSelected {
+  stroke: var(--text-primary);
+  stroke-width: 2.5px;
+}
+
+/* Simülasyonda o an çalışan blok */
+.injectionDiv .blocklyHighlighted > .blocklyPath {
+  stroke: #ffc53d;
+  stroke-width: 4px;
+}
+
+/* Açılış ekranı "Yörünge" (components/splash) */
+.acilis { background: var(--bg-canvas); }
+[data-theme='dark'] .acilis,
+[data-theme='hc-dark'] .acilis { background: #000; }
+.acilis-gezegen { fill: #05070e; }
+[data-theme='light'] .acilis-gezegen,
+[data-theme='hc-light'] .acilis-gezegen { fill: #eef1f7; }
+[data-theme='light'] .acilis-gok,
+[data-theme='hc-light'] .acilis-gok { display: none; }
+.acilis-marka { font-size: clamp(56px, min(9.8vw, 13vh), 112px); gap: 0.23em; }
+.acilis-suzulen { left: 86%; top: 20%; width: clamp(96px, 13vw, 170px); transform: translate(-50%, -50%); }
+.acilis-astronot { transform: rotate(22deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .acilis-astronot { animation: acilis-suzul 9s ease-in-out infinite; }
+}
+@keyframes acilis-suzul {
+  0%, 100% { transform: translate(0, 0) rotate(22deg); }
+  30% { transform: translate(6px, -7px) rotate(26deg); }
+  65% { transform: translate(-6px, 5px) rotate(18deg); }
 }

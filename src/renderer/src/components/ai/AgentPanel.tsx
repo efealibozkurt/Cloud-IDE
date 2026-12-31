@@ -1,3 +1,4 @@
+import { yeniProjeSor } from '../../utils/yeniProje'
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import {
   AlertCircle,
@@ -44,6 +45,7 @@ import cloudIcon from '../../assets/icon.png'
 import BoardThumb from '../common/BoardThumb'
 import { kartGorseli, kartRengi } from '../../utils/boardImages'
 import { useI18n, type TFonksiyonu } from '../../i18n'
+import { useBasitMod } from '../../hooks/useBasitMod'
 import { cn } from '../../utils/cn'
 
 const IZINLI_GORSEL_MIME = new Set<AgentImageAttachment['mimeType']>(['image/png', 'image/jpeg', 'image/webp'])
@@ -65,10 +67,18 @@ function dosyaBase64Oku(file: File): Promise<string> {
 
 type OneriTuru = 'simsek' | 'hata' | 'wifi' | 'kod'
 
-/** Boş sohbetteki öneriler: derleme hatası ve kartın Wi-Fi'li olup olmadığına göre değişir */
-function onerileriSec(hataVar: boolean, fqbn: string): Array<{ metin: string; ikon: OneriTuru }> {
+/** Boş sohbetteki öneriler: derleme hatası, arayüz modu ve kartın Wi-Fi'li olup olmadığına göre değişir */
+function onerileriSec(hataVar: boolean, fqbn: string, basit: boolean): Array<{ metin: string; ikon: OneriTuru }> {
   const oneriler: Array<{ metin: string; ikon: OneriTuru }> = []
   if (hataVar) oneriler.push({ metin: 'Derleme hatalarını düzelt', ikon: 'hata' })
+  if (basit) {
+    oneriler.push(
+      { metin: 'Bloklarla trafik lambası yap', ikon: 'simsek' },
+      { metin: 'Butona basınca ışık yansın', ikon: 'simsek' },
+      { metin: 'Bu kodun ne yaptığını açıkla', ikon: 'kod' }
+    )
+    return oneriler.slice(0, 3)
+  }
   oneriler.push({ metin: 'Bu kodun ne yaptığını açıkla', ikon: 'kod' })
   oneriler.push({ metin: 'Dahili LED’i yarım saniyede bir yakıp söndür', ikon: 'simsek' })
   oneriler.push(
@@ -100,7 +110,6 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
     state,
     clearDretAiSeed,
     openSketchDialog,
-    newSketch,
     setSelectedAiProvider,
     setSelectedAiModel,
     setCustomContextLimit,
@@ -108,6 +117,7 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
   } = useAppState()
   const agent = useAgent()
   const { toastGoster } = useToast()
+  const basit = useBasitMod()
 
   const [girdi, setGirdi] = useState('')
   const [ek, setEk] = useState<EklenenKod | null>(null)
@@ -266,7 +276,8 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
   const bos = agent.mesajlar.length === 0 && !agent.calisma
   const oneriler = onerileriSec(
     state.build.errors.some((e) => e.tur === 'error'),
-    state.arduinoCli.selectedFqbn ?? ''
+    state.arduinoCli.selectedFqbn ?? '',
+    basit
   )
   const kartFoto = kartGorseli(kart, true)
 
@@ -318,7 +329,7 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
                     }}
                     className={cn(
                       'min-w-0 flex-1 px-3.5 py-2.5 text-left',
-                      agent.aktifOturum?.id === o.id && 'bg-accent-soft'
+                      agent.aktifOturum?.id === o.id && 'secili-satir'
                     )}
                   >
                     <p className="truncate text-[12.5px] font-medium text-ink">{o.baslik}</p>
@@ -361,9 +372,9 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
                 {t('Asistan, açık projenizdeki dosyaları okuyup düzenleyebilir ve derleyebilir.')}
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-                <Tus tur="birincil" onClick={() => void newSketch()}>
+                <Tus tur="birincil" onClick={yeniProjeSor}>
                   <Plus className="h-3.5 w-3.5" />
-                  {t('Yeni sketch')}
+                  {t('Yeni proje')}
                 </Tus>
                 <Tus onClick={() => void openSketchDialog()}>
                   <FolderOpen className="h-3.5 w-3.5 text-ink-muted" />
@@ -383,7 +394,9 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
                   {t('Ne geliştirelim?')}
                 </h3>
                 <p className="mt-1.5 max-w-[270px] text-[12px] leading-relaxed text-ink-muted">
-                  {kart
+                  {basit
+                    ? t('Ne yapmak istediğini anlat; bloklarla ya da Türkçe kodla kurar, açıklar ve hataları düzeltirim.')
+                    : kart
                     ? t('{kart} için kod yazar, derler ve hataları düzeltirim.', { kart: kart.name })
                     : t('Dosyalarını okuyabilir, kodu düzenleyebilir, derleyip hataları düzeltebilirim.')}
                 </p>
@@ -468,15 +481,17 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
                   <span className="truncate font-mono">{baglam.aktifDosyaAdi}</span>
                 </span>
               )}
-              <button
-                type="button"
-                onClick={() => setBeceriModaliAcik(true)}
-                title={t('Donanım ve bilgi tabanı')}
-                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-control px-1.5 py-0.5 font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
-              >
-                <Database className="h-3 w-3" strokeWidth={1.8} />
-                {t('Bilgi tabanı')}
-              </button>
+              {!basit && (
+                <button
+                  type="button"
+                  onClick={() => setBeceriModaliAcik(true)}
+                  title={t('Donanım ve bilgi tabanı')}
+                  className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-control px-1.5 py-0.5 font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+                >
+                  <Database className="h-3 w-3" strokeWidth={1.8} />
+                  {t('Bilgi tabanı')}
+                </button>
+              )}
             </div>
             {(ek || gorseller.length > 0) && (
               <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-2.5">
@@ -555,7 +570,9 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
                   ? t('Ne yapmak istediğini yaz, proje senin için oluşturulsun')
                   : ek
                     ? t('Bu kodla ne yapılsın?')
-                    : t('Ne yapmak istiyorsun?')
+                    : basit
+                      ? t('Örn. ışık 3 kez yanıp sönsün')
+                      : t('Ne yapmak istiyorsun?')
               }
               className="max-h-44 min-h-[52px] w-full resize-none bg-transparent px-3 pb-1 pt-2.5 text-[12.5px] leading-relaxed text-ink outline-none placeholder:text-ink-muted"
             />
@@ -591,15 +608,17 @@ function AgentPanel({ onClose }: AgentPanelProps): ReactElement {
                 }}
               />
               <IzinSecici deger={izin} onDegistir={izinDegistir} />
-              <ContextMeter
-                veri={baglam}
-                saglayici={saglayici}
-                ozetleniyor={agent.ozetleniyor}
-                mesgul={agent.calisiyor}
-                bildirim={agent.bildirim}
-                onOzetle={() => void agent.gecmisiOzetle()}
-                onLimitDegistir={(limit) => void setCustomContextLimit(saglayici, limit)}
-              />
+              {!basit && (
+                <ContextMeter
+                  veri={baglam}
+                  saglayici={saglayici}
+                  ozetleniyor={agent.ozetleniyor}
+                  mesgul={agent.calisiyor}
+                  bildirim={agent.bildirim}
+                  onOzetle={() => void agent.gecmisiOzetle()}
+                  onLimitDegistir={(limit) => void setCustomContextLimit(saglayici, limit)}
+                />
+              )}
 
               {agent.calisiyor ? (
                 <button
@@ -673,7 +692,7 @@ function BaslikButonu({
       aria-pressed={etkin}
       className={cn(
         'flex h-6 w-6 items-center justify-center rounded-control transition-[color,background-color] duration-150 hover:bg-hover hover:text-ink',
-        etkin ? 'bg-accent-soft text-accent-text' : 'text-ink-muted'
+        etkin ? 'secili-dugme' : 'text-ink-muted'
       )}
     >
       {children}

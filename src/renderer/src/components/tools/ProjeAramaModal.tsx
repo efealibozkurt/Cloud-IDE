@@ -48,7 +48,7 @@ function ProjeAramaModal({ dosyalar, onClose }: { dosyalar: AranacakDosya[]; onC
               title={s.path}
               className={cn(
                 'flex w-full gap-3 rounded-control px-2 py-1 text-left font-mono text-[11.5px] hover:bg-hover',
-                i === secili && 'bg-accent-soft'
+                i === secili && 'secili-satir'
               )}
             >
               <span className="shrink-0 text-ink-muted">

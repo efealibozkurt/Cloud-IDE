@@ -10,6 +10,7 @@ const YAZMA_ARACLARI = new Set([
   'edit_file',
   'write_file',
   'create_sketch',
+  'write_blocks',
   'delete_file',
   'rename_file',
   'delete_sketch',

@@ -1,8 +1,9 @@
 import { ChildProcess, execFile, spawn } from 'child_process'
 import { existsSync, type Dirent } from 'fs'
-import { access, copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'fs/promises'
+import { createHash } from 'crypto'
+import { access, copyFile, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
-import { basename, join } from 'path'
+import { basename, join, relative } from 'path'
 import {
   ArduinoCliStatus,
   BoardOption,
@@ -32,6 +33,7 @@ import { seriIzinIpucu } from '../utils/seriPortIzni'
 import { ArduinoCliOrtami, arduinoCliOrtamiHazirla } from '../utils/arduinoCliConfig'
 import { baslikEksikligiDeseniMi, tumToolchainBaslikYollariniOnar } from '../utils/toolchainHeaderFix'
 import { SettingsService } from './SettingsService'
+import { turkceAynaKlasoru, turkceHazirla, turkceSketchMi } from './turkceDerleme'
 import { GCC_HATA_DESENI, boyutuAyikla, stderrdenHatalariCikar } from './compileInfo'
 import { BILINEN_BASLIKLAR, KART_PAKETI_BASLIKLARI } from './headerLibraries'
 
@@ -251,13 +253,23 @@ export class ArduinoCliService {
   private ortam: ArduinoCliOrtami | null = null
   /** İptal edilebilmesi için çalışan süreçlerin operationId -> ChildProcess eşlemesi */
   private surecler = new Map<string, ChildProcess>()
+  /** Durdurulması istenen işlemler; süreç henüz başlamamışsa hiç başlatılmaz */
+  private iptalEdilenler = new Set<string>()
   /** Çökme adreslerini çözmek için son başarılı derlemenin ELF dosyası ve aracı */
   private sonDerleme: { elf: string; addr2line: string } | null = null
 
   constructor(
     private readonly userDataDir: string,
-    private readonly settings: SettingsService
+    private readonly settings: SettingsService,
+    private readonly tasinabilir = false
   ) {}
+
+  /** Son derleme Türkçe sketch ise çıktıdaki kopya yollarını ve adları geri çeviren işlev */
+  private sonTurkceCevirici?: (metin: string) => string
+
+  private turkceKoku(): string {
+    return join(this.userDataDir, 'turkce-derleme')
+  }
 
   /** Uygulama açılışında bir kez çağrılır: izole veri dizinini/yaml'ı hazırlar ve durumu döner */
   async initialize(): Promise<ArduinoCliStatus> {
@@ -267,7 +279,7 @@ export class ArduinoCliService {
 
   /** Kullanıcının mevcut Arduino kurulumunu bozmayan izole config'i (yeniden) yazar */
   private async ortamiYenile(): Promise<void> {
-    this.ortam = await arduinoCliOrtamiHazirla(this.userDataDir, this.settings.get('boardManagerUrls'))
+    this.ortam = await arduinoCliOrtamiHazirla(this.userDataDir, this.settings.get('boardManagerUrls'), this.tasinabilir)
   }
 
   /** arduino-cli'nin izole veri klasörü (`packages/...`); ortam hazırlanmadıysa null */
@@ -407,7 +419,12 @@ export class ArduinoCliService {
     ekOrtam?: Record<string, string>
   ): Promise<{ stdout: string; stderr: string; kod: number | null }> {
     return new Promise((resolve, reject) => {
-      const surec = spawn(komut, args, { windowsHide: true, env: { ...process.env, ...ekOrtam } })
+      if (this.iptalEdilenler.has(operationId)) {
+        reject(new OperationCancelledError(operationId))
+        return
+      }
+      // Windows dışında ayrı süreç grubu: durdururken derleyici ve yükleyici de kapanabilsin
+      const surec = spawn(komut, args, { windowsHide: true, detached: process.platform !== 'win32', env: { ...process.env, ...ekOrtam } })
       this.surecler.set(operationId, surec)
 
       let stdout = ''
@@ -440,7 +457,8 @@ export class ArduinoCliService {
         this.surecler.delete(operationId)
         tamamlananSatirlariYayinla(stdoutTamponu, true)
         tamamlananSatirlariYayinla(stderrTamponu, true)
-        if (sinyal === 'SIGTERM' || sinyal === 'SIGKILL') {
+        // taskkill ile kapatılan süreçte sinyal gelmez; istek kaydından anlaşılır
+        if (this.iptalEdilenler.has(operationId) || sinyal === 'SIGTERM' || sinyal === 'SIGKILL') {
           reject(new OperationCancelledError(operationId))
           return
         }
@@ -451,9 +469,10 @@ export class ArduinoCliService {
 
   /** Çalışan bir işlemi (installCore/installLibrary/compile/upload) iptal eder */
   cancelOperation(operationId: string): boolean {
+    this.iptalEdilenler.add(operationId)
     const surec = this.surecler.get(operationId)
     if (!surec) return false
-    surec.kill()
+    surecAgaciniKapat(surec)
     return true
   }
 
@@ -840,11 +859,13 @@ export class ArduinoCliService {
     sketchPath: string,
     fqbn: string,
     operationId: string,
-    onLog?: (satir: string) => void
+    onLog?: (satir: string) => void,
+    izliKod?: string
   ): Promise<SimulasyonDerlemeSonucu> {
     const gecici = await mkdtemp(join(tmpdir(), 'cloudide-sim-'))
     try {
-      const sonuc = await this.compile(sketchPath, fqbn, operationId, onLog, gecici)
+      const kaynak = izliKod === undefined ? sketchPath : await this.izliKopya(sketchPath, izliKod)
+      const sonuc = await this.compile(kaynak, fqbn, operationId, onLog, gecici)
       if (!sonuc.success) {
         const ilkHata = sonuc.errors.find((h) => h.tur === 'error') ?? sonuc.errors[0]
         return {
@@ -865,6 +886,23 @@ export class ArduinoCliService {
     } finally {
       await rm(gecici, { recursive: true, force: true })
     }
+  }
+
+  /** Blok izli kodla derlemek için sketch'in kopyası; asıl dosyalara dokunulmaz */
+  private async izliKopya(sketchPath: string, izliKod: string): Promise<string> {
+    const anahtar = createHash('sha1').update(sketchPath.toLowerCase()).digest('hex').slice(0, 12)
+    const klasor = join(this.userDataDir, 'sim-iz', anahtar, basename(sketchPath))
+    await rm(klasor, { recursive: true, force: true })
+    await mkdir(klasor, { recursive: true })
+    await cp(sketchPath, klasor, {
+      recursive: true,
+      filter: (yol) => {
+        const ilk = relative(sketchPath, yol).split(/[\\/]/)[0]
+        return ilk !== 'data' && !ilk.startsWith('.')
+      }
+    })
+    await writeFile(join(klasor, `${basename(sketchPath)}.ino`), izliKod, 'utf8')
+    return klasor
   }
 
   /** Sketch'in `data` klasörünü LittleFS görüntüsü yapıp karttaki dosya sistemi bölümüne yazar (ESP32) */
@@ -971,8 +1009,23 @@ export class ArduinoCliService {
   ): Promise<CompileResult> {
     const etkin = await this.etkinFqbn(fqbn)
     if (etkin.not) onLog?.(etkin.not)
-    const sonuc = await this.compileOnarimli(sketchPath, etkin.fqbn, operationId, onLog, outputDir)
-    if (sonuc.success) this.sonDerleme = derlemeAraclari(sonuc.log)
+    const turkce = await turkceHazirla(sketchPath, this.turkceKoku())
+    if (turkce?.hatalar.length) {
+      return { success: false, errors: turkce.hatalar, log: turkce.hatalar.map((h) => h.hamMetin).join('\n') }
+    }
+    const ham = await this.compileOnarimli(
+      turkce?.klasor ?? sketchPath,
+      etkin.fqbn,
+      operationId,
+      onLog && turkce ? (satir) => onLog(turkce.metniCevir(satir)) : onLog,
+      outputDir
+    )
+    // Derleme araçlarının yolları çevrilmemiş günlükten okunur
+    if (ham.success) {
+      this.sonDerleme = derlemeAraclari(ham.log)
+      this.sonTurkceCevirici = turkce?.metniCevir
+    }
+    const sonuc = turkce ? turkce.sonucuCevir(ham) : ham
     return etkin.not ? { ...sonuc, log: `${etkin.not}\n${sonuc.log}` } : sonuc
   }
 
@@ -995,7 +1048,7 @@ export class ArduinoCliService {
         resolve(hata ? '' : stdout)
       )
     })
-    const kareler = addr2lineCiktisi(cikti)
+    const kareler = addr2lineCiktisi(this.sonTurkceCevirici?.(cikti) ?? cikti)
     return kareler.length
       ? { kareler }
       : { kareler, neden: 'Adresler bu derlemeyle eşleşmedi. Karttaki program farklı olabilir; yeniden yükleyin.' }
@@ -1078,8 +1131,10 @@ export class ArduinoCliService {
     onLog?: (satir: string) => void
   ): Promise<UploadResult> {
     const etkin = await this.etkinFqbn(fqbn)
+    // Türkçe sketch derlenmiş kopyasından yüklenir; arduino-cli ikili dosyayı klasör yoluna göre arar
+    const derlenen = (await turkceSketchMi(sketchPath)) ? turkceAynaKlasoru(this.turkceKoku(), sketchPath) : sketchPath
     const { stdout, stderr, kod } = await this.calistirVeIzle(
-      ['upload', '-p', port, '--fqbn', etkin.fqbn, sketchPath, '--verbose'],
+      ['upload', '-p', port, '--fqbn', etkin.fqbn, derlenen, '--verbose'],
       operationId,
       onLog && ((satir) => {
         const temiz = canliGunlukIcinSuz(satir)
@@ -1096,6 +1151,26 @@ export class ArduinoCliService {
       success: basarili,
       log: izinIpucu ? `${log}\n\n${izinIpucu}` : log,
       topLevelError: !basarili ? (izinIpucu ? `${anaHata}\n${izinIpucu}` : anaHata) : undefined
+    }
+  }
+}
+
+/**
+ * arduino-cli derleyiciyi ve yükleyiciyi (esptool, avrdude) alt süreç olarak başlatır; yalnızca kendisi
+ * kapatılırsa yükleyici karta yazmayı sürdürür ve portu tutar. Bu yüzden bütün ağaç kapatılır.
+ */
+function surecAgaciniKapat(surec: ChildProcess): void {
+  if (!surec.pid) {
+    surec.kill()
+  } else if (process.platform === 'win32') {
+    execFile('taskkill', ['/pid', String(surec.pid), '/T', '/F'], { windowsHide: true }, (hata) => {
+      if (hata) surec.kill()
+    })
+  } else {
+    try {
+      process.kill(-surec.pid, 'SIGTERM')
+    } catch {
+      surec.kill()
     }
   }
 }

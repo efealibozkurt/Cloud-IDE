@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react'
 import { motion } from 'motion/react'
 import { Cpu, HardDrive, Lightbulb, X } from 'lucide-react'
 import { kaynakBellekAnalizi, type BellekKaynakDosyasi } from '@shared/bellekAnalizi'
+import { cppKarsiligi } from '@shared/turkceKod'
 import type { BuildSizeItem } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
 import { ayniDosyaMi } from '../../utils/paths'
@@ -94,7 +95,7 @@ function BellekHaritasiModal({ onClose }: { onClose: () => void }): ReactElement
         if (!KAYNAK_TURLERI.has(f.kind)) continue
         const acik = tabs.find((s) => ayniDosyaMi(s.path, f.path))
         try {
-          sonuc.push({ dosya: f.path, icerik: acik ? acik.content : await window.api.sketch.readFile(f.path) })
+          sonuc.push({ dosya: f.path, icerik: cppKarsiligi(acik ? acik.content : await window.api.sketch.readFile(f.path)) })
         } catch {
           // okunamayan dosya atlanır
         }

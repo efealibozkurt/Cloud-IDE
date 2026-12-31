@@ -19,11 +19,13 @@ import { useSimulasyonModelleri } from '../../state/SimulasyonModelContext'
 import { GIRDI_SINIFI, SECICI_SINIFI, Tus } from '../common/Tus'
 import { Alert } from '../ui/Alert'
 import { cn } from '../../utils/cn'
+import { useT } from '../../i18n'
 
 const KATEGORILER: SablonKategorisi[] = ['Temel', 'Sensör', 'Hareket', 'Ekran', 'Kablosuz']
 
 function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
   const { state, addSketchToWorkspace } = useAppState()
+  const t = useT()
   const { toastGoster } = useToast()
   const { kutuphaneKur } = useSimulasyonModelleri()
   const fqbn = state.arduinoCli.selectedFqbn
@@ -71,20 +73,20 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
     if (!secili || !kod || !adGecerli) return
     try {
       for (const k of eksikler) {
-        setMesgul(`“${k}” kuruluyor…`)
+        setMesgul(t('“{ad}” kuruluyor…', { ad: k }))
         const sonuc = await kutuphaneKur(k, { operationId: crypto.randomUUID() })
         if (sonuc.durum === 'iptal') {
           setMesgul(null)
           return
         }
       }
-      setMesgul('Proje oluşturuluyor…')
+      setMesgul(t('Proje oluşturuluyor…'))
       const info = await window.api.sketch.createFromTemplate(ad, kod)
       await addSketchToWorkspace(info)
-      toastGoster(`“${info.name}” oluşturuldu. Kartı ve portu seçip Yükle’ye basabilirsiniz.`, 'basari')
+      toastGoster(t('“{ad}” oluşturuldu. Kartı ve portu seçip Yükle’ye basabilirsiniz.', { ad: info.name }), 'basari')
       onKapat()
     } catch (hata) {
-      toastGoster(hata instanceof Error ? hata.message : 'Proje oluşturulamadı', 'hata')
+      toastGoster(hata instanceof Error ? hata.message : t('Proje oluşturulamadı'), 'hata')
       setMesgul(null)
     }
   }
@@ -107,15 +109,15 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
         transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
         role="dialog"
         aria-modal="true"
-        aria-label="Şablondan proje"
+        aria-label={t('Şablondan proje')}
         className="flex h-full max-h-[680px] w-full max-w-4xl overflow-hidden rounded-modal border border-strong bg-surface shadow-modal"
       >
         <div className="flex w-64 shrink-0 flex-col border-r border-hairline bg-chrome">
           <div className="border-b border-hairline px-4 py-3">
-            <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-ink">Şablondan proje</h2>
+            <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-ink">{t('Şablondan proje')}</h2>
             <p className="mt-0.5 text-[11px] leading-snug text-ink-muted">
-              Kart: <span className="text-ink-secondary">{fqbn ? AILE_ADI[aile] : 'seçilmedi'}</span>
-              {!taninan && ' · Arduino (AVR) varsayıldı'}
+              {t('Kart:')} <span className="text-ink-secondary">{fqbn ? AILE_ADI[aile] : t('seçilmedi')}</span>
+              {!taninan && t(' · Arduino (AVR) varsayıldı')}
             </p>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto py-1.5">
@@ -124,7 +126,7 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
               if (liste.length === 0) return null
               return (
                 <div key={kat} className="mb-2">
-                  <div className="px-4 pb-1 pt-2 text-[11px] font-medium text-ink-muted">{kat}</div>
+                  <div className="px-4 pb-1 pt-2 text-[11px] font-medium text-ink-muted">{t(kat)}</div>
                   {liste.map((s) => {
                     const ok = s.uyumlu.includes(aile)
                     const aktif = secili?.id === s.id
@@ -135,13 +137,13 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
                         onClick={() => sec(s)}
                         className={cn(
                           'relative block w-full px-4 py-1.5 text-left text-[12.5px] transition-colors',
-                          aktif ? 'bg-accent-soft font-medium text-ink' : 'text-ink-secondary hover:bg-hover hover:text-ink',
+                          aktif ? 'secili-satir font-medium' : 'text-ink-secondary hover:bg-hover hover:text-ink',
                           !ok && 'opacity-45'
                         )}
                       >
                         {aktif && <span className="absolute inset-y-1 left-0 w-[2px] rounded-r bg-accent" />}
-                        {s.ad}
-                        {!ok && <span className="ml-1.5 text-[11px] text-ink-muted">{s.uyumlu.map((u) => AILE_ADI[u]).join(' / ')} gerekir</span>}
+                        {t(s.ad)}
+                        {!ok && <span className="ml-1.5 text-[11px] text-ink-muted">{t('{kartlar} gerekir', { kartlar: s.uyumlu.map((u) => AILE_ADI[u]).join(' / ') })}</span>}
                       </button>
                     )
                   })}
@@ -154,13 +156,13 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
         <div className="flex min-w-0 flex-1 flex-col bg-surface">
           <div className="flex h-12 shrink-0 items-center justify-between border-b border-hairline px-5">
             <h3 className="truncate text-[14px] font-semibold tracking-[-0.01em] text-ink">
-              {secili ? secili.ad : 'Bir şablon seçin'}
+              {t(secili ? secili.ad : 'Bir şablon seçin')}
             </h3>
             <button
               type="button"
               onClick={onKapat}
               disabled={Boolean(mesgul)}
-              aria-label="Kapat"
+              aria-label={t('Kapat')}
               className="flex h-7 w-7 items-center justify-center rounded-control text-ink-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-40"
             >
               <X className="h-4 w-4" strokeWidth={1.85} />
@@ -169,29 +171,29 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
 
           {!secili ? (
             <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
-              <p className="text-[13.5px] font-semibold text-ink">Hazır, çalışan projelerle başlayın.</p>
+              <p className="text-[13.5px] font-semibold text-ink">{t('Hazır, çalışan projelerle başlayın.')}</p>
               <p className="mt-1.5 max-w-sm text-[12.5px] leading-relaxed text-ink-muted">
-                Soldan bir şablon seçin; pinleri kendi bağlantınıza göre ayarlayın. Kod seçili kartınıza uyarlanır, bağlantı şeması ve gerekli kütüphaneler hazır gelir.
+                {t('Soldan bir şablon seçin; pinleri kendi bağlantınıza göre ayarlayın. Kod seçili kartınıza uyarlanır, bağlantı şeması ve gerekli kütüphaneler hazır gelir.')}
               </p>
             </div>
           ) : (
             <>
               <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-[12px]">
-                <p className="mb-4 leading-relaxed text-ink-secondary">{secili.ozet}</p>
+                <p className="mb-4 leading-relaxed text-ink-secondary">{t(secili.ozet)}</p>
 
                 {!uyumlu ? (
                   <Alert tur="warn">
-                    Bu şablon {secili.uyumlu.map((u) => AILE_ADI[u]).join(' veya ')} kartları için hazırlandı. Üst çubuktan uygun bir kart seçin.
+                    {t('Bu şablon {kartlar} kartları için hazırlandı. Üst çubuktan uygun bir kart seçin.', { kartlar: secili.uyumlu.map((u) => AILE_ADI[u]).join(t(' veya ')) })}
                   </Alert>
                 ) : (
                   <>
                     {secili.alanlar.length > 0 && (
                       <div className="mb-5 grid grid-cols-2 gap-x-4 gap-y-3">
                         {secili.alanlar.map((a) => {
-                          const hata = alanHatasi(a, degerler[a.id] ?? '')
+                          const hata = alanHatasi(a, degerler[a.id] ?? '', t)
                           return (
                             <label key={a.id} className="block">
-                              <span className="font-medium text-ink">{a.etiket}</span>
+                              <span className="font-medium text-ink">{t(a.etiket)}</span>
                               {a.tur === 'secim' ? (
                                 <select
                                   value={degerler[a.id] ?? ''}
@@ -214,7 +216,7 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
                               {hata ? (
                                 <span className="mt-0.5 block text-[11px] text-status-err">{hata}</span>
                               ) : a.ipucu ? (
-                                <span className="mt-0.5 block text-[11px] text-ink-muted">{a.ipucu}</span>
+                                <span className="mt-0.5 block text-[11px] text-ink-muted">{t(a.ipucu)}</span>
                               ) : null}
                             </label>
                           )
@@ -222,9 +224,9 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
                       </div>
                     )}
 
-                    <h4 className="mb-1.5 font-semibold text-ink">Bağlantı</h4>
+                    <h4 className="mb-1.5 font-semibold text-ink">{t('Bağlantı')}</h4>
                     <ul className="mb-4 space-y-1 text-ink-secondary">
-                      {secili.baglanti(degerler, aile).map((b, i) => (
+                      {secili.baglanti(degerler, aile, t).map((b, i) => (
                         <li key={i} className="flex gap-2">
                           <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-ink-muted" />
                           <span>{b}</span>
@@ -235,13 +237,13 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
                     {(secili.notlar?.(aile).length ?? 0) > 0 && (
                       <Alert tur="info" className="mb-4">
                         {secili.notlar?.(aile).map((n, i) => (
-                          <p key={i}>{n}</p>
+                          <p key={i}>{t(n)}</p>
                         ))}
                       </Alert>
                     )}
 
                     {sorunlar.length > 0 && (
-                      <Alert tur="warn" baslik="Pin denetimi" className="mb-4">
+                      <Alert tur="warn" baslik={t('Pin denetimi')} className="mb-4">
                         {sorunlar.map((s, i) => (
                           <p key={i}>{s.mesaj}</p>
                         ))}
@@ -250,7 +252,7 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
 
                     {secili.kutuphaneler(aile).length > 0 && (
                       <div className="mb-4">
-                        <h4 className="mb-1.5 font-semibold text-ink">Gerekli kütüphaneler</h4>
+                        <h4 className="mb-1.5 font-semibold text-ink">{t('Gerekli kütüphaneler')}</h4>
                         <ul className="space-y-1">
                           {secili.kutuphaneler(aile).map((k) => {
                             const var_ = kurulu?.has(k)
@@ -264,7 +266,7 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
                                 />
                                 <span className="font-mono text-[11.5px]">{k}</span>
                                 <span className="text-[11px] text-ink-muted">
-                                  {kurulu === null ? '' : var_ ? 'kurulu' : 'oluştururken kurulacak'}
+                                  {kurulu === null ? '' : var_ ? t('kurulu') : t('oluştururken kurulacak')}
                                 </span>
                               </li>
                             )
@@ -274,7 +276,7 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
                     )}
 
                     <button type="button" onClick={() => setKodGoster((g) => !g)} className="text-[12px] font-medium text-accent-text hover:underline">
-                      {kodGoster ? 'Kodu gizle' : 'Kodu önizle'}
+                      {kodGoster ? t('Kodu gizle') : t('Kodu önizle')}
                     </button>
                     {kodGoster && kod && (
                       <pre className="mt-2 max-h-64 overflow-auto rounded-panel border border-hairline bg-codeblock p-3 font-mono text-[11.5px] leading-relaxed text-ink">
@@ -287,7 +289,7 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
 
               <div className="flex shrink-0 items-center gap-3 border-t border-hairline bg-chrome px-5 py-3">
                 <label className="flex min-w-0 flex-1 items-center gap-2 text-[12px] text-ink-secondary">
-                  Proje adı
+                  {t('Proje adı')}
                   <input
                     value={ad}
                     onChange={(e) => setAd(e.target.value)}
@@ -297,7 +299,7 @@ function SablonSihirbazi({ onKapat }: { onKapat: () => void }): ReactElement {
                 </label>
                 {mesgul && <span className="text-[11.5px] text-ink-muted">{mesgul}</span>}
                 <Tus tur="birincil" onClick={() => void olustur()} disabled={!kod || !adGecerli || Boolean(mesgul)}>
-                  {eksikler.length > 0 ? 'Kütüphaneleri kur ve oluştur' : 'Projeyi oluştur'}
+                  {eksikler.length > 0 ? t('Kütüphaneleri kur ve oluştur') : t('Projeyi oluştur')}
                 </Tus>
               </div>
             </>

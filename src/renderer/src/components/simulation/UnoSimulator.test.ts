@@ -241,3 +241,39 @@ describe('UnoSimulator', () => {
     expect(lcd!.satirlar[1].trimEnd()).toBe('Dunya 123')
   })
 })
+
+describe('blok izi', () => {
+  // ldi r16,5 · out GPIOR0,r16 · ldi r16,9 · out GPIOR0,r16 · rjmp başa
+  const komutlar = [0xe005, 0xbb0e, 0xe009, 0xbb0e, 0xcffb]
+  const baytlar = komutlar.flatMap((k) => [k & 0xff, k >> 8])
+  const kayit = [baytlar.length, 0, 0, 0, ...baytlar]
+  const saglama = (256 - (kayit.reduce((a, b) => a + b, 0) % 256)) % 256
+  const hex = `:${[...kayit, saglama].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase()}\n:00000001FF\n`
+
+  it('GPIOR0 yazımlarını sırayla bildirir ve istenirse o komutta durur', () => {
+    const sim = new UnoSimulator(hex)
+    const gorulen: number[] = []
+    sim.blokDinle((no) => {
+      gorulen.push(no)
+      return true
+    })
+    expect(sim.runFor(16000)).toBe(true)
+    expect(gorulen).toEqual([5])
+    const durdugu = sim.cevrimSayisi
+    expect(durdugu).toBeLessThan(10)
+    expect(sim.runFor(16000)).toBe(true)
+    expect(gorulen).toEqual([5, 9])
+  })
+
+  it('durdurmayan dinleyicide istenen süre kadar çalışır', () => {
+    const sim = new UnoSimulator(hex)
+    let sayi = 0
+    sim.blokDinle(() => {
+      sayi++
+      return false
+    })
+    expect(sim.runFor(1000)).toBe(false)
+    expect(sim.cevrimSayisi).toBeGreaterThanOrEqual(1000)
+    expect(sayi).toBeGreaterThan(100)
+  })
+})

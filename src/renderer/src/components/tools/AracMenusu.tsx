@@ -38,11 +38,11 @@ function AracMenusu(): ReactElement {
         aria-label={t('Araçlar')}
         className={cn(
           'inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-2 text-[12px] font-medium transition-colors duration-150',
-          acik ? 'bg-accent-soft text-accent-text' : 'text-ink-secondary hover:bg-hover hover:text-ink'
+          acik ? 'secili-dugme' : 'text-ink-secondary hover:bg-hover hover:text-ink'
         )}
       >
         <Wrench className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-        <span className="hidden min-[1500px]:inline">{t('Araçlar')}</span>
+        <span className="hidden min-[1280px]:inline">{t('Araçlar')}</span>
       </button>
       <AnimatePresence>
         {acik && (

@@ -252,11 +252,12 @@ export function arduinoCliIpcKaydet(
   )
 
   // Kart simülasyonu için sessiz derleme: Çıktı panelini açmaz, yalnız HEX döner
-  ipcMain.handle(C.compileHex, (e, sketchPathHam: unknown, fqbnHam: unknown, operationId: string) => {
+  ipcMain.handle(C.compileHex, (e, sketchPathHam: unknown, fqbnHam: unknown, operationId: string, izliHam: unknown) => {
     const sketchPath = mutlakYol(sketchPathHam, 'Sketch yolu')
     const fqbn = bayraksizMetin(fqbnHam, 'Kart kimliği')
+    const izliKod = typeof izliHam === 'string' && izliHam.length <= 200_000 ? izliHam : undefined
     return mesgulKoruyarakCalistir(e.sender, () =>
-      deviceLock.runExclusive(() => service.simulasyonHex(sketchPath, fqbn, operationId))
+      deviceLock.runExclusive(() => service.simulasyonHex(sketchPath, fqbn, operationId, undefined, izliKod))
     )
   })
 

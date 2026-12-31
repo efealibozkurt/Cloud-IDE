@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { CircuitBoard, Cpu, PackagePlus, Play, Plus, RotateCcw, Square, X } from 'lucide-react'
+import { CircuitBoard, Play, RotateCcw, Square, X } from 'lucide-react'
 import {
   BILESEN_ADLARI,
   BILESEN_TANIMLARI,
@@ -24,22 +24,32 @@ import {
   type BilesenTuru,
   type KartSimulasyonTanimı,
   type SimBilesen,
+  type LedRengi,
   type SimulasyonKartTuru
 } from '@shared/kartSimulasyonu'
+import { cppKarsiligi } from '@shared/turkceKod'
+import { blokDosyasiOku, izliKod } from '@shared/bloktanKod'
+import { calisanBlokBildir } from '../../utils/calisanBlok'
+import SegmentKontrol from '../common/SegmentKontrol'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
 import { useSimulasyonModelleri } from '../../state/SimulasyonModelContext'
 import { usePinSorunlari } from '../../hooks/usePinSorunlari'
 import { useT } from '../../i18n'
 import { ayniDosyaMi } from '../../utils/paths'
-import { cn } from '../../utils/cn'
 import KartCizimi, { type BuzzerDurumu } from './KartCizimi'
+import BilesenMenusu from './BilesenMenusu'
+import { Tus } from '../common/Tus'
 import SimulasyonModelMerkezi from './SimulasyonModelMerkezi'
 import { UnoSimulator, type LcdDurumu, type UnoSimulasyonAyari } from './UnoSimulator'
 import type { SimulasyonModeli } from '@shared/simulasyonModelleri'
 import { desteklenmeyenOzellikler } from '@shared/simulasyonUyarilari'
 
 const DEPO_ONEKI = 'cloud_ide_sim_bilesen_'
+
+type BlokHizi = 'normal' | 'yavas' | 'adim'
+/** Yavaş kipte her bloktan sonra beklenen gerçek süre */
+const YAVAS_BEKLEME_MS = 700
 
 /** Uno çevresel birim ayarını bileşen listesinden üretir (ADC, LCD, HC-SR04, I2C) */
 function cevreAyariOlustur(bilesenler: readonly SimBilesen[]): UnoSimulasyonAyari {
@@ -137,6 +147,12 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   const [gorselCikislar, setGorselCikislar] = useState<Record<string, boolean>>({})
   const [modelMerkeziAcik, setModelMerkeziAcik] = useState(false)
 
+  const [blokHizi, setBlokHizi] = useState<BlokHizi>('yavas')
+  const [blokIzleniyor, setBlokIzleniyor] = useState(false)
+  const blokHiziRef = useRef(blokHizi)
+  blokHiziRef.current = blokHizi
+  /** Çalışan bloğun takibi: `bekleyen` sırada olan, `devam` yavaş kipte sürdürme zamanı */
+  const izRef = useRef({ kod: '', bekleyen: null as number | null, duraklatildi: false, devam: 0, ileri: false })
   const simRef = useRef<UnoSimulator | null>(null)
   const rafRef = useRef<number | null>(null)
   const calisiyorRef = useRef(false)
@@ -174,6 +190,8 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
     rafRef.current = null
     simRef.current = null
+    setBlokIzleniyor(false)
+    calisanBlokBildir(null)
     if (sifirla) {
       serialBekleyenRef.current = ''
       setDurum('bosta')
@@ -198,6 +216,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
       rafRef.current = null
       simRef.current = null
+      calisanBlokBildir(null)
     }
   }, [])
 
@@ -222,9 +241,18 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
     return aktif
       ? tabs
           .filter((t) => t.sketchFolderPath && ayniDosyaMi(t.sketchFolderPath, aktif.folderPath))
-          .map((t) => t.content)
+          .map((t) => cppKarsiligi(t.content))
           .join('\n')
       : ''
+  }, [state.sketch])
+
+  /** Elle değiştirilmemiş blok projesinin ana dosyası; çalışan blok yalnızca bunda gösterilebilir */
+  const blokProjesi = useMemo(() => {
+    const { info, workspaceSketches, activeSketchPath, tabs } = state.sketch
+    const aktif = (activeSketchPath ? workspaceSketches.find((s) => ayniDosyaMi(s.folderPath, activeSketchPath)) : null) ?? info
+    const ana = aktif && tabs.find((s) => s.isMainFile && s.sketchFolderPath && ayniDosyaMi(s.sketchFolderPath, aktif.folderPath))
+    const dosya = ana ? blokDosyasiOku(ana.content) : null
+    return dosya && !dosya.elleDegismis ? dosya : null
   }, [state.sketch])
 
   const basitKurallar = useMemo(
@@ -304,7 +332,8 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
       await saveAllTabs()
       // Panel bu arada kapatıldıysa/başka başlatma yapıldıysa derlemeye devam etmeyiz
       if (!monteRef.current || baslatmaNo !== baslatmaRef.current) return
-      const sonuc = await window.api.arduinoCli.compileHex(aktifSketch.folderPath, fqbn, crypto.randomUUID())
+      const iz = blokProjesi ? izliKod(blokProjesi.durum) : null
+      const sonuc = await window.api.arduinoCli.compileHex(aktifSketch.folderPath, fqbn, crypto.randomUUID(), iz?.kod)
       // compileHex beklenirken panel kapatılmış olabilir; döngüyü başlatma!
       if (!monteRef.current || baslatmaNo !== baslatmaRef.current) return
       if (!sonuc.success || !sonuc.hex) {
@@ -316,6 +345,14 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
       simRef.current = sim
       sim.setPinLevels(girisSeviyeleri(bilesenler, tanim.pinler, basiliIdler))
       sim.cevreAyarla(cevreAyariOlustur(bilesenler))
+      izRef.current = { kod: iz?.kod ?? '', bekleyen: null, duraklatildi: false, devam: 0, ileri: false }
+      if (iz) {
+        sim.blokDinle((no) => {
+          izRef.current.bekleyen = no
+          return blokHiziRef.current !== 'normal'
+        })
+      }
+      setBlokIzleniyor(Boolean(iz))
       parlaklikRef.current = Object.fromEntries(tanim.pinler.map((p) => [p.id, 0]))
       sonZamanRef.current = 0
       sonCizimRef.current = 0
@@ -340,10 +377,26 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
         sonZamanRef.current = zaman
         let kalanCevrim = Math.round(gecen * 16000) // 16 MHz
         const bas = performance.now()
+        const iz = izRef.current
+        // Durakladığı blok, sürdürülürken vurgulanır: ekranda görünen etki o bloğundur
+        if (iz.duraklatildi) {
+          const hiz = blokHiziRef.current
+          if (hiz === 'normal' || (hiz === 'yavas' && zaman >= iz.devam) || (hiz === 'adim' && iz.ileri)) {
+            iz.duraklatildi = false
+            iz.ileri = false
+            if (iz.bekleyen !== null) calisanBlokBildir({ kod: iz.kod, no: iz.bekleyen })
+          } else {
+            kalanCevrim = 0
+          }
+        }
         while (kalanCevrim > 0) {
           const parca = Math.min(8000, kalanCevrim)
           try {
-            simAnlik.runFor(parca)
+            if (simAnlik.runFor(parca)) {
+              iz.duraklatildi = true
+              iz.devam = zaman + YAVAS_BEKLEME_MS
+              break
+            }
           } catch (err) {
             calisiyorRef.current = false
             setDurum('hata')
@@ -374,6 +427,9 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
         }
         if (zaman - sonCizimRef.current >= 40) {
           sonCizimRef.current = zaman
+          if (blokHiziRef.current === 'normal' && izRef.current.bekleyen !== null) {
+            calisanBlokBildir({ kod: izRef.current.kod, no: izRef.current.bekleyen })
+          }
           setPinDurumlari(yuksekler)
           setParlakliklar(yeniParlak)
           setTxAktif(zaman - txZamanRef.current < 90)
@@ -419,7 +475,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
   }
 
   const bilesenEkle = (tur: BilesenTuru): void => {
-    if (!seciliPin) {
+    if (!seciliPin && !cokPinliMi(tur)) {
       toastGoster(t('Önce karttan bir pin seçin'), 'hata')
       return
     }
@@ -437,18 +493,17 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
         toastGoster(t('Bu bileşen için varsayılan pinler tanımlı değil.'), 'hata')
         return
       }
-      const engel = bilesenEklenebilirMi(bilesenler, tur, Object.values(varsayilan)[0] ?? seciliPin)
+      const anaPin = Object.values(varsayilan)[0] ?? seciliPin ?? 'D0'
+      const engel = bilesenEklenebilirMi(bilesenler, tur, anaPin)
       if (engel) {
         toastGoster(t(engel), 'hata')
         return
       }
-      setBilesenler((onceki) => [
-        ...onceki,
-        yeniBilesen(onceki, tur, Object.values(varsayilan)[0] ?? seciliPin, varsayilan)
-      ])
+      setBilesenler((onceki) => [...onceki, yeniBilesen(onceki, tur, anaPin, varsayilan)])
       toastGoster(t('Pinler otomatik atandı; "Bileşen pinleri" bölümünden değiştirebilirsin.'), 'bilgi')
       return
     }
+    if (!seciliPin) return
     if ((tur === 'potansiyometre' || tur === 'ldr') && tanim.motor === 'avr' && analogKanalNo(seciliPin) === null) {
       toastGoster(t('Potansiyometre ve LDR yalnız analog pinlere (A0–A5) bağlanır.'), 'hata')
       return
@@ -467,7 +522,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
       return
     }
     const ayniModel = bilesenler.filter((b) => b.modelId === model.id).length
-    const etiket = ayniModel === 0 ? model.ad : `${model.ad} ${ayniModel + 1}`
+    const etiket = ayniModel === 0 ? t(model.ad) : `${t(model.ad)} ${ayniModel + 1}`
     if (model.bilesenTuru === 'analog-sensor') {
       if (!seciliPin) {
         toastGoster(t('Önce A0–A5 arasından bir analog pin seçin'), 'hata')
@@ -595,6 +650,10 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
     )
   }
 
+  const renkDegistir = (id: string, renk: LedRengi): void => {
+    setBilesenler((onceki) => onceki.map((b) => (b.id === id ? { ...b, renk } : b)))
+  }
+
   const degerDegistir = (id: string, deger: number): void => {
     setBilesenler((onceki) => onceki.map((b) => (b.id === id ? { ...b, deger } : b)))
   }
@@ -698,29 +757,19 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {calisiyor ? (
-            <button
-              type="button"
-              onClick={() => durdurSimulasyon()}
-              className="flex h-7 items-center gap-1 rounded-control border border-strong bg-elevated px-2 text-[11px] font-medium text-ink hover:bg-hover"
-              title={t('Simülasyonu durdur')}
-            >
-              <Square className="h-3 w-3" />
+            <Tus onClick={() => durdurSimulasyon()} title={t('Simülasyonu durdur')}>
+              <Square className="h-3 w-3 fill-current" aria-hidden="true" />
               {t('Durdur')}
-            </button>
+            </Tus>
           ) : (
-            <button
-              type="button"
-              onClick={() => void baslatSimulasyon()}
-              disabled={derleniyor}
-              className={cn(
-                'flex h-7 items-center gap-1 rounded-control border border-accent-border bg-accent-soft px-2 text-[11px] font-medium text-accent-text hover:bg-accent/20 disabled:opacity-60',
-                derleniyor && 'cursor-wait'
+            <Tus tur="birincil" onClick={() => void baslatSimulasyon()} disabled={derleniyor} title={t('Kodu derle ve simülasyonu başlat')}>
+              {derleniyor ? (
+                <RotateCcw className="h-3 w-3 animate-spin" aria-hidden="true" />
+              ) : (
+                <Play className="h-3 w-3 fill-current" aria-hidden="true" />
               )}
-              title={t('Kodu derle ve simülasyonu başlat')}
-            >
-              {derleniyor ? <RotateCcw className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
               {derleniyor ? t('Derleniyor…') : t('Başlat')}
-            </button>
+            </Tus>
           )}
           {onKapat && (
             <button
@@ -736,73 +785,48 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-hairline px-3 py-2">
-        <span className="text-[10.5px] text-ink-muted">
-          {t('Pin')}:{' '}
-          <span className={cn('font-mono font-semibold', seciliPin ? 'text-accent-text' : 'text-ink-muted')}>
-            {seciliPin ?? t('seçilmedi')}
-          </span>
-        </span>
-        {desteklenen.map((tur) => (
-          <button
-            key={tur}
-            type="button"
-            onClick={() => bilesenEkle(tur)}
-            disabled={!seciliPin || bilesenler.length >= EN_FAZLA_BILESEN}
-            title={
-              !seciliPin
-                ? t('Önce karttan bir pin seçin')
-                : cokPinliMi(tur)
-                  ? `${t(BILESEN_ADLARI[tur])} — ${t('pinler otomatik atanır')}`
-                  : t(`${BILESEN_ADLARI[tur]} ekle`)
-            }
-            className="flex h-6 items-center gap-1 rounded-control border border-hairline bg-elevated px-2 text-[10.5px] font-medium text-ink-secondary hover:border-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <Plus className="h-3 w-3" />
-            {t(BILESEN_ADLARI[tur])}
-          </button>
-        ))}
-        {tanim.motor === 'avr' &&
-          kuruluModeller.map((model) => {
-            const pinGerekli = model.bilesenTuru === 'analog-sensor' || model.bilesenTuru === 'dijital-sensor'
-            const pinYok = pinGerekli && !seciliPin
-            return (
-              <button
-                key={model.id}
-                type="button"
-                onClick={() => modelBileseniEkle(model)}
-                disabled={bilesenler.length >= EN_FAZLA_BILESEN || pinYok}
-                title={
-                  bilesenler.length >= EN_FAZLA_BILESEN
-                    ? t('En fazla {n} bileşen eklenebilir', { n: EN_FAZLA_BILESEN })
-                    : pinYok
-                      ? t('Önce karttan bir pin seçin')
-                      : `${model.ad} ${t('ekle')}`
-                }
-                className="flex h-6 items-center gap-1 rounded-control border border-accent-border bg-accent-soft px-2 text-[10.5px] font-medium text-accent-text hover:border-accent disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <Cpu className="h-3 w-3" />
-                {model.ad}
-              </button>
-            )
-          })}
-        {tanim.motor === 'avr' && (
-          <button
-            type="button"
-            onClick={() => setModelMerkeziAcik(true)}
-            title={t('Simülatör modellerini indir / yönet')}
-            className="flex h-6 items-center gap-1 rounded-control border border-accent-border bg-accent-soft px-2 text-[10.5px] font-medium text-accent-text hover:border-accent"
-          >
-            <PackagePlus className="h-3 w-3" />
-            {t('Model Ekle')}
-          </button>
-        )}
-        {bilesenler.length > 0 && (
-          <span className="ml-auto text-[10px] text-ink-muted">
-            {bilesenler.length}/{EN_FAZLA_BILESEN}
-          </span>
-        )}
-      </div>
+      {calisiyor && blokIzleniyor && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-3 py-2">
+          <span className="text-[10.5px] font-medium text-ink-secondary">{t('Çalışan blok')}</span>
+          <SegmentKontrol
+            secenekler={[
+              { id: 'normal', ad: t('Normal') },
+              { id: 'yavas', ad: t('Yavaş') },
+              { id: 'adim', ad: t('Adım adım') }
+            ]}
+            deger={blokHizi}
+            className="w-[240px] whitespace-nowrap"
+            onDegis={setBlokHizi}
+          />
+          {blokHizi === 'adim' && (
+            <Tus
+              tur="birincil"
+              onClick={() => {
+                izRef.current.ileri = true
+              }}
+            >
+              {t('Sonraki blok')}
+            </Tus>
+          )}
+        </div>
+      )}
+      {tanim.motor !== 'avr' && blokProjesi && (
+        <p className="shrink-0 border-b border-hairline px-3 py-1.5 text-[10.5px] text-ink-muted">
+          {t('Çalışan bloğu görmek için kart olarak Arduino Uno ya da Nano seç.')}
+        </p>
+      )}
+
+      <BilesenMenusu
+        turler={desteklenen}
+        adlar={BILESEN_ADLARI}
+        modeller={tanim.motor === 'avr' ? kuruluModeller : []}
+        seciliPin={seciliPin}
+        sayi={bilesenler.length}
+        enFazla={EN_FAZLA_BILESEN}
+        onEkle={bilesenEkle}
+        onModelEkle={modelBileseniEkle}
+        onModelIndir={tanim.motor === 'avr' ? () => setModelMerkeziAcik(true) : undefined}
+      />
 
       <div className="min-h-0 flex-1 overflow-auto p-2">
         {hata && (
@@ -874,6 +898,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
           onDavranisDegistir={butonDavranisDegistir}
           onDegerDegistir={degerDegistir}
           onModelDegerDegistir={modelDegerDegistir}
+          onRenkDegistir={renkDegistir}
         />
 
         <div className="mt-2 rounded-control border border-hairline bg-inset px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-muted">
@@ -912,7 +937,7 @@ function KartSimulasyonuIcerik({ tanim, onKapat }: { tanim: KartSimulasyonTanim�
                 {t('Bileşenler: LED, buton, röle, buzzer, potansiyometre, LDR, servo, RGB LED, HC-SR04 ve LCD 16×2.')}
               </p>
               <p className="mt-1">
-                {t('Ek sensörler için “Model Ekle” ile model indirebilir veya kütüphane kurarken modeli de kurabilirsin.')}
+                {t('Ek sensörleri “Bileşen ekle” menüsünden indirebilirsin.')}
               </p>
             </>
           )}

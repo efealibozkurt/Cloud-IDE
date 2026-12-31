@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import TurkBayragi from '../common/TurkBayragi'
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Bot, Check, Download, HelpCircle, History, Info, Settings2, X, type LucideIcon } from 'lucide-react'
 import {
@@ -77,6 +78,38 @@ const TEMA_ONIZLEME: Record<string, string> = {
   'hc-light': 'bg-white border-black/70'
 }
 
+function Secenekler<T extends string>({
+  etiket,
+  deger,
+  secenekler,
+  onSec
+}: {
+  etiket: string
+  deger: T
+  secenekler: readonly (readonly [T, ReactNode])[]
+  onSec: (deger: T) => void
+}): ReactElement {
+  return (
+    <div role="radiogroup" aria-label={etiket} className="inline-flex gap-1 rounded-[9px] border border-hairline bg-inset p-1">
+      {secenekler.map(([id, ad]) => (
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={deger === id}
+          onClick={() => deger !== id && onSec(id)}
+          className={cn(
+            'rounded-[6px] border px-3 py-1 text-[12px] font-medium transition-colors',
+            deger === id ? 'secili-dugme' : 'border-transparent text-ink-muted hover:text-ink'
+          )}
+        >
+          {ad}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function ilkSekme(): Sekme {
   try {
     const s = localStorage.getItem(SEKME_ANAHTARI)
@@ -93,6 +126,9 @@ function SettingsModal({ onClose }: SettingsModalProps): ReactElement {
     state,
     setEditorFontSize,
     setEditorTheme,
+    setArayuzModu,
+    setKodDili,
+    setYeniProjeTuru,
     setSelectedAiProvider,
     setSelectedAiModel,
     setCustomContextLimit,
@@ -279,7 +315,7 @@ function SettingsModal({ onClose }: SettingsModalProps): ReactElement {
                   onClick={() => sekmeSec(s.id)}
                   className={cn(
                     'relative flex w-full items-start gap-2.5 rounded-control px-2.5 py-2 text-left transition-colors',
-                    secili ? 'bg-accent-soft text-ink' : 'text-ink-secondary hover:bg-hover hover:text-ink'
+                    secili ? 'secili-satir' : 'text-ink-secondary hover:bg-hover hover:text-ink'
                   )}
                 >
                   {secili && (
@@ -318,6 +354,61 @@ function SettingsModal({ onClose }: SettingsModalProps): ReactElement {
 
           <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
             {sekme === 'genel' && (
+              <AyarBolumu baslik={t('Kullanım')} aciklama={t('Değişiklikler hemen uygulanır.')}>
+                <AyarSatiri
+                  baslik={t('Mod')}
+                  aciklama={t('Basit mod yeni başlayanlar içindir: Türkçe kod, blok kodlama, açıklamalı hatalar ve daha az seçenek.')}
+                >
+                  <Secenekler
+                    etiket={t('Mod')}
+                    deger={ayarlar.arayuzModu ?? 'gelismis'}
+                    secenekler={[
+                      ['basit', t('Basit')],
+                      ['gelismis', t('Gelişmiş')]
+                    ]}
+                    onSec={(mod) => setArayuzModu(mod, mod === 'basit' && dil === 'tr' ? 'turkce' : 'cpp')}
+                  />
+                </AyarSatiri>
+                {ayarlar.arayuzModu !== 'basit' && (
+                  <AyarSatiri
+                    baslik={t('Kod dili')}
+                    aciklama={t('Yeni sketch’lerin dili. İkisi de aynı derleyiciyle, aynı hızda çalışır.')}
+                  >
+                    <Secenekler
+                      etiket={t('Kod dili')}
+                      deger={ayarlar.kodDili ?? 'cpp'}
+                      secenekler={[
+                        ['cpp', 'Arduino C++'],
+                        [
+                          'turkce',
+                          <span key="tr" className="flex items-center gap-1.5">
+                            <TurkBayragi />
+                            {t('Türkçe')}
+                          </span>
+                        ]
+                      ]}
+                      onSec={setKodDili}
+                    />
+                  </AyarSatiri>
+                )}
+                {ayarlar.arayuzModu !== 'basit' && (
+                  <AyarSatiri baslik={t('Yeni proje')} aciklama={t('Yeni proje açarken her seferinde sorulsun mu, yoksa hep aynı tür mü açılsın?')}>
+                    <Secenekler
+                      etiket={t('Yeni proje')}
+                      deger={ayarlar.yeniProjeTuru ?? 'sor'}
+                      secenekler={[
+                        ['sor', t('Her seferinde sor')],
+                        ['blok', t('Bloklarla')],
+                        ['yazi', t('Yazarak')]
+                      ]}
+                      onSec={setYeniProjeTuru}
+                    />
+                  </AyarSatiri>
+                )}
+              </AyarBolumu>
+            )}
+
+            {sekme === 'genel' && (
               <AyarBolumu baslik={t('Editör')} aciklama={t('Değişiklikler hemen uygulanır.')}>
                 <AyarSatiri baslik={t('Yazı boyutu')} aciklama={t('Kod editöründeki yazı boyutu.')}>
                   <div className="flex items-center gap-3">
@@ -348,11 +439,11 @@ function SettingsModal({ onClose }: SettingsModalProps): ReactElement {
                             onClick={() => setEditorTheme(tm.id)}
                             className={cn(
                               'flex flex-col items-start gap-2 rounded-control border p-2.5 text-left transition-[border-color,background-color]',
-                              secili ? 'border-accent bg-accent-soft text-ink' : 'border-hairline bg-elevated text-ink-secondary hover:border-strong hover:text-ink'
+                              secili ? 'secili-kart' : 'border-hairline bg-elevated text-ink-secondary hover:border-strong hover:text-ink'
                             )}
                           >
                             <span className={cn('h-5 w-full rounded-[4px] border', TEMA_ONIZLEME[tm.id] ?? 'bg-canvas border-hairline')} />
-                            <span className="truncate text-[11px] font-medium">{tm.label}</span>
+                            <span className="truncate text-[11px] font-medium">{t(tm.label)}</span>
                           </button>
                         )
                       })}
@@ -392,7 +483,7 @@ function SettingsModal({ onClose }: SettingsModalProps): ReactElement {
                               onClick={() => saglayiciDegisti(p.id)}
                               className={cn(
                                 'flex items-center gap-2 rounded-control border px-2.5 py-2 text-left text-[12px] transition-[border-color,background-color]',
-                                secili ? 'border-accent bg-accent-soft font-medium text-ink' : 'border-hairline bg-elevated text-ink-secondary hover:border-strong hover:text-ink'
+                                secili ? 'secili-kart font-medium' : 'border-hairline bg-elevated text-ink-secondary hover:border-strong hover:text-ink'
                               )}
                             >
                               <BrandLogo id={p.id} size={16} label={p.name} className="shrink-0 text-ink" />

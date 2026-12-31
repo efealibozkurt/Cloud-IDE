@@ -1,0 +1,76 @@
+{
+  "cloudidePaketi": 1,
+  "id": "oled_ssd1306",
+  "ad": "OLED ekran (SSD1306)",
+  "aciklama": "128x64 I2C OLED ekrana yazı ve şekil çizer.",
+  "renk": "#4b7f9e",
+  "simge": "ekran",
+  "kutuphane": {
+    "ad": "Adafruit SSD1306",
+    "basliklar": ["Wire.h", "Adafruit_GFX.h", "Adafruit_SSD1306.h"]
+  },
+  "sinif": "Adafruit_SSD1306",
+  "tur": "OledEkran",
+  "nesneler": ["oled"],
+  "kurucu": ["128", "64", "&Wire", "-1"],
+  "komutlar": [
+    {
+      "ad": "başlat",
+      "blok": "OLED ekranı başlat",
+      "otomatik": true,
+      "cagrilar": [
+        ["begin", "SSD1306_SWITCHCAPVCC", "0x3C"],
+        ["setTextColor", "SSD1306_WHITE"],
+        ["clearDisplay"],
+        ["display"]
+      ]
+    },
+    {
+      "ad": "satırYaz",
+      "blok": "OLED’e {deger} yaz",
+      "girdiler": [{ "ad": "deger", "tur": "herhangi", "varsayilan": "Merhaba" }],
+      "cagrilar": [["println", "deger"], ["display"]]
+    },
+    {
+      "ad": "imleçKoy",
+      "blok": "OLED imlecini x {x} y {y} yap",
+      "girdiler": [
+        { "ad": "x", "tur": "sayı", "varsayilan": 0 },
+        { "ad": "y", "tur": "sayı", "varsayilan": 0 }
+      ],
+      "cagrilar": [["setCursor", "x", "y"]]
+    },
+    {
+      "ad": "yazıBoyutu",
+      "blok": "OLED yazı boyutu {boyut}",
+      "girdiler": [{ "ad": "boyut", "tur": "sayı", "varsayilan": 2 }],
+      "cagrilar": [["setTextSize", "boyut"]]
+    },
+    {
+      "ad": "çizgiÇiz",
+      "blok": "OLED’e çizgi: {x1} {y1} noktasından {x2} {y2} noktasına",
+      "girdiler": [
+        { "ad": "x1", "tur": "sayı", "varsayilan": 0 },
+        { "ad": "y1", "tur": "sayı", "varsayilan": 0 },
+        { "ad": "x2", "tur": "sayı", "varsayilan": 127 },
+        { "ad": "y2", "tur": "sayı", "varsayilan": 63 }
+      ],
+      "cagrilar": [["drawLine", "x1", "y1", "x2", "y2", "SSD1306_WHITE"], ["display"]]
+    },
+    {
+      "ad": "daireÇiz",
+      "blok": "OLED’e daire: merkez {x} {y} yarıçap {r}",
+      "girdiler": [
+        { "ad": "x", "tur": "sayı", "varsayilan": 64 },
+        { "ad": "y", "tur": "sayı", "varsayilan": 32 },
+        { "ad": "r", "tur": "sayı", "varsayilan": 20 }
+      ],
+      "cagrilar": [["drawCircle", "x", "y", "r", "SSD1306_WHITE"], ["display"]]
+    },
+    {
+      "ad": "temizle",
+      "blok": "OLED’i temizle",
+      "cagrilar": [["clearDisplay"], ["setCursor", "0", "0"], ["display"]]
+    }
+  ]
+}

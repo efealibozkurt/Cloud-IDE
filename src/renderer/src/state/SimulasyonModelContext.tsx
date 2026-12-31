@@ -17,6 +17,7 @@ import {
 } from '@shared/simulasyonModelleri'
 import ModelKurulumOnayi, { type ModelKurulumKarari } from '../components/simulation/ModelKurulumOnayi'
 import { kutuphaneSembolleriniYenile } from '../components/editor/arduinoIntelliSense'
+import { cevir } from '../i18n'
 
 export interface KutuphaneKurSecenekleri {
   version?: string
@@ -117,7 +118,7 @@ export function SimulasyonModelleriProvider({ children }: { children: ReactNode 
             durum: 'kuruldu',
             modelKuruldu: false,
             model,
-            modelHata: err instanceof Error ? err.message : 'Simülasyon modeli kurulamadı'
+            modelHata: err instanceof Error ? err.message : cevir('Simülasyon modeli kurulamadı')
           }
         }
       }

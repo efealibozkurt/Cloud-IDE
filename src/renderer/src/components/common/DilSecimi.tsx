@@ -31,7 +31,7 @@ function DilSecimi({ onSecildi }: { onSecildi: () => void }): ReactElement {
                 setDil(d.id)
                 onSecildi()
               }}
-              className="rounded-control border border-strong bg-surface px-4 py-2.5 text-[13px] font-medium text-ink transition-[border-color,background-color] duration-150 hover:border-accent hover:bg-accent-soft"
+              className="rounded-control border border-strong bg-surface px-4 py-2.5 text-[13px] font-medium text-ink transition-[border-color,background-color] duration-150 hover:border-ink-muted hover:bg-hover"
             >
               {d.ad}
             </button>

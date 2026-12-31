@@ -5,12 +5,14 @@ import { eksikBaslikBul } from '@shared/errorHints'
 import { ipuclariniEslestir } from '@shared/kodDenetimi'
 import type { DerlemeHatasi, LibrarySuggestionResult } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
+import { useBasitMod } from '../../hooks/useBasitMod'
 import { useAgent } from '../../state/AgentContext'
 import { useToast } from '../../state/ToastContext'
 import { useSimulasyonModelleri } from '../../state/SimulasyonModelContext'
 import { ayniDosyaMi } from '../../utils/paths'
 import { kutuphaneSembolleriniYenile } from '../editor/arduinoIntelliSense'
-import { useT } from '../../i18n'
+import { cevir, useI18n, useT } from '../../i18n'
+import { hataAciklamasi } from '@shared/turkceKod'
 import { AiDugmesi } from '../common/AiDugmesi'
 import { Tus } from '../common/Tus'
 import { cn } from '../../utils/cn'
@@ -163,6 +165,10 @@ function HataSatiri({ hata, ipuclari, onGit }: { hata: DerlemeHatasi; ipuclari?:
   const { state, askDretAi, toggleDretAi } = useAppState()
   const agent = useAgent()
   const baslik = hata.tur === 'error' ? eksikBaslikBul(hata.mesaj, hata.hamMetin) : null
+  const basit = useBasitMod()
+  const turkceYaziyor = useAppState().state.settings?.kodDili === 'turkce'
+  const { dil } = useI18n()
+  const aciklama = (basit || turkceYaziyor) && dil === 'tr' ? hataAciklamasi(hata.mesaj) : null
 
   const baglamOku = async (): Promise<{
     parca: string
@@ -192,7 +198,7 @@ function HataSatiri({ hata, ipuclari, onGit }: { hata: DerlemeHatasi; ipuclari?:
     const { parca, kart, bas, son, sonSutun } = await baglamOku()
     askDretAi(
       parca,
-      `Derleme hatası (${dosyaAdi(hata.dosya)}:${hata.satir}): ${hata.mesaj}${kart}\n\nBu hata ne anlama geliyor? Önce nedenini kısaca açıkla, sonra nasıl düzelteceğimi göster.`,
+      cevir('Derleme hatası ({yer}): {mesaj}{kart}\n\nBu hata ne anlama geliyor? Önce nedenini kısaca açıkla, sonra nasıl düzelteceğimi göster.', { yer: `${dosyaAdi(hata.dosya)}:${hata.satir}`, mesaj: hata.mesaj, kart }),
       { filePath: hata.dosya, startLine: bas, endLine: son, startColumn: 1, endColumn: sonSutun }
     )
   }
@@ -202,7 +208,7 @@ function HataSatiri({ hata, ipuclari, onGit }: { hata: DerlemeHatasi; ipuclari?:
     const { parca, kart, bas, son } = await baglamOku()
     if (!state.dretAi.open) toggleDretAi()
     void agent.gonder(
-      `Derleme hatasını düzelt ve yeniden derleyerek doğrula.\nDosya: ${hata.dosya}:${hata.satir}:${hata.sutun}\nHata: ${hata.mesaj}${kart}`,
+      cevir('Derleme hatasını düzelt ve yeniden derleyerek doğrula.\nDosya: {yer}\nHata: {mesaj}{kart}', { yer: `${hata.dosya}:${hata.satir}:${hata.sutun}`, mesaj: hata.mesaj, kart }),
       { kod: parca, aralik: { filePath: hata.dosya, startLine: bas, endLine: son } }
     )
   }
@@ -242,6 +248,7 @@ function HataSatiri({ hata, ipuclari, onGit }: { hata: DerlemeHatasi; ipuclari?:
           </div>
         )}
       </div>
+      {aciklama && <IpucuSatirlari ipuclari={[aciklama]} />}
       {ipuclari && ipuclari.length > 0 && <IpucuSatirlari ipuclari={ipuclari} />}
       {baslik && <EksikKutuphane baslik={baslik} />}
     </div>
@@ -274,7 +281,7 @@ function EksikKutuphane({ baslik }: { baslik: string }): ReactElement {
       if (sonucKur.durum === 'iptal') return
       void kutuphaneSembolleriniYenile(true)
       if (sonucKur.modelKuruldu && sonucKur.model) {
-        toastGoster(t('“{ad}” ve {model} simülatör modeli kuruldu', { ad, model: sonucKur.model.ad }), 'basari')
+        toastGoster(t('“{ad}” ve {model} simülatör modeli kuruldu', { ad, model: t(sonucKur.model.ad) }), 'basari')
       } else {
         toastGoster(t('“{ad}” kuruldu', { ad }), 'basari')
       }

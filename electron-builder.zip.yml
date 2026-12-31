@@ -1,0 +1,18 @@
+# Zip (taşınabilir) sürüm: npm run build:zip
+# Ayrı dosya ve ayrı çıktı klasörü: işaret dosyası kurulum sürümüne karışmasın, release/latest.yml ezilmesin.
+extends: ./electron-builder.yml
+
+directories:
+  output: release/zip
+  buildResources: resources
+
+extraFiles:
+  - from: resources/tasinabilir.txt
+    to: tasinabilir.txt
+
+win:
+  artifactName: Cloud-IDE-${version}-win.${ext}
+  target:
+    - target: zip
+      arch:
+        - x64

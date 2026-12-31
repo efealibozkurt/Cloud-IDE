@@ -34,7 +34,7 @@ export interface Sablon {
   /** Kütüphane yöneticisinden kurulması gereken paketler */
   kutuphaneler: (aile: KartAilesi) => string[]
   /** Kablolama adımları */
-  baglanti: (v: Degerler, aile: KartAilesi) => string[]
+  baglanti: (v: Degerler, aile: KartAilesi, c?: SablonCevirici) => string[]
   notlar?: (aile: KartAilesi) => string[]
   kod: (v: Degerler, aile: KartAilesi) => string
 }
@@ -57,26 +57,30 @@ export function varsayilanDegerler(sablon: Sablon, aile: KartAilesi): Degerler {
 }
 
 /** Alan değerini doğrular; geçerliyse null, değilse kullanıcıya gösterilecek hata metni. */
-export function alanHatasi(alan: SablonAlani, deger: string): string | null {
+export function alanHatasi(alan: SablonAlani, deger: string, c: SablonCevirici = (m, d) => aynen(m, d)): string | null {
   const d = deger.trim()
-  if (alan.tur === 'pin') return /^(A\d{1,2}|\d{1,2})$/.test(d) ? null : 'Pin numarası girin (ör. 13 ya da A0)'
+  if (alan.tur === 'pin') return /^(A\d{1,2}|\d{1,2})$/.test(d) ? null : c('Pin numarası girin (ör. 13 ya da A0)')
   if (alan.tur === 'sayi') {
     const n = Number(d)
-    if (d === '' || !Number.isInteger(n)) return 'Tam sayı girin'
-    if (alan.min !== undefined && n < alan.min) return `En az ${alan.min} olmalı`
-    if (alan.max !== undefined && n > alan.max) return `En çok ${alan.max} olabilir`
+    if (d === '' || !Number.isInteger(n)) return c('Tam sayı girin')
+    if (alan.min !== undefined && n < alan.min) return c('En az {n} olmalı', { n: alan.min })
+    if (alan.max !== undefined && n > alan.max) return c('En çok {n} olabilir', { n: alan.max })
     return null
   }
-  if (alan.tur === 'secim') return alan.secenekler?.includes(d) ? null : 'Listeden seçin'
-  if (d.length > 64) return 'En çok 64 karakter'
-  if (/["'\\\r\n]/.test(d)) return 'Tırnak ve ters eğik çizgi kullanılamaz'
-  if (alan.id === 'METIN' && /[^\x20-\x7e]/.test(d)) return 'Yalnızca İngilizce harf/rakam (OLED yazı tipi Türkçe karakter göstermez)'
+  if (alan.tur === 'secim') return alan.secenekler?.includes(d) ? null : c('Listeden seçin')
+  if (d.length > 64) return c('En çok 64 karakter')
+  if (/["'\\\r\n]/.test(d)) return c('Tırnak ve ters eğik çizgi kullanılamaz')
+  if (alan.id === 'METIN' && /[^\x20-\x7e]/.test(d)) return c('Yalnızca İngilizce harf/rakam (OLED yazı tipi Türkçe karakter göstermez)')
   return null
 }
 
 export function tumAlanlarGecerliMi(sablon: Sablon, v: Degerler): boolean {
   return sablon.alanlar.every((a) => alanHatasi(a, v[a.id] ?? '') === null)
 }
+
+/** Arayüz metinlerini seçili dile çeviren işlev (varsayılan: Türkçe, yer tutucular doldurulur). Üretilen .ino kodu çevrilmez. */
+export type SablonCevirici = (metin: string, degerler?: Record<string, string | number>) => string
+const aynen: SablonCevirici = (metin, degerler) => metin.replace(/\{(\w+)\}/g, (tam, ad) => String(degerler?.[ad] ?? tam))
 
 const p = (avr: string, esp32: string, esp8266: string): Record<KartAilesi, string> => ({ avr, esp32, esp8266 })
 const ADC_ESP32 = 4095
@@ -109,7 +113,7 @@ export const SABLONLAR: Sablon[] = [
       { id: 'BEKLEME', etiket: 'Bekleme süresi (ms)', tur: 'sayi', varsayilan: '500', min: 10, max: 60000 }
     ],
     kutuphaneler: () => [],
-    baglanti: (v) => [`Dahili LED’i kullanıyorsanız kablo gerekmez.`, `Harici LED: uzun bacak (+) → direnç (220 Ω) → pin ${v.LED}; kısa bacak (−) → GND.`],
+    baglanti: (v, _aile, c = aynen) => [c('Dahili LED’i kullanıyorsanız kablo gerekmez.'), c('Harici LED: uzun bacak (+) → direnç (220 Ω) → pin {pin}; kısa bacak (−) → GND.', { pin: v.LED })],
     notlar: (aile) => (aile === 'esp8266' ? ['ESP8266’nin dahili LED’i ters çalışır: HIGH söndürür, LOW yakar.'] : []),
     kod: (v) => `// LED yanıp sönme
 const int LED_PIN = ${v.LED};
@@ -139,7 +143,7 @@ void loop() {
       { id: 'LED', etiket: 'LED pini', tur: 'pin', varsayilan: p('13', '2', '4') }
     ],
     kutuphaneler: () => [],
-    baglanti: (v) => [`Buton: bir ucu pin ${v.BUTON}, diğer ucu GND (dahili pull-up kullanılır, direnç gerekmez).`, `LED: uzun bacak (+) → direnç (220 Ω) → pin ${v.LED}; kısa bacak (−) → GND.`],
+    baglanti: (v, _aile, c = aynen) => [c('Buton: bir ucu pin {pin}, diğer ucu GND (dahili pull-up kullanılır, direnç gerekmez).', { pin: v.BUTON }), c('LED: uzun bacak (+) → direnç (220 Ω) → pin {pin}; kısa bacak (−) → GND.', { pin: v.LED })],
     kod: (v) => `// Butonla LED yak
 const int BUTON_PIN = ${v.BUTON};
 const int LED_PIN = ${v.LED};
@@ -167,7 +171,7 @@ void loop() {
       { id: 'LED', etiket: 'LED pini (PWM)', tur: 'pin', varsayilan: p('9', '5', '4'), ipucu: 'Uno’da PWM: 3, 5, 6, 9, 10, 11' }
     ],
     kutuphaneler: () => [],
-    baglanti: (v) => [`Potansiyometre: sol uç → 3.3 V (ESP) / 5 V (Arduino), sağ uç → GND, orta uç → ${v.POT}.`, `LED: uzun bacak (+) → direnç (220 Ω) → pin ${v.LED}; kısa bacak (−) → GND.`],
+    baglanti: (v, _aile, c = aynen) => [c('Potansiyometre: sol uç → 3.3 V (ESP) / 5 V (Arduino), sağ uç → GND, orta uç → {pin}.', { pin: v.POT }), c('LED: uzun bacak (+) → direnç (220 Ω) → pin {pin}; kısa bacak (−) → GND.', { pin: v.LED })],
     notlar: () => ['Değerler Seri Monitör › Grafik görünümünde canlı çizilir.'],
     kod: (v, aile) => {
       const max = adcMax(aile)
@@ -227,9 +231,9 @@ void loop() {
       { id: 'ARALIK', etiket: 'Okuma aralığı (ms)', tur: 'sayi', varsayilan: '50', min: 5, max: 5000 }
     ],
     kutuphaneler: () => [],
-    baglanti: (v, aile) => [
-      `LDR için: 3.3 V (veya 5 V) → LDR → pin ${v.SENSOR}; aynı noktadan 10 kΩ direnç → GND.`,
-      aile === 'esp8266' ? 'ESP8266’nin A0 girişi en çok 1 V okur; kartta gerilim bölücü yoksa dışarıdan ekleyin.' : 'Potansiyometre için orta ucu pine bağlayın.'
+    baglanti: (v, aile, c = aynen) => [
+      c('LDR için: 3.3 V (veya 5 V) → LDR → pin {pin}; aynı noktadan 10 kΩ direnç → GND.', { pin: v.SENSOR }),
+      c(aile === 'esp8266' ? 'ESP8266’nin A0 girişi en çok 1 V okur; kartta gerilim bölücü yoksa dışarıdan ekleyin.' : 'Potansiyometre için orta ucu pine bağlayın.')
     ],
     notlar: () => ['Seri Monitör’ü açıp sağ üstten "Grafik" görünümüne geçin.'],
     kod: (v) => `// Analog sensör grafiği
@@ -260,7 +264,7 @@ void loop() {
       { id: 'TIP', etiket: 'Sensör tipi', tur: 'secim', varsayilan: 'DHT22', secenekler: ['DHT22', 'DHT11'] }
     ],
     kutuphaneler: () => ['DHT sensor library', 'Adafruit Unified Sensor'],
-    baglanti: (v, aile) => [`Sensör VCC → ${aile === 'avr' ? '5 V' : '3.3 V'}, GND → GND, DATA → pin ${v.DHT_PIN}.`, 'Çıplak (4 bacaklı) sensörde DATA ile VCC arasına 10 kΩ direnç ekleyin; modüllü kartlarda gerekmez.'],
+    baglanti: (v, aile, c = aynen) => [c('Sensör VCC → {gerilim}, GND → GND, DATA → pin {pin}.', { gerilim: aile === 'avr' ? '5 V' : '3.3 V', pin: v.DHT_PIN }), c('Çıplak (4 bacaklı) sensörde DATA ile VCC arasına 10 kΩ direnç ekleyin; modüllü kartlarda gerekmez.')],
     kod: (v) => `// DHT sıcaklık ve nem
 #include <DHT.h>
 
@@ -303,7 +307,7 @@ void loop() {
       { id: 'ECHO', etiket: 'ECHO pini', tur: 'pin', varsayilan: p('10', '18', '14') }
     ],
     kutuphaneler: () => [],
-    baglanti: (v) => [`Sensör VCC → 5 V, GND → GND, TRIG → pin ${v.TRIG}, ECHO → pin ${v.ECHO}.`],
+    baglanti: (v, _aile, c = aynen) => [c('Sensör VCC → 5 V, GND → GND, TRIG → pin {trig}, ECHO → pin {echo}.', { trig: v.TRIG, echo: v.ECHO })],
     notlar: (aile) => (aile === 'avr' ? [] : ['ECHO çıkışı 5 V verir, ESP pinleri 3.3 V’tur: ECHO ile pin arasına iki dirençli (1 kΩ + 2 kΩ) gerilim bölücü koyun.']),
     kod: (v) => `// HC-SR04 mesafe ölçümü
 const int TRIG_PIN = ${v.TRIG};
@@ -343,7 +347,7 @@ void loop() {
     uyumlu: ['avr', 'esp32', 'esp8266'],
     alanlar: [{ id: 'SERVO', etiket: 'Servo sinyal pini', tur: 'pin', varsayilan: p('9', '18', '14') }],
     kutuphaneler: (aile) => (aile === 'avr' ? ['Servo'] : aile === 'esp32' ? ['ESP32Servo'] : []),
-    baglanti: (v) => [`Servo: kahverengi/siyah → GND, kırmızı → 5 V, turuncu/sarı → pin ${v.SERVO}.`],
+    baglanti: (v, _aile, c = aynen) => [c('Servo: kahverengi/siyah → GND, kırmızı → 5 V, turuncu/sarı → pin {pin}.', { pin: v.SERVO })],
     notlar: () => ['Servo motorları USB’den fazla akım çeker; titreme olursa harici 5 V besleme kullanın (GND’leri birleştirin).'],
     kod: (v, aile) => `// Servo motor tarama
 ${aile === 'esp32' ? '#include <ESP32Servo.h>' : '#include <Servo.h>'}
@@ -379,7 +383,7 @@ void loop() {
       { id: 'SEVIYE', etiket: 'Röle hangi seviyede çeker?', tur: 'secim', varsayilan: 'LOW', secenekler: ['LOW', 'HIGH'], ipucu: 'Çoğu hazır modül LOW seviyede çeker' }
     ],
     kutuphaneler: () => [],
-    baglanti: (v, aile) => [`Modül VCC → ${aile === 'avr' ? '5 V' : '5 V (VIN)'}, GND → GND, IN → pin ${v.ROLE}.`],
+    baglanti: (v, aile, c = aynen) => [c('Modül VCC → {gerilim}, GND → GND, IN → pin {pin}.', { gerilim: aile === 'avr' ? '5 V' : '5 V (VIN)', pin: v.ROLE })],
     notlar: () => ['DİKKAT: Şebeke gerilimiyle (220 V) çalışırken devreyi mutlaka enerjisiz kurun ve yalıtım kurallarına uyun. Emin değilseniz önce düşük gerilimli bir yükle deneyin.'],
     kod: (v) => `// Röle kontrolü
 const int ROLE_PIN = ${v.ROLE};
@@ -414,7 +418,7 @@ void loop() {
       { id: 'SAYI', etiket: 'LED sayısı', tur: 'sayi', varsayilan: '8', min: 1, max: 300 }
     ],
     kutuphaneler: () => ['Adafruit NeoPixel'],
-    baglanti: (v) => [`Şerit 5V → 5 V, GND → GND, DIN → direnç (330 Ω) → pin ${v.PIN}.`, 'Besleme girişine 470–1000 µF kondansatör koymanız önerilir.'],
+    baglanti: (v, _aile, c = aynen) => [c('Şerit 5V → 5 V, GND → GND, DIN → direnç (330 Ω) → pin {pin}.', { pin: v.PIN }), c('Besleme girişine 470–1000 µF kondansatör koymanız önerilir.')],
     notlar: (aile) => [
       'Çok sayıda LED yüksek akım çeker; parlaklık kodda 60/255 ile sınırlıdır.',
       ...(aile === 'avr' ? [] : ['3.3 V’luk ESP pini bazı şeritleri güvenilir sürmeyebilir; gerekirse seviye dönüştürücü kullanın.'])
@@ -454,7 +458,7 @@ void loop() {
     uyumlu: ['avr', 'esp8266'],
     alanlar: [{ id: 'BUZZER', etiket: 'Buzzer pini', tur: 'pin', varsayilan: p('8', '14', '14') }],
     kutuphaneler: () => [],
-    baglanti: (v) => [`Buzzer (+) → pin ${v.BUZZER}, (−) → GND.`, 'Pasif buzzer kullanın; aktif buzzer tek ton çıkarır.'],
+    baglanti: (v, _aile, c = aynen) => [c('Buzzer (+) → pin {pin}, (−) → GND.', { pin: v.BUZZER }), c('Pasif buzzer kullanın; aktif buzzer tek ton çıkarır.')],
     kod: (v) => `// Buzzer ile melodi
 const int BUZZER_PIN = ${v.BUZZER};
 
@@ -487,8 +491,8 @@ void loop() {
       { id: 'ADRES', etiket: 'I2C adresi', tur: 'secim', varsayilan: '0x3C', secenekler: ['0x3C', '0x3D'], ipucu: 'Emin değilseniz "I2C tarayıcı" şablonuyla bulun' }
     ],
     kutuphaneler: () => ['Adafruit SSD1306', 'Adafruit GFX Library'],
-    baglanti: (_v, aile) => [
-      aile === 'avr' ? 'OLED VCC → 5 V (veya 3.3 V), GND → GND, SDA → A4, SCL → A5.' : aile === 'esp32' ? 'OLED VCC → 3.3 V, GND → GND, SDA → GPIO21, SCL → GPIO22.' : 'OLED VCC → 3.3 V, GND → GND, SDA → GPIO4 (D2), SCL → GPIO5 (D1).'
+    baglanti: (_v, aile, c = aynen) => [
+      c(aile === 'avr' ? 'OLED VCC → 5 V (veya 3.3 V), GND → GND, SDA → A4, SCL → A5.' : aile === 'esp32' ? 'OLED VCC → 3.3 V, GND → GND, SDA → GPIO21, SCL → GPIO22.' : 'OLED VCC → 3.3 V, GND → GND, SDA → GPIO4 (D2), SCL → GPIO5 (D1).')
     ],
     kod: (v) => `// OLED ekrana yazı (SSD1306, I2C)
 #include <Wire.h>
@@ -530,9 +534,9 @@ void loop() {
     uyumlu: ['avr', 'esp32', 'esp8266'],
     alanlar: [],
     kutuphaneler: () => [],
-    baglanti: (_v, aile) => [
+    baglanti: (_v, aile, c = aynen) => [
       aile === 'avr' ? 'SDA → A4, SCL → A5 (Uno/Nano).' : aile === 'esp32' ? 'SDA → GPIO21, SCL → GPIO22.' : 'SDA → GPIO4 (D2), SCL → GPIO5 (D1).',
-      'Cihazın VCC ve GND bağlantılarını da unutmayın.'
+      c('Cihazın VCC ve GND bağlantılarını da unutmayın.')
     ],
     kod: () => `// I2C tarayıcı
 #include <Wire.h>
@@ -575,7 +579,7 @@ void loop() {
       { id: 'LED', etiket: 'LED pini', tur: 'pin', varsayilan: p('2', '2', '4') }
     ],
     kutuphaneler: () => [],
-    baglanti: (v) => [`LED: uzun bacak (+) → direnç (220 Ω) → pin ${v.LED}; kısa bacak (−) → GND.`, 'Yüklendikten sonra Seri Monitör’de (115200) yazan IP adresini telefonunuzun tarayıcısına yazın. Telefon ve kart aynı Wi-Fi ağında olmalı.'],
+    baglanti: (v, _aile, c = aynen) => [c('LED: uzun bacak (+) → direnç (220 Ω) → pin {pin}; kısa bacak (−) → GND.', { pin: v.LED }), c('Yüklendikten sonra Seri Monitör’de (115200) yazan IP adresini telefonunuzun tarayıcısına yazın. Telefon ve kart aynı Wi-Fi ağında olmalı.')],
     notlar: () => ['Wi-Fi şifresi kodun içinde düz metin olarak durur; projeyi başkalarıyla paylaşırken silmeyi unutmayın.'],
     kod: (v, aile) => `// Web sayfasından LED kontrolü
 ${aile === 'esp32' ? '#include <WiFi.h>\n#include <WebServer.h>' : '#include <ESP8266WiFi.h>\n#include <ESP8266WebServer.h>'}
@@ -666,7 +670,7 @@ void loop() {
       { id: 'TIP', etiket: 'Sensör tipi', tur: 'secim', varsayilan: 'DHT22', secenekler: ['DHT22', 'DHT11'] }
     ],
     kutuphaneler: () => ['DHT sensor library', 'Adafruit Unified Sensor'],
-    baglanti: (v) => [`Sensör VCC → 3.3 V, GND → GND, DATA → pin ${v.DHT_PIN}.`, 'Yüklendikten sonra Seri Monitör’de yazan IP adresini tarayıcıya yazın.'],
+    baglanti: (v, _aile, c = aynen) => [c('Sensör VCC → {gerilim}, GND → GND, DATA → pin {pin}.', { gerilim: '3.3 V', pin: v.DHT_PIN }), c('Yüklendikten sonra Seri Monitör’de yazan IP adresini tarayıcıya yazın.')],
     notlar: () => ['Wi-Fi şifresi kodun içinde düz metin olarak durur; projeyi paylaşırken silmeyi unutmayın.'],
     kod: (v, aile) => `// Sıcaklık ve nemi web sayfasında göster
 ${aile === 'esp32' ? '#include <WiFi.h>\n#include <WebServer.h>' : '#include <ESP8266WiFi.h>\n#include <ESP8266WebServer.h>'}

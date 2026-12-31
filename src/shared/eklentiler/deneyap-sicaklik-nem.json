@@ -1,0 +1,41 @@
+{
+  "cloudidePaketi": 1,
+  "id": "deneyap_sicaklik_nem",
+  "ad": "Deneyap Sıcaklık ve Nem",
+  "aciklama": "Deneyap Sıcaklık Nem Ölçer modülünden okur. I2C kablosuyla takılır, pin seçmek gerekmez.",
+  "renk": "#356a9c",
+  "simge": "sensor",
+  "kutuphane": {
+    "ad": "Deneyap Sicaklik Nem Olcer",
+    "basliklar": ["Deneyap_SicaklikNemOlcer.h"]
+  },
+  "sinif": "TempHum",
+  "tur": "DeneyapIsiNem",
+  "nesneler": ["isiNem"],
+  "komutlar": [
+    {
+      "ad": "başlat",
+      "blok": "sıcaklık nem ölçeri başlat",
+      "otomatik": true,
+      "cagrilar": [
+        ["begin"]
+      ]
+    },
+    {
+      "ad": "sıcaklık",
+      "blok": "Deneyap sıcaklığı (°C)",
+      "dondurur": "ondalık",
+      "cagrilar": [
+        ["getTempValue"]
+      ]
+    },
+    {
+      "ad": "nem",
+      "blok": "Deneyap nemi (%)",
+      "dondurur": "ondalık",
+      "cagrilar": [
+        ["getHumValue"]
+      ]
+    }
+  ]
+}

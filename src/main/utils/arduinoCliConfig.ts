@@ -22,9 +22,11 @@ export interface ArduinoCliOrtami {
  */
 export async function arduinoCliOrtamiHazirla(
   userDataDir: string,
-  boardManagerUrls: string[]
+  boardManagerUrls: string[],
+  tasinabilir = false
 ): Promise<ArduinoCliOrtami> {
-  const dataDir = join(userDataDir, 'arduino-cli-data')
+  // Zip sürümünde kısa ad: derin kart paketi yolları 260 karakter sınırına daha geç dayanır
+  const dataDir = join(userDataDir, tasinabilir ? 'cli' : 'arduino-cli-data')
   const downloadsDir = join(dataDir, 'staging')
   const userDir = join(dataDir, 'user')
   const configPath = join(userDataDir, 'arduino-cli.yaml')
@@ -37,6 +39,8 @@ export async function arduinoCliOrtamiHazirla(
     boardManagerUrls.length > 0
       ? `additional_urls:\n${boardManagerUrls.map((url) => `    - '${url}'`).join('\n')}`
       : 'additional_urls: []'
+  // arduino-cli derleme önbelleğini varsayılan olarak bilgisayara yazar; zip sürümünde klasörde kalsın
+  const onbellek = tasinabilir ? `build_cache:\n  path: '${join(userDataDir, 'derleme')}'\n` : ''
   const icerik = `board_manager:
   ${additionalUrlsBlock}
 directories:
@@ -46,7 +50,7 @@ directories:
 logging:
   level: info
   format: text
-`
+${onbellek}`
 
   await writeFile(configPath, icerik, 'utf8')
 

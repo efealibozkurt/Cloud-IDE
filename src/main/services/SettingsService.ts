@@ -4,9 +4,11 @@ import {
   DEFAULT_BAUD_RATE,
   DEFAULT_BOARD_MANAGER_URLS,
   DEFAULT_EDITOR_FONT_SIZE,
-  DEFAULT_EDITOR_THEME
+  DEFAULT_EDITOR_THEME,
+  SketchTargets
 } from '@shared/types'
-import { hedefTasi } from '@shared/sketchHedefi'
+import { hedefAnahtari, hedefTasi } from '@shared/sketchHedefi'
+import { YolCevirici } from '../utils/tasinabilir'
 
 const VARSAYILAN_AYARLAR: AppSettings = {
   arduinoCliPath: null,
@@ -31,6 +33,9 @@ const VARSAYILAN_AYARLAR: AppSettings = {
   historyAutoSnapshot: true,
   historyMaxAuto: 50,
   autoUpdateCheck: true,
+  arayuzModu: 'gelismis',
+  kodDili: 'cpp',
+  yeniProjeTuru: 'sor',
   boardOptions: {},
   sketchTargets: {}
 }
@@ -43,7 +48,7 @@ const VARSAYILAN_AYARLAR: AppSettings = {
 export class SettingsService {
   private store: Store<AppSettings>
 
-  constructor() {
+  constructor(private readonly yollar = new YolCevirici()) {
     this.store = new Store<AppSettings>({
       name: 'settings',
       defaults: VARSAYILAN_AYARLAR
@@ -52,13 +57,13 @@ export class SettingsService {
 
   getAll(): AppSettings {
     return {
-      arduinoCliPath: this.store.get('arduinoCliPath'),
+      arduinoCliPath: this.get('arduinoCliPath'),
       boardManagerUrls: this.store.get('boardManagerUrls'),
       selectedFqbn: this.store.get('selectedFqbn'),
       selectedPort: this.store.get('selectedPort'),
       selectedBaud: this.store.get('selectedBaud'),
-      recentSketches: this.store.get('recentSketches'),
-      lastOpenedSketch: this.store.get('lastOpenedSketch'),
+      recentSketches: this.get('recentSketches'),
+      lastOpenedSketch: this.get('lastOpenedSketch'),
       editorFontSize: this.store.get('editorFontSize'),
       editorTheme: this.store.get('editorTheme'),
       selectedAiProvider: this.store.get('selectedAiProvider'),
@@ -74,35 +79,51 @@ export class SettingsService {
       historyAutoSnapshot: this.store.get('historyAutoSnapshot') ?? true,
       historyMaxAuto: this.store.get('historyMaxAuto') ?? 50,
       autoUpdateCheck: this.store.get('autoUpdateCheck') ?? true,
+      arayuzModu: this.store.get('arayuzModu') ?? 'gelismis',
+      kodDili: this.store.get('kodDili') ?? 'cpp',
+      yeniProjeTuru: this.store.get('yeniProjeTuru') ?? 'sor',
       boardOptions: this.store.get('boardOptions') ?? {},
-      sketchTargets: this.store.get('sketchTargets') ?? {}
+      sketchTargets: this.get('sketchTargets') ?? {}
     }
   }
 
   get<K extends keyof AppSettings>(anahtar: K): AppSettings[K] {
-    return this.store.get(anahtar)
+    return this.yolCevir(anahtar, this.store.get(anahtar), (y) => this.yollar.coz(y))
   }
 
   set<K extends keyof AppSettings>(anahtar: K, deger: AppSettings[K]): AppSettings {
-    this.store.set(anahtar, deger)
+    this.store.set(anahtar, this.yolCevir(anahtar, deger, (y) => this.yollar.sakla(y)))
     return this.getAll()
   }
 
   /** Son açılan sketch listesine ekler; en yeni başta, en fazla 10 kayıt tutulur */
   sonAcilanaEkle(sketchKlasoru: string): void {
-    const mevcut = this.store.get('recentSketches').filter((yol) => yol !== sketchKlasoru)
+    const mevcut = this.get('recentSketches').filter((yol) => yol !== sketchKlasoru)
     const guncellenmis = [sketchKlasoru, ...mevcut].slice(0, 10)
-    this.store.set('recentSketches', guncellenmis)
-    this.store.set('lastOpenedSketch', sketchKlasoru)
+    this.set('recentSketches', guncellenmis)
+    this.set('lastOpenedSketch', sketchKlasoru)
   }
 
   /** Sketch klasörü yeniden adlandırıldığında eski yolu yenisiyle günceller */
   eskiSketchYolunuGuncelle(eskiYol: string, yeniYol: string): void {
-    const mevcut = this.store.get('recentSketches').map((yol) => (yol === eskiYol ? yeniYol : yol))
-    this.store.set('recentSketches', mevcut)
-    this.store.set('sketchTargets', hedefTasi(this.store.get('sketchTargets') ?? {}, eskiYol, yeniYol))
-    if (this.store.get('lastOpenedSketch') === eskiYol) {
-      this.store.set('lastOpenedSketch', yeniYol)
+    const mevcut = this.get('recentSketches').map((yol) => (yol === eskiYol ? yeniYol : yol))
+    this.set('recentSketches', mevcut)
+    this.set('sketchTargets', hedefTasi(this.get('sketchTargets') ?? {}, eskiYol, yeniYol))
+    if (this.get('lastOpenedSketch') === eskiYol) {
+      this.set('lastOpenedSketch', yeniYol)
     }
+  }
+
+  /** Yol tutan ayarları saklarken göreli, okurken tam yola çevirir (yalnızca zip sürümünde fark eder) */
+  private yolCevir<K extends keyof AppSettings>(anahtar: K, deger: AppSettings[K], cevir: (yol: string) => string): AppSettings[K] {
+    if (!deger) return deger
+    if (anahtar === 'arduinoCliPath' || anahtar === 'lastOpenedSketch') return cevir(deger as string) as AppSettings[K]
+    if (anahtar === 'recentSketches') return (deger as string[]).map(cevir) as AppSettings[K]
+    if (anahtar === 'sketchTargets') {
+      // Anahtarlar hedefAnahtari biçiminde: '/' ayraçlı ve küçük harf
+      const girdiler = Object.entries(deger as SketchTargets).map(([k, v]) => [hedefAnahtari(cevir(k)), v])
+      return Object.fromEntries(girdiler) as AppSettings[K]
+    }
+    return deger
   }
 }

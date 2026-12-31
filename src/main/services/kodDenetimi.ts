@@ -2,6 +2,7 @@ import { readdir, readFile } from 'fs/promises'
 import { join } from 'path'
 import type { CompileResult, KodDenetimSonucu, KutuphaneSembolIndeksi } from '@shared/types'
 import { izKonumuBul } from '@shared/kodDenetimi'
+import { cppKarsiligi } from '@shared/turkceKod'
 import { anlamsalDenetle, type DenetimSonucu } from './agent/anlamsalDenetim'
 import type { BoardContext } from './BoardSkillEngine'
 import type { KartKimligi } from './kartKimligi'
@@ -34,7 +35,7 @@ export async function sketchiDenetle(
     const dosyalar: Array<{ dosya: string; icerik: string }> = []
     // Ana .ino önce: uyarının yeri önce orada aranır
     const adlar = (await readdir(girdi.klasor)).filter((a) => /\.(ino|cpp|c|h|hpp)$/i.test(a)).sort((a, b) => Number(!a.endsWith('.ino')) - Number(!b.endsWith('.ino')) || a.localeCompare(b))
-    for (const ad of adlar) dosyalar.push({ dosya: join(girdi.klasor, ad), icerik: await readFile(join(girdi.klasor, ad), 'utf-8') })
+    for (const ad of adlar) dosyalar.push({ dosya: join(girdi.klasor, ad), icerik: cppKarsiligi(await readFile(join(girdi.klasor, ad), 'utf-8')) })
     const hatalar = [...girdi.sonuc.errors.filter((e) => e.tur === 'error').map((e) => e.mesaj), girdi.sonuc.topLevelError ?? '']
     const denetim = anlamsalDenetle({
       kaynak: dosyalar.map((f) => f.icerik).join('\n'),

@@ -1,0 +1,33 @@
+{
+  "cloudidePaketi": 1,
+  "id": "deneyap_toprak_nemi",
+  "ad": "Deneyap Toprak Nemi",
+  "aciklama": "Deneyap Toprak Nemi Ölçer modülünden toprağın nem değerini okur.",
+  "renk": "#356a9c",
+  "simge": "sensor",
+  "kutuphane": {
+    "ad": "Deneyap Toprak Nemi Olcer",
+    "basliklar": ["Deneyap_ToprakNemiOlcer.h"]
+  },
+  "sinif": "SoilMoisture",
+  "tur": "DeneyapToprak",
+  "nesneler": ["toprak"],
+  "komutlar": [
+    {
+      "ad": "başlat",
+      "blok": "toprak nemi ölçeri başlat",
+      "otomatik": true,
+      "cagrilar": [
+        ["begin", "0x0F"]
+      ]
+    },
+    {
+      "ad": "nem",
+      "blok": "toprak nemi değeri",
+      "dondurur": "sayı",
+      "cagrilar": [
+        ["ReadSoilMoisture"]
+      ]
+    }
+  ]
+}

@@ -1,18 +1,29 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
 import { motion } from 'motion/react'
-import { ChevronRight, Command, FileCode2, FolderOpen, LayoutTemplate, Plus, X } from 'lucide-react'
+import { Blocks, ChevronRight, Command, FileCode2, FolderOpen, GraduationCap, LayoutTemplate, Plus, X, Code } from 'lucide-react'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
 import CodeEditor from '../editor/CodeEditor'
+import CppKarsiligiModal from '../editor/CppKarsiligiModal'
+import { turkceMi } from '@shared/turkceKod'
+import { yaziGorunumundekiler } from '../../utils/yaziGorunumu'
+import { blokDosyasiOku, blokDosyasiYaz, blokIskeleti, blokSatiriniAyir, blokSatiriniBirlestir, bosIskeletMi } from '@shared/bloktanKod'
+import { yeniProjeSor } from '../../utils/yeniProje'
+import { useBasitMod } from '../../hooks/useBasitMod'
 import { DotPattern } from '../ui/DotPattern'
 import { Kbd } from '../common/Tus'
+import { ArrowLeftRight, PanelRight } from 'lucide-react'
 import cloudIcon from '../../assets/icon.png'
 import { ayniDosyaMi } from '../../utils/paths'
-import { useT } from '../../i18n'
+import { useI18n } from '../../i18n'
 import { cn } from '../../utils/cn'
+
+// Blockly büyük; yalnızca blok projesi açılınca yüklenir
+const BlockEditor = lazy(() => import('../blocks/BlockEditor'))
 
 interface EditorAreaProps {
   onOpenTemplates?: () => void
+  onOpenLessons?: () => void
   onOpenCommandPalette?: () => void
 }
 
@@ -25,14 +36,17 @@ function klasorAdi(yol: string): string {
  * breadcrumb çubuğu ve Monaco editör; kapalıysa radial maskeli `DotPattern`
  * boş ekranı + son projeler listesi.
  */
-function EditorArea({ onOpenTemplates, onOpenCommandPalette }: EditorAreaProps): ReactElement {
-  const t = useT()
+function EditorArea({ onOpenTemplates, onOpenLessons, onOpenCommandPalette }: EditorAreaProps): ReactElement {
+  const { t, dil } = useI18n()
+  const [cppAcik, setCppAcik] = useState(false)
+  const [kodAcik, setKodAcik] = useState(true)
+  const kodGoster = useCallback(() => setKodAcik(true), [])
   const {
     state,
     setActiveTab,
     updateTabContent,
     closeTab,
-    newSketch,
+    newProject,
     openSketchDialog,
     addSketchToWorkspace,
     closeSketch,
@@ -42,6 +56,59 @@ function EditorArea({ onOpenTemplates, onOpenCommandPalette }: EditorAreaProps):
   const { tabs, activeTabPath, info, workspaceSketches, activeSketchPath } = state.sketch
   const aktifSekme = tabs.find((sekme) => ayniDosyaMi(sekme.path, activeTabPath || '')) || tabs[0]
   const [sonProjeler, setSonProjeler] = useState<string[]>([])
+  const basit = useBasitMod()
+  const aktifIcerik = aktifSekme?.content ?? ''
+  const blokDosyasi = useMemo(() => blokDosyasiOku(aktifIcerik), [aktifIcerik])
+  const aktifYol = aktifSekme?.path
+  // Yazılı görünümde açılan blok projeleri; kodu elle değişen proje zaten yazılı görünür
+  const [yaziGorunumleri, setYaziGorunumleri] = useState<ReadonlySet<string>>(new Set())
+  const yaziGorunumu = blokDosyasi !== null && (blokDosyasi.elleDegismis || yaziGorunumleri.has(aktifYol ?? ''))
+  const blokGorunumu = blokDosyasi !== null && !yaziGorunumu
+  useEffect(() => {
+    yaziGorunumundekiler.clear()
+    yaziGorunumleri.forEach((yol) => yaziGorunumundekiler.add(yol))
+  }, [yaziGorunumleri])
+  const yaziliKod = yaziGorunumu ? blokSatiriniAyir(aktifIcerik) : null
+  const gecisVar =
+    aktifSekme !== undefined &&
+    !aktifSekme.readOnly &&
+    (blokDosyasi !== null || (aktifSekme.isMainFile && aktifSekme.name.endsWith('.ino')))
+  const hataSatirlari = useMemo(
+    () =>
+      new Map(
+        state.build.errors
+          .filter((h) => h.tur === 'error' && aktifYol && ayniDosyaMi(h.dosya, aktifYol))
+          .map((h) => [h.satir, h.mesaj])
+      ),
+    [state.build.errors, aktifYol]
+  )
+
+  const yaziGorunumuAyarla = (yol: string, yazi: boolean): void => {
+    setYaziGorunumleri((onceki) => {
+      if (onceki.has(yol) === yazi) return onceki
+      const yeni = new Set(onceki)
+      if (yazi) yeni.add(yol)
+      else yeni.delete(yol)
+      return yeni
+    })
+  }
+
+  const gorunumDegistir = (blok: boolean): void => {
+    if (!aktifSekme || blok === blokGorunumu) return
+    const { path, content } = aktifSekme
+    if (!blok) return yaziGorunumuAyarla(path, true)
+    if (blokDosyasi) {
+      if (blokDosyasi.elleDegismis) {
+        if (!window.confirm(t('Yazarak yaptığın değişiklikler silinecek ve kod bloklardan yeniden üretilecek. Devam edilsin mi?'))) return
+        updateTabContent(path, blokDosyasiYaz(blokDosyasi.durum))
+      }
+      yaziGorunumuAyarla(path, false)
+    } else if (bosIskeletMi(content)) {
+      updateTabContent(path, blokDosyasiYaz(blokIskeleti()))
+    } else if (window.confirm(t('Yazılarak yazılmış kod bloklara çevrilemez. Bloklarla kodlamak için yeni bir blok projesi açılsın mı? Bu proje olduğu gibi kalır.'))) {
+      void newProject(true)
+    }
+  }
 
   useEffect(() => {
     if (info) return
@@ -106,12 +173,12 @@ function EditorArea({ onOpenTemplates, onOpenCommandPalette }: EditorAreaProps):
             <div
               className={cn(
                 'mt-7 grid w-full grid-cols-1 gap-2.5 text-left',
-                onOpenTemplates ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                basit || onOpenTemplates ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
               )}
             >
               <button
                 type="button"
-                onClick={() => void newSketch()}
+                onClick={yeniProjeSor}
                 className="group flex flex-col justify-between gap-4 rounded-panel border border-accent-border bg-accent-soft p-3.5 text-left transition-[border-color,background-color,transform] duration-150 hover:-translate-y-0.5 hover:border-accent-text active:translate-y-0"
               >
                 <div className="flex w-full items-start justify-between gap-2">
@@ -121,14 +188,30 @@ function EditorArea({ onOpenTemplates, onOpenCommandPalette }: EditorAreaProps):
                   <Kbd>Ctrl+N</Kbd>
                 </div>
                 <div>
-                  <div className="text-[12.5px] font-semibold text-ink">{t('Yeni Sketch')}</div>
+                  <div className="text-[12.5px] font-semibold text-ink">{t('Yeni proje')}</div>
                   <div className="mt-0.5 text-[11px] leading-snug text-ink-secondary">
-                    {t('Boş bir .ino projesi oluştur')}
+                    {t('Bloklarla ya da yazarak')}
                   </div>
                 </div>
               </button>
 
-              {onOpenTemplates && (
+              {basit && (
+                <button
+                  type="button"
+                  onClick={onOpenLessons}
+                  className="group flex flex-col justify-between gap-4 rounded-panel border border-hairline bg-surface p-3.5 text-left transition-[border-color,background-color,transform] duration-150 hover:-translate-y-0.5 hover:border-strong hover:bg-elevated active:translate-y-0"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-hairline bg-elevated text-ink-secondary transition-colors group-hover:text-accent-text">
+                    <GraduationCap className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <div className="text-[12.5px] font-semibold text-ink">{t('Hazır dersler')}</div>
+                    <div className="mt-0.5 text-[11px] leading-snug text-ink-muted">{t('Adım adım proje yaparak öğren')}</div>
+                  </div>
+                </button>
+              )}
+
+              {onOpenTemplates && !basit && (
                 <button
                   type="button"
                   onClick={onOpenTemplates}
@@ -296,11 +379,66 @@ function EditorArea({ onOpenTemplates, onOpenCommandPalette }: EditorAreaProps):
       </div>
 
       {aktifSekme && (
-        <div className="flex h-6 shrink-0 items-center gap-1 border-b border-hairline bg-canvas px-3.5 text-[11px] text-ink-muted">
+        <div className="flex h-8 shrink-0 items-center gap-1 border-b border-hairline bg-canvas px-3.5 text-[11px] text-ink-muted">
           <span className="truncate font-medium text-ink-secondary">{aktifProjeAdi}</span>
           <ChevronRight className="h-3 w-3 shrink-0 opacity-60" strokeWidth={1.8} />
           <span className="truncate font-mono text-ink">{aktifSekme.name}</span>
           {aktifSekme.readOnly && <span className="ml-2 text-[11px] text-status-warn">· {t('salt okunur')}</span>}
+          <span className="ml-auto" />
+          {gecisVar && (
+            <div role="group" aria-label={t('Kodlama şekli')} className="flex shrink-0 gap-0.5 rounded-[6px] border border-hairline bg-inset p-0.5">
+              {[
+                { blok: true, ad: t('Blok'), ipucu: t('Aynı programı bloklarla düzenle'), Ikon: Blocks },
+                { blok: false, ad: t('Yazılı'), ipucu: t('Aynı programı yazarak düzenle'), Ikon: Code }
+              ].map(({ blok, ad, ipucu, Ikon }) => (
+                <button
+                  key={ad}
+                  type="button"
+                  aria-pressed={blok === blokGorunumu}
+                  title={ipucu}
+                  onClick={() => gorunumDegistir(blok)}
+                  className={cn(
+                    'flex h-5 items-center gap-1 rounded-[4px] px-2 text-[11px] font-medium transition-colors duration-150',
+                    blok === blokGorunumu ? 'bg-accent text-white' : 'text-ink-muted hover:text-ink'
+                  )}
+                >
+                  <Ikon className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                  {ad}
+                </button>
+              ))}
+            </div>
+          )}
+          {(blokGorunumu || turkceMi(aktifSekme.content)) && (
+            <div className="ml-1.5 flex shrink-0 items-center gap-0.5 border-l border-hairline pl-1.5">
+              {turkceMi(aktifSekme.content) && (
+                <button
+                  type="button"
+                  onClick={() => setCppAcik(true)}
+                  title={t('Bu dosya Türkçe yazılmış; derleyiciye giden C++ kodunu göster')}
+                  className="flex h-6 items-center gap-1.5 rounded-control px-2 text-[11px] font-medium text-ink-secondary transition-colors duration-150 hover:bg-hover hover:text-ink"
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  {t('C++ karşılığı')}
+                </button>
+              )}
+              {blokGorunumu && (
+                <button
+                  type="button"
+                  onClick={() => setKodAcik((a) => !a)}
+                  aria-pressed={kodAcik}
+                  aria-label={t('Blokların kodu')}
+                  title={kodAcik ? t('Kod panelini gizle') : t('Blokların kodunu göster')}
+                  className={cn(
+                    'flex h-6 w-7 items-center justify-center rounded-control transition-colors duration-150',
+                    kodAcik ? 'bg-accent-soft text-accent-text' : 'text-ink-muted hover:bg-hover hover:text-ink'
+                  )}
+                >
+                  <PanelRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+          {cppAcik && <CppKarsiligiModal kaynak={aktifSekme.content} onClose={() => setCppAcik(false)} />}
         </div>
       )}
 
@@ -310,13 +448,41 @@ function EditorArea({ onOpenTemplates, onOpenCommandPalette }: EditorAreaProps):
             {t('Bu dosya sketch klasörünüzün dışında (kütüphane/çekirdek dosyası) — salt okunur olarak açıldı.')}
           </div>
         )}
-        {aktifSekme ? (
+        {blokDosyasi?.elleDegismis && (
+          <p className="shrink-0 border-b border-hairline bg-status-warn-soft px-3 py-1.5 text-[11.5px] text-status-warn">
+            {t('Kodu yazarak değiştirdin. Bloklara dönersen bu değişiklikler silinir.')}
+          </p>
+        )}
+        {aktifSekme && blokGorunumu ? (
+          <div className="min-h-0 flex-1">
+            <Suspense fallback={<p className="p-4 text-[12px] text-ink-muted">{t('Bloklar yükleniyor…')}</p>}>
+              <BlockEditor
+                // Blok yazıları editör kurulurken çevrilir; dil değişince baştan kurulur
+                key={`${aktifSekme.path}:${dil}`}
+                content={aktifSekme.content}
+                onChange={(icerik) => updateTabContent(aktifSekme.path, icerik)}
+                errorLines={hataSatirlari}
+                revealLine={
+                  state.build.revealTarget?.path === aktifSekme.path ? state.build.revealTarget.line : undefined
+                }
+                onRevealed={clearReveal}
+                readOnly={aktifSekme.readOnly}
+                kodAcik={kodAcik}
+                onKodGoster={kodGoster}
+              />
+            </Suspense>
+          </div>
+        ) : aktifSekme ? (
           <div className="min-h-0 flex-1">
             <CodeEditor
               key={aktifSekme.path}
               filePath={aktifSekme.path}
-              value={aktifSekme.content}
-              onChange={(icerik) => updateTabContent(aktifSekme.path, icerik)}
+              value={yaziliKod ? yaziliKod.govde : aktifSekme.content}
+              onChange={(icerik) => {
+                // Yazarken (ya da geri alırken) görünüm kendiliğinden bloklara dönmesin
+                if (yaziliKod) yaziGorunumuAyarla(aktifSekme.path, true)
+                updateTabContent(aktifSekme.path, yaziliKod ? blokSatiriniBirlestir(icerik, yaziliKod.satir) : icerik)
+              }}
               errors={state.build.errors}
               revealLine={
                 state.build.revealTarget?.path === aktifSekme.path ? state.build.revealTarget.line : undefined

@@ -12,14 +12,14 @@ import {
   X
 } from 'lucide-react'
 import { BOOTLOADER_DESENI, hataSatiriMi } from '@shared/seriTeshis'
-import type { LineEnding } from '@shared/types'
+import { BAUD_RATES, type BaudRate, type LineEnding } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
 import { useSerialLines, useSerialStatus } from '../../state/SerialContext'
 import CokmeSeridi from './CokmeSeridi'
 import SerialPlotter from './SerialPlotter'
 import { YardimDugmesi } from '../common/YardimDugmesi'
 import { useOturumDurumu } from '../../hooks/useOturumDurumu'
-import { useI18n } from '../../i18n'
+import { cevir, useI18n } from '../../i18n'
 import { AiDugmesi } from '../common/AiDugmesi'
 import { GIRDI_SINIFI, SECICI_SINIFI, Tus } from '../common/Tus'
 import { portAciklamasi } from '@shared/portTanima'
@@ -67,7 +67,7 @@ interface Props {
 
 function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
   const { t, dil } = useI18n()
-  const { state, askDretAi } = useAppState()
+  const { state, askDretAi, selectBaud } = useAppState()
   const { status: durum, connectSerial, disconnectSerial, writeSerial, clearSerial } = useSerialStatus()
   const serialLines = useSerialLines()
   const [zamanDamgasi, setZamanDamgasi] = useOturumDurumu('seri.zamanDamgasi', false)
@@ -237,7 +237,7 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
       .join(' · ')
     askDretAi(
       metin,
-      `Seri monitördeki bu çıktıyı incele${baglam ? ` (${baglam})` : ''}. Bir çökme, hata, baud uyumsuzluğu veya beklenmeyen davranış varsa nedenini açıkla ve gerekirse kodu düzelt.`
+      cevir('Seri monitördeki bu çıktıyı incele{baglam}. Bir çökme, hata, baud uyumsuzluğu veya beklenmeyen davranış varsa nedenini açıkla ve gerekirse kodu düzelt.', { baglam: baglam ? ` (${baglam})` : '' })
     )
   }
 
@@ -402,9 +402,9 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
           ))}
         </div>
         {konum === 'sag' && <div className="flex-1" />}
-        <AiDugmesi onClick={sorAiya} disabled={gorunurSatirlar.length === 0} title={t('Son seri monitör çıktısını Cloud AI ile analiz et')}>
-          {t("AI'a Sor")}
-        </AiDugmesi>
+          <AiDugmesi onClick={sorAiya} disabled={gorunurSatirlar.length === 0} title={t('Son seri monitör çıktısını Cloud AI ile analiz et')}>
+            {t("AI'a Sor")}
+          </AiDugmesi>
         <SimgeDugmesi
           ad={t('Temizle')}
           onClick={() => clearSerial(aktifSekme === 'hepsi' ? undefined : aktifSekme)}
@@ -447,12 +447,25 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
           className={cn(
             'flex h-6 shrink-0 items-center rounded-control border px-1.5 font-mono text-[11px] font-semibold transition-colors',
             hexModu
-              ? 'border-accent-border bg-accent-soft text-accent-text'
+              ? 'secili-dugme'
               : 'border-hairline text-ink-muted hover:bg-hover hover:text-ink'
           )}
         >
           HEX
         </button>
+        <select
+          value={state.arduinoCli.selectedBaud}
+          onChange={(e) => selectBaud(Number(e.target.value) as BaudRate)}
+          aria-label={t('Baud hızı')}
+          title={t('Baud hızı')}
+          className="h-6 shrink-0 cursor-pointer rounded-control border border-hairline bg-surface px-1 font-mono text-[11px] tabular-nums text-ink-secondary outline-none hover:bg-hover"
+        >
+          {BAUD_RATES.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+        </select>
         <div ref={secenekRef} className="relative">
           <SimgeDugmesi
             ad={t('Görünüm seçenekleri')}
@@ -529,7 +542,7 @@ function SerialMonitor({ konum, onKonum, onKapat }: Props): ReactElement {
                 onClick={() => setSekme(id)}
                 className={cn(
                   'flex h-6 items-center gap-1.5 rounded-control px-2 font-mono text-[11px] transition-colors',
-                  secili ? 'bg-accent-soft text-accent-text' : 'text-ink-muted hover:bg-hover hover:text-ink'
+                  secili ? 'secili-dugme' : 'text-ink-muted hover:bg-hover hover:text-ink'
                 )}
               >
                 {id !== 'hepsi' && <span className={cn('h-1.5 w-1.5 rounded-full bg-current', PORT_RENKLERI[sira % PORT_RENKLERI.length])} aria-hidden="true" />}
@@ -696,7 +709,7 @@ function SimgeDugmesi({
       aria-expanded={etkin}
       className={cn(
         'flex h-6 w-6 shrink-0 items-center justify-center rounded-control border border-hairline text-ink-secondary transition-[color,background-color,border-color] duration-150 hover:enabled:bg-hover hover:enabled:text-ink disabled:opacity-45',
-        etkin && 'border-accent-border bg-accent-soft text-accent-text'
+        etkin && 'secili-dugme'
       )}
     >
       {children}

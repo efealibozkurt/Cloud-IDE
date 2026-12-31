@@ -8,7 +8,7 @@ import { hedefAnahtari, portuCoz } from '@shared/sketchHedefi'
 import { useT } from '../../i18n'
 import { Tus } from '../common/Tus'
 import { cn } from '../../utils/cn'
-
+import { yeniProjeSor } from '../../utils/yeniProje'
 interface BaglamMenusu {
   x: number
   y: number
@@ -39,8 +39,6 @@ function FileTree(): ReactElement {
     addSketchToWorkspaceDialog,
     addSketchToWorkspace,
     saveAllTabs,
-    newSketch,
-    addNewSketchToWorkspace,
     openSketchDialog
   } = useAppState()
 
@@ -52,7 +50,6 @@ function FileTree(): ReactElement {
   const [menu, setMenu] = useState<BaglamMenusu | null>(null)
   const [sablonAcik, setSablonAcik] = useState(false)
   /** null: kapalı; metin: yeni sketch adı yazılıyor */
-  const [yeniSketchAdi, setYeniSketchAdi] = useState<string | null>(null)
   const [adlandirilanProje, setAdlandirilanProje] = useState<string | null>(null)
   const [yeniProjeAdi, setYeniProjeAdi] = useState('')
 
@@ -84,13 +81,13 @@ function FileTree(): ReactElement {
         <div>
           <p className="text-[13px] font-medium text-ink">{t('Açık proje yok')}</p>
           <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">
-            {t('Yeni bir sketch oluşturun veya diskteki bir Arduino klasörünü açın.')}
+            {t('Yeni bir proje oluşturun veya diskteki bir Arduino klasörünü açın.')}
           </p>
         </div>
         <div className="flex flex-col gap-1.5 pt-1">
-          <Tus tur="birincil" onClick={() => void newSketch()} className="h-8 justify-start px-3">
+          <Tus tur="birincil" onClick={yeniProjeSor} className="h-8 justify-start px-3">
             <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-            {t('Yeni sketch')}
+            {t('Yeni proje')}
           </Tus>
           <Tus onClick={() => setSablonAcik(true)} data-tur="sablon" className="h-8 justify-start px-3">
             <LayoutTemplate className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
@@ -148,14 +145,6 @@ function FileTree(): ReactElement {
     else closeSketch()
   }
 
-  /** Odak kaybında boş ad vazgeçme sayılır; Enter ile boş ad otomatik isim üretir */
-  const sketchEklemeyiOnayla = (enterIle: boolean): void => {
-    if (yeniSketchAdi === null) return
-    const ad = yeniSketchAdi.trim()
-    setYeniSketchAdi(null)
-    if (ad || enterIle) void addNewSketchToWorkspace(ad || undefined)
-  }
-
   const projeAdlandirmayiBaslat = (proje: SketchInfo): void => {
     setAdlandirilanProje(proje.folderPath)
     setYeniProjeAdi(proje.name)
@@ -202,27 +191,13 @@ function FileTree(): ReactElement {
               <LayoutTemplate className="h-3.5 w-3.5" strokeWidth={1.75} />
             </IkonButon>
           </span>
-          <IkonButon baslik={t('Yeni sketch ekle')} onClick={() => setYeniSketchAdi('')}>
+          <IkonButon baslik={t('Yeni proje')} onClick={yeniProjeSor}>
             <Plus className="h-3.5 w-3.5" strokeWidth={1.9} />
           </IkonButon>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto pb-2">
-        {yeniSketchAdi !== null && (
-          <div className="px-3 pb-1.5">
-            <input
-              autoFocus
-              value={yeniSketchAdi}
-              aria-label={t('Sketch adı')}
-              placeholder={t('Sketch adı (boşsa otomatik)')}
-              onChange={(e) => setYeniSketchAdi(e.target.value)}
-              onBlur={() => sketchEklemeyiOnayla(false)}
-              onKeyDown={(e) => enterVeyaEscape(e, () => sketchEklemeyiOnayla(true), () => setYeniSketchAdi(null))}
-              className="h-6 w-full rounded-[4px] border border-accent-text bg-inset px-1.5 text-[12px] text-ink outline-none placeholder:text-ink-muted"
-            />
-          </div>
-        )}
         {projeler.map((proje) => {
           const aktif = aktifYol ? ayniDosyaMi(aktifYol, proje.folderPath) : false
           const daraltilmis = Boolean(daraltilmislar[proje.folderPath])
@@ -330,7 +305,7 @@ function FileTree(): ReactElement {
                         }
                         className={cn(
                           'group flex h-[26px] items-center pl-7 pr-2.5 transition-colors duration-100',
-                          sekmeAktif ? 'bg-accent-soft text-ink' : 'text-ink-secondary hover:bg-hover hover:text-ink'
+                          sekmeAktif ? 'secili-satir' : 'text-ink-secondary hover:bg-hover hover:text-ink'
                         )}
                       >
                         {adlandiriliyor ? (

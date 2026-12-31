@@ -11,6 +11,7 @@ export const YAZMA_ARACLARI = new Set([
   'write_file',
   'edit_file',
   'create_sketch',
+  'write_blocks',
   'delete_file',
   'rename_file',
   'delete_sketch',

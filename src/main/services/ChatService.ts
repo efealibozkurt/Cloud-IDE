@@ -2,6 +2,7 @@ import { promises as fs } from 'fs'
 import { join } from 'path'
 import { createHash, randomUUID } from 'crypto'
 import type { ChatSession, ChatSessionSummary } from '@shared/types'
+import { YolCevirici } from '../utils/tasinabilir'
 
 /**
  * Dosya yolunu normalize eder: ayraçları '/' yapar, baştaki/sondaki boşlukları
@@ -13,19 +14,22 @@ function normalizePath(p: string): string {
 
 /**
  * Proje / sketch bazlı AI sohbet oturumlarını disk üzerinde saklayan ve
- * yöneten servis. Her sketch'in oturumları `%APPDATA%/Cloud IDE/chats/<hash>.json`
+ * yöneten servis. Her sketch'in oturumları `<userData>/chats/<hash>.json`
  * dosyasında izole olarak tutulur. Böylece farklı bir sketch açıldığında diğer
  * projelerin sohbet geçmişi asla karışmaz.
  */
 export class ChatService {
   private chatsDir: string
 
-  constructor(userDataPath: string) {
+  constructor(
+    userDataPath: string,
+    private readonly yollar = new YolCevirici()
+  ) {
     this.chatsDir = join(userDataPath, 'chats')
   }
 
   private getFilePathForSketch(sketchPath: string): string {
-    const norm = normalizePath(sketchPath)
+    const norm = normalizePath(this.yollar.sakla(sketchPath))
     const hash = createHash('sha256').update(norm).digest('hex').slice(0, 20)
     return join(this.chatsDir, `${hash}.json`)
   }
@@ -42,7 +46,7 @@ export class ChatService {
     try {
       const data = await fs.readFile(filePath, 'utf-8')
       const sessions = JSON.parse(data) as ChatSession[]
-      return Array.isArray(sessions) ? sessions : []
+      return Array.isArray(sessions) ? sessions.map((s) => ({ ...s, sketchPath: this.yollar.coz(s.sketchPath) })) : []
     } catch {
       return []
     }
@@ -50,7 +54,8 @@ export class ChatService {
 
   private async writeSessionsForFile(filePath: string, sessions: ChatSession[]): Promise<void> {
     await this.ensureChatsDir()
-    await fs.writeFile(filePath, JSON.stringify(sessions, null, 2), 'utf-8')
+    const kayit = sessions.map((s) => ({ ...s, sketchPath: this.yollar.sakla(s.sketchPath) }))
+    await fs.writeFile(filePath, JSON.stringify(kayit, null, 2), 'utf-8')
   }
 
   /**

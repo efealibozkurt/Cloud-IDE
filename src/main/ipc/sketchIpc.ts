@@ -48,11 +48,13 @@ export function sketchIpcKaydet(
 ): void {
   const C = IPC_CHANNELS.sketch
   const sketchbookDir = varsayilanSketchbookDizini(documentsDir)
+  /** Kod dili Türkçe ise yeni sketch'ler Türkçe iskeletle açılır */
+  const turkce = (): boolean => settings.get('kodDili') === 'turkce'
 
-  ipcMain.handle(C.createNew, async (_e, name?: string) => {
+  ipcMain.handle(C.createNew, async (_e, name?: string, ingilizce?: boolean) => {
     await mkdir(sketchbookDir, { recursive: true })
     const guvenliAd = name?.trim() || otomatikIsimUret(sketchbookDir)
-    const bilgi = await service.createNew(sketchbookDir, guvenliAd)
+    const bilgi = await service.createNew(sketchbookDir, guvenliAd, turkce(), ingilizce === true)
     settings.sonAcilanaEkle(bilgi.folderPath)
     return bilgi
   })
@@ -70,7 +72,7 @@ export function sketchIpcKaydet(
   })
 
   ipcMain.handle(C.createSiblingSketch, async (_e, baseFolderPath: unknown, sketchName: string, initialCode?: string) => {
-    const bilgi = await service.createSiblingSketch(mutlakYol(baseFolderPath, 'Klasör yolu'), sketchName, initialCode)
+    const bilgi = await service.createSiblingSketch(mutlakYol(baseFolderPath, 'Klasör yolu'), sketchName, initialCode, turkce())
     settings.sonAcilanaEkle(bilgi.folderPath)
     return bilgi
   })
@@ -173,7 +175,7 @@ export function sketchIpcKaydet(
     try {
       await mkdir(sketchbookDir, { recursive: true })
       const guvenliAd = otomatikIsimUret(sketchbookDir)
-      const bilgi = await service.createNew(sketchbookDir, guvenliAd)
+      const bilgi = await service.createNew(sketchbookDir, guvenliAd, turkce())
       settings.sonAcilanaEkle(bilgi.folderPath)
       return bilgi
     } catch {

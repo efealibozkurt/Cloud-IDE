@@ -137,6 +137,7 @@ export class UnoSimulator {
   private adc: AVRADC
   private sonSeviyeler: Record<string, boolean> = {}
   private txTampon = ''
+  private duraklat = false
   private serialKuyruk: number[] = []
   private sonPortDurumlari: Record<'B' | 'C' | 'D', boolean[]> = {
     B: new Array(8).fill(false),
@@ -366,18 +367,30 @@ export class UnoSimulator {
     return Math.round(gercek)
   }
 
-  /** Belirtilen çevrim sayısı kadar CPU'yu çalıştırır */
-  runFor(cevrim: number): void {
+  /**
+   * İzli derlemede program GPIOR0'a sıradaki bloğun numarasını yazar. `dinle` true dönerse
+   * runFor o komutta durur; simülasyon zamanı ilerlemediği için programın zamanlaması değişmez.
+   */
+  blokDinle(dinle: (no: number) => boolean): void {
+    this.cpu.writeHooks[0x3e] = (deger: number) => {
+      if (dinle(deger)) this.duraklat = true
+    }
+  }
+
+  /** Belirtilen çevrim sayısı kadar CPU'yu çalıştırır; blok dinleyicisi durdurduysa true döner */
+  runFor(cevrim: number): boolean {
+    this.duraklat = false
     const hedef = this.cpu.cycles + Math.max(0, Math.floor(cevrim))
-    while (this.cpu.cycles < hedef) {
+    while (this.cpu.cycles < hedef && !this.duraklat) {
       const parcaSonu = Math.min(hedef, this.cpu.cycles + 4000)
-      while (this.cpu.cycles < parcaSonu) {
+      while (this.cpu.cycles < parcaSonu && !this.duraklat) {
         avrInstruction(this.cpu)
         this.cpu.tick()
       }
       this.serialKuyruguIsle()
       this.gpsYayinla()
     }
+    return this.duraklat
   }
 
   private gpsYayinla(): void {

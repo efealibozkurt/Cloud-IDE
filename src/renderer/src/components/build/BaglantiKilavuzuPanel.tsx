@@ -7,13 +7,14 @@ import {
   koddanBaglantiCikar,
   type BaglantiKilavuzu
 } from '@shared/baglantiKilavuzu'
+import { cppKarsiligi } from '@shared/turkceKod'
 import type { PinKaynakDosya } from '@shared/pinCheck'
 import { useAppState } from '../../state/AppStateContext'
 import { useAgent } from '../../state/AgentContext'
 import { useToast } from '../../state/ToastContext'
 import { ayniDosyaMi } from '../../utils/paths'
 import KartSemasiSvg from './KartSemasiSvg'
-import { useI18n } from '../../i18n'
+import { cevir, useI18n } from '../../i18n'
 import { AiDugmesi } from '../common/AiDugmesi'
 import { Tus } from '../common/Tus'
 import { Alert } from '../ui/Alert'
@@ -87,7 +88,7 @@ function BaglantiKilavuzuPanel(): ReactElement {
           try {
             dosyalar.push({
               dosya: f.path,
-              icerik: acik ? acik.content : await window.api.sketch.readFile(f.path)
+              icerik: cppKarsiligi(acik ? acik.content : await window.api.sketch.readFile(f.path))
             })
           } catch {
             // okunamayan dosya atlanır
@@ -191,8 +192,8 @@ function BaglantiKilavuzuPanel(): ReactElement {
       )
       return
     }
-    const kartBilgisi = fqbn ? `Seçili kart FQBN: ${fqbn}` : 'Henüz kart seçilmedi'
-    const istem = `Aktif projedeki ("${aktifSketch.name}") kaynak dosyalarını oku (${kartBilgisi}). Önce get_board_info ve check_pins araçlarıyla pin/voltaj (3.3V veya 5V) kurallarını doğrula. Ardından koddaki tüm sensör, ekran, motor ve bileşenlerin eksiksiz Türkçe kablolama rehberini (VCC, GND, sinyal pinleri, gerekli dirençler, pull-up/down, 5V→3.3V gerilim bölücü veya harici güç uyarıları dahil) save_wiring_guide aracını çağırarak kaydet. Kodu değiştirme.`
+    const kartBilgisi = fqbn ? cevir('Seçili kart FQBN: {fqbn}', { fqbn }) : cevir('Henüz kart seçilmedi')
+    const istem = cevir('Aktif projedeki ("{ad}") kaynak dosyalarını oku ({kart}). Önce get_board_info ve check_pins araçlarıyla pin/voltaj (3.3V veya 5V) kurallarını doğrula. Ardından koddaki tüm sensör, ekran, motor ve bileşenlerin eksiksiz Türkçe kablolama rehberini (VCC, GND, sinyal pinleri, gerekli dirençler, pull-up/down, 5V→3.3V gerilim bölücü veya harici güç uyarıları dahil) save_wiring_guide aracını çağırarak kaydet. Kodu değiştirme.', { ad: aktifSketch.name, kart: kartBilgisi })
     void agent.gonder(istem)
   }
 
@@ -210,7 +211,7 @@ function BaglantiKilavuzuPanel(): ReactElement {
         <span
           className={cn(
             'inline-flex items-center gap-1.5 rounded-control border px-2 py-0.5 text-[11px] font-medium',
-            aiAktifMi ? 'border-accent-border bg-accent-soft text-accent-text' : 'border-hairline bg-surface text-ink-secondary'
+            aiAktifMi ? 'secili-dugme' : 'border-hairline bg-surface text-ink-secondary'
           )}
         >
           <span className={cn('h-1.5 w-1.5 rounded-full', aiAktifMi ? 'bg-accent-text' : 'bg-ink-muted')} />
@@ -311,7 +312,7 @@ function BaglantiKilavuzuPanel(): ReactElement {
                       className={cn(
                         'rounded-control border px-2 py-1 text-left transition-colors',
                         secili
-                          ? 'border-accent-border bg-accent-soft text-ink'
+                          ? 'secili-kart'
                           : 'border-hairline bg-elevated text-ink-secondary hover:border-strong hover:text-ink'
                       )}
                     >
@@ -345,7 +346,7 @@ function BaglantiKilavuzuPanel(): ReactElement {
                       onClick={() => hatDurumDegistir(h.id)}
                       className={cn(
                         'flex cursor-pointer items-start gap-2.5 px-2 py-2 transition-colors',
-                        vurgulu ? 'bg-accent-soft' : 'hover:bg-hover'
+                        vurgulu ? 'secili-satir' : 'hover:bg-hover'
                       )}
                     >
                       <input

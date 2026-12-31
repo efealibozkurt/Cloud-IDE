@@ -5,7 +5,7 @@ import { kartGorseli, kartRengi } from '../../utils/boardImages'
 import BoardThumb from '../common/BoardThumb'
 import { BrandLogo } from '../common/BrandLogo'
 import { Tus } from '../common/Tus'
-import { useT } from '../../i18n'
+import { cevir, useT } from '../../i18n'
 import { VoltageIcon, QuartzIcon, CpuIcon, MemoryIcon } from './skillsIcons'
 import { cn } from '../../utils/cn'
 
@@ -119,7 +119,7 @@ export function ArchitecturesView({
     currentProfile?.models?.find((m) => m.id === selectedModelId) ||
     currentProfile?.models?.[0] || {
       id: 'default',
-      name: currentProfile?.name || 'Varsayılan model',
+      name: currentProfile?.name || cevir('Varsayılan model'),
       voltage: currentProfile?.voltage || '3.3V',
       clockSpeed: currentProfile?.clockSpeed || '240 MHz',
       architecture: currentProfile?.architecture || 'ESP32',
@@ -272,8 +272,8 @@ export function ArchitecturesView({
       clockSpeed: newModelClock.trim() || currentProfile.clockSpeed,
       flashRam: newModelFlashRam.trim() || currentProfile.flashRam,
       pins: pins.length > 0 ? pins : ['D0', 'D1', 'A0', 'LED_BUILTIN'],
-      features: features.length > 0 ? features : ['Özel kullanıcı kartı'],
-      rules: [`Bu model '${newModelName.trim()}' kullanıcı tarafından eklenmiştir.`, 'Pin haritasında tanımlı isimleri kullan.'],
+      features: features.length > 0 ? features : [cevir('Özel kullanıcı kartı')],
+      rules: [cevir('Bu model \'{ad}\' kullanıcı tarafından eklenmiştir.', { ad: newModelName.trim() }), cevir('Pin haritasında tanımlı isimleri kullan.')],
       isCustom: true
     }
     await window.api.skills.addBoardModel(currentProfile.family, newVariant)
@@ -329,7 +329,7 @@ export function ArchitecturesView({
                   onClick={() => setSelectedFamily(p.family)}
                   className={cn(
                     'relative flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-hover',
-                    secili && 'bg-accent-soft'
+                    secili && 'secili-satir'
                   )}
                 >
                   {secili && <span className="absolute inset-y-1.5 left-0 w-[2px] rounded-r bg-accent" />}

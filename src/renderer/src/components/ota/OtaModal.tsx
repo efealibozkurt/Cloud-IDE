@@ -379,7 +379,7 @@ function OtaModal({ onClose, onOpenSerial }: OtaModalProps): ReactElement {
                       disabled={calisiyor}
                       className={cn(
                         'flex items-center gap-2.5 rounded-panel border px-3 py-2 text-left transition-colors',
-                        secili ? 'border-accent-border bg-accent-soft' : 'border-hairline bg-elevated hover:border-strong hover:bg-hover'
+                        secili ? 'secili-kart' : 'border-hairline bg-elevated hover:border-strong hover:bg-hover'
                       )}
                     >
                       <Cpu className={cn('h-4 w-4 shrink-0', secili ? 'text-accent-text' : 'text-ink-muted')} strokeWidth={1.8} />

@@ -23,6 +23,7 @@ import { monacoTemalariniKur } from './components/editor/monacoThemes'
 import App from './App'
 import { LanguageProvider } from './i18n'
 import './index.css'
+import { sonTemayiUygula } from './utils/themeSync'
 
 /**
  * Monaco'yu CDN yerine yerel (npm) paketten yükletir; strict CSP
@@ -37,6 +38,8 @@ loader.config({ monaco })
 monacoTemalariniKur()
 
 arayuzGunluguKur()
+
+sonTemayiUygula()
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

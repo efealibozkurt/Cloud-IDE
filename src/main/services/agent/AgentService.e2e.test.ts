@@ -6,6 +6,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { AgentEvent, AgentPermissionMode, AgentRunParams } from '@shared/types'
+import { blokDosyasiOku, blokDosyasiYaz, blokIskeleti } from '@shared/bloktanKod'
 import { AgentService } from './AgentService'
 import { SketchService } from '../SketchService'
 import { pinleriAyikla, pinTanimlariniTopla, type KartKimligi } from '../kartKimligi'
@@ -821,6 +822,25 @@ describe('AgentService uçtan uca (sahte model sunucusu)', () => {
     expect(reddedilen.length).toBeGreaterThanOrEqual(1)
     const mesajlar = istekler.flatMap((i) => i.messages).map((m) => m.content ?? '').join('\n')
     expect(mesajlar).toMatch(/Aynı araç çağrısını/)
+  })
+
+  it('blok görünümünde yazılı kodu reddeder, eklenti bloklarını ve başlık dosyasını yazar', async () => {
+    writeFileSync(blinkIno, blokDosyasiYaz(blokIskeleti()))
+    kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'write_file', args: { path: 'Blink/Blink.ino', content: '// cloudide:türkçe\nboş kurulum() {}\nboş döngü() {}\n' } }] })
+    const tarif = { kurulum: [{ blok: 'eklenti', eklenti: 'oled_ssd1306', komut: 'satırYaz', girdiler: { deger: 'Merhaba' } }], dongu: [] }
+    kuyruk.push({ tur: 'arac', cagrilar: [{ ad: 'write_blocks', args: { path: 'Blink/Blink.ino', content: JSON.stringify(tarif) } }] })
+    kuyruk.push({ tur: 'metin', metin: 'Ekrana Merhaba yazan bloğu koydum.' })
+
+    const { done } = await kos(servisKur('full-auto'), 'oled ekrana merhaba yaz')
+
+    expect(done.steps.map((s) => s.ok)).toEqual([false, true])
+    const dosya = blokDosyasiOku(readFileSync(blinkIno, 'utf8'))!
+    expect(dosya.elleDegismis).toBe(false)
+    expect(dosya.kod).toContain('oled.satırYaz("Merhaba")')
+    expect(readFileSync(join(blinkKlasoru, 'eklenti_oled_ssd1306.h'), 'utf8')).toContain('cloudide:eklenti oled_ssd1306')
+    const sistem = String(istekler[0].messages[0].content)
+    expect(sistem).toContain('ŞU ANKİ HEDEF: BLOK')
+    expect(sistem).toContain('- oled_ssd1306 (')
   })
 
   it('sağlayıcı hatasında (401) anlaşılır bir hata ile biter', async () => {

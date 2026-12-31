@@ -20,6 +20,9 @@ function kayitliDil(): Dil {
   return 'tr'
 }
 
+/** React dışında (ör. ana sürece bilgi verirken) geçerli arayüz dili */
+export const ingilizceMi = (): boolean => gecerliDil === 'en'
+
 /** Kullanıcı daha önce bir dil seçtiyse true (ilk açılışta dil sorulur) */
 export function dilSecilmisMi(): boolean {
   try {

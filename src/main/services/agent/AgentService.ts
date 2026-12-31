@@ -1,4 +1,9 @@
 import { randomUUID } from 'crypto'
+import { readFile } from 'fs/promises'
+import { blokDosyasiOku } from '@shared/bloktanKod'
+import { eklentiTarifKilavuzu, kartKilavuzu } from '@shared/blokTarifi'
+import { blokKarti } from '@shared/kartPinAdlari'
+import { gecerliEklentiler, HAZIR_EKLENTILER, type Eklenti } from '@shared/eklenti'
 import { basename, join } from 'path'
 import type {
   AgentEvent,
@@ -30,6 +35,7 @@ import { TEXT_MODE_TOOL_NAMES, TOOL_DEFS, type ApprovalResult, type ToolContext 
 import { aracCagrilariniCalistir, degisenleriDerle } from './runSteps'
 import type { HistoryService } from '../HistoryService'
 import { derlemeyiGecmiseIsle } from '../derlemeGecmisi'
+import { turkceSketchMi } from '../turkceDerleme'
 import { EgitimIzKaydedici } from './egitimIzi'
 
 interface CalismaDurumu {
@@ -79,11 +85,33 @@ function zamanAsimliBekle<T>(p: Promise<T>, ms: number, varsayilan: T): Promise<
   })
 }
 
+const anaDosya = (sketchPath: string): string => join(sketchPath, `${basename(sketchPath)}.ino`)
+
+/** Projenin kendi tanımları, hazır eklentiler ve kullanıcının dosyadan yükledikleri; `menude` menüye eklenenler */
+async function eklentiListesi(
+  workspace: AgentRunParams['workspace'],
+  aktifSketch: string | null | undefined
+): Promise<{ eklentiler: Eklenti[]; menude: string[] }> {
+  const icerik = aktifSketch ? await readFile(anaDosya(aktifSketch), 'utf8').catch(() => '') : ''
+  const projedekiler = gecerliEklentiler(blokDosyasiOku(icerik)?.durum.eklentiler)
+  const hepsi = [...projedekiler, ...HAZIR_EKLENTILER, ...gecerliEklentiler(workspace.eklentiler)]
+  const eklentiler = hepsi.filter((e, i) => hepsi.findIndex((d) => d.id === e.id) === i)
+  const eklenen: unknown[] = Array.isArray(workspace.eklenenEklentiler) ? workspace.eklenenEklentiler : []
+  const menude = eklentiler.map((e) => e.id).filter((id) => eklenen.includes(id) || projedekiler.some((p) => p.id === id))
+  return { eklentiler, menude }
+}
+
+async function blokProjesiMi(sketchPath: string): Promise<boolean> {
+  const ana = anaDosya(sketchPath)
+  // Kodu yazılı görünümde elle değiştirilmiş proje artık yazılı projedir; bloklar o kodu ezmesin
+  return blokDosyasiOku(await readFile(ana, 'utf8').catch(() => ''))?.elleDegismis === false
+}
+
 function kisalt(s: string, max: number): string {
   return s.length <= max ? s : `${s.slice(0, max)}\n…[kısaltıldı]`
 }
 
-const DEGISIKLIK_ARACLARI = new Set(['write_file', 'edit_file', 'create_sketch', 'save_wiring_guide'])
+const DEGISIKLIK_ARACLARI = new Set(['write_file', 'edit_file', 'create_sketch', 'write_blocks', 'save_wiring_guide'])
 
 function atilanMesajiOzetle(
   m: LlmMessage,
@@ -320,7 +348,17 @@ export class AgentService {
       } else if (isCustomProvider(saglayici.id)) {
         metinModu = this.metinModuModelleri.has(modelAnahtari)
       }
-      const araclar: ToolDef[] = yerel ? TOOL_DEFS.filter((t) => TEXT_MODE_TOOL_NAMES.includes(t.name)) : TOOL_DEFS
+      const basit = ayarlar.arayuzModu === 'basit'
+      const aktifSketch = params.workspace?.activeSketchPath
+      // Blok aracı yalnızca blok kodlamanın sunulduğu yerde: basit modda ya da açık proje zaten blok projesiyse
+      const blokProjesi = aktifSketch ? await blokProjesiMi(aktifSketch) : false
+      const blokAraci = basit || blokProjesi
+      // Asistan, kullanıcının projeyi o an gördüğü biçimde yazar
+      const blokHedefi = aktifSketch && blokProjesi && !params.workspace.yaziGorunumu ? anaDosya(aktifSketch) : undefined
+      const { eklentiler, menude } = await eklentiListesi(params.workspace, aktifSketch)
+      const araclar: ToolDef[] = TOOL_DEFS.filter(
+        (t) => (!yerel || TEXT_MODE_TOOL_NAMES.includes(t.name)) && (blokAraci || t.name !== 'write_blocks')
+      )
       const izinliAraclar = new Set(araclar.map((t) => t.name))
 
       // Bağlam bütçesi
@@ -347,7 +385,20 @@ export class AgentService {
           : Promise.resolve('')
       ])
       const calismaAlani = await this.calismaAlaniOzeti(ws, params, yerel)
+      const turkceKod = ayarlar.kodDili === 'turkce' || (aktifSketch ? await turkceSketchMi(aktifSketch).catch(() => false) : false)
+      const esp = blokKarti(board?.fqbn)
       const promptParcalari = sistemPromptuParcalari({
+        turkceKod,
+        hedef: blokHedefi ? 'blok' : aktifSketch ? (turkceKod ? 'turkce' : 'cpp') : undefined,
+        kartKilavuzu: !blokHedefi && turkceKod && esp ? kartKilavuzu(esp, false) : undefined,
+        // Küçük bağlamlı yerel modele yalnızca kullanıcının eklediği eklentiler anlatılır
+        eklentiKilavuzu: blokAraci
+          ? [eklentiTarifKilavuzu(yerel ? eklentiler.filter((e) => menude.includes(e.id)) : eklentiler, menude), esp && kartKilavuzu(esp, true)]
+              .filter(Boolean)
+              .join('\n')
+          : undefined,
+        basit,
+        blokAraci,
         yerel,
         metinModu,
         muhakeme: params.reasoningEffort,
@@ -425,6 +476,9 @@ export class AgentService {
         emit,
         istekOnay,
         maksSonucKarakter,
+        blokHedefi,
+        kartFqbn: board?.fqbn,
+        eklentiler,
         durum,
         istek: kullaniciIstegi,
         kutuphaneSembolleri: this.d.kutuphaneSembolleri

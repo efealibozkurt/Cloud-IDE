@@ -13,7 +13,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Windows-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Platform" />
   <img src="https://img.shields.io/badge/Linux-experimental-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux (experimental)" />
-  <img src="https://img.shields.io/badge/version-v1.10.0%20Stratus--BETA-0e7fc4?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/version-v1.11.0%20Stratus--BETA-0e7fc4?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/license-GPL--3.0-3b82f6?style=flat-square" alt="License" />
   <img src="https://img.shields.io/github/stars/efealibozkurt/Cloud-IDE?style=flat-square&color=eab308" alt="Stars" />
   <img src="https://img.shields.io/github/last-commit/efealibozkurt/Cloud-IDE?style=flat-square&color=06b6d4" alt="Last commit" />
@@ -55,6 +55,13 @@
 The vision behind Cloud IDE is that even people who don't know coding or embedded systems should be able to build the physical projects they have in mind, and that the technical barriers in front of hardware and software development should come down.
 
 ## ✨ Features
+
+### 🎓 For beginners and classrooms
+- **Basic / Advanced mode:** chosen at first launch, changeable in settings
+- **Block coding:** drag blocks and see the code beside them; switch between **Blocks** and **Text**
+- **Turkish Arduino:** write with Turkish keywords and see the **C++ equivalent** in one click
+- **Ready-made lessons:** parts list, wiring and step-by-step tasks
+- **Block plugins:** servo, OLED, LCD, DHT11, distance sensor, NeoPixel and Deneyap modules; load your own from a JSON file
 
 ### 🤖 Cloud AI assistant
 
@@ -202,7 +209,7 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 
 ## 🚀 Installation
 
-1. Download the latest `Setup.exe` installer from the [Releases](https://github.com/efealibozkurt/Cloud-IDE/releases) page.
+1. Download the latest `Setup.exe` installer from the [Releases](https://github.com/efealibozkurt/Cloud-IDE/releases) page. To use it without installing, extract `Cloud-IDE-<version>-win.zip` into a folder (see below).
 2. Follow the setup wizard.
 3. No separate Arduino IDE installation is needed; the compiler is bundled.
 4. For Cloud AI, enter a provider and API key under **Settings › AI**, or use a local model (Ollama / LM Studio).
@@ -212,6 +219,12 @@ The vision behind Cloud IDE is that even people who don't know coding or embedde
 
 > [!TIP]
 > On first launch you choose a language and a short tour starts; press **F1** for help whenever you get stuck.
+
+**Zip version (portable):** settings, chats and board packages are stored in `data` inside the app folder, sketches in `Cloud_IDE_Sketches`.
+
+- Extract to a short, writable path such as `C:\CloudIDE`; some boards may fail to compile from a long path.
+- To update, extract the new zip over the same folder.
+- API keys are encrypted for the Windows user and must be entered again on another computer.
 
 **Linux (experimental):** if the Releases page has an `.AppImage` or `.deb` file, use it; otherwise run from source (see [Linux](#-linux)). Your user must be in the `dialout` group to upload to a board.
 
@@ -228,6 +241,7 @@ npm run lint         # ESLint
 npm test             # unit tests (Vitest)
 npm run eval:ajan    # measures the agent with a real model on 8 board tasks (needs an API key; paid)
 npm run build:setup  # Windows installer (NSIS): release/Cloud-IDE-Setup-<version>.exe
+npm run build:zip    # Windows zip (portable) version: release/zip/
 npm run build:linux  # Linux: AppImage + .deb (on Linux only)
 ```
 
@@ -291,7 +305,7 @@ Cloud-IDE/
 
 ## 🗺️ Roadmap
 
-**Current status: v1.10.0 "Stratus" (Beta)**
+**Current status: v1.11.0 "Stratus" (Beta)**
 This version includes the editor, build/upload, the Cloud AI agent with live code writing, pin checking, the wiring guide, version history, templates, notes, an English/Turkish interface and one-click problem reporting. Linux support is experimental.
 
 **Next**

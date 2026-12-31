@@ -68,10 +68,10 @@ function ModelKurulumOnayi({ kutuphaneAdi, model, onKarar }: Props): ReactElemen
           </p>
           <p>
             {t('Bu kütüphane için bir simülatör modeli var:')}{' '}
-            <strong className="font-semibold text-accent-text">{model.ad}</strong>
+            <strong className="font-semibold text-accent-text">{t(model.ad)}</strong>
           </p>
           <p className="rounded-control border border-hairline bg-inset px-2.5 py-2 text-[11.5px] text-ink-muted">
-            {model.aciklama}
+            {t(model.aciklama)}
           </p>
           <p className="text-[11.5px] text-ink-muted">
             {t('“İkisini de kur” dersen kütüphane ve model birlikte indirilir; model sağ panelde bileşen olarak kullanılabilir.')}

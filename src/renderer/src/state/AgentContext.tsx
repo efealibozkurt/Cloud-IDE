@@ -9,6 +9,7 @@ import {
   type ReactElement,
   type ReactNode
 } from 'react'
+import { cevir } from '../i18n'
 import { fqbnSecenekleriyle, temelFqbn } from '@shared/boardFqbn'
 import {
   AI_PROVIDERS,
@@ -27,7 +28,9 @@ import {
 } from '@shared/types'
 import { tumKartlariDuzlestir, useAppState } from './AppStateContext'
 import { useToast } from './ToastContext'
-import { yeniKimlik } from '../utils/paths'
+import { ayniDosyaMi, yeniKimlik } from '../utils/paths'
+import { yaziGorunumundekiler } from '../utils/yaziGorunumu'
+import { eklentiDeposunuOku } from '../components/blocks/eklentiDeposu'
 
 export interface CanliAdim {
   callId: string
@@ -86,7 +89,7 @@ interface AgentBaglami {
 const Baglam = createContext<AgentBaglami | null>(null)
 
 function bos(runId: string): CanliCalisma {
-  return { runId, metin: '', dusunce: '', durum: 'Başlatılıyor…', uyari: false, adimlar: [], plan: [], onay: null, derleme: null }
+  return { runId, metin: '', dusunce: '', durum: cevir('Başlatılıyor…'), uyari: false, adimlar: [], plan: [], onay: null, derleme: null }
 }
 
 function gecicibaslik(metin: string): string {
@@ -220,11 +223,23 @@ export function AgentProvider({ children }: { children: ReactNode }): ReactEleme
         case 'plan':
           setCalisma((c) => (c ? { ...c, plan: e.todos } : c))
           break
-        case 'approval':
-          setCalisma((c) =>
-            c ? { ...c, onay: { callId: e.callId, kind: e.kind, name: e.name, message: e.message, options: e.options, diff: e.diff } } : c
-          )
+        case 'approval': {
+          const goster = (diff: typeof e.diff): void =>
+            setCalisma((c) =>
+              c ? { ...c, onay: { callId: e.callId, kind: e.kind, name: e.name, message: e.message, options: e.options, diff } } : c
+            )
+          const { diff } = e
+          if (e.name !== 'write_blocks' || !diff) goster(diff)
+          else {
+            // Blok yazarken kod değil blokların yazıları gösterilir (Blockly yalnızca gerektiğinde yüklenir)
+            void import('../components/blocks/blokOzeti').then(
+              ({ blokOzeti }) =>
+                goster({ ...diff, before: blokOzeti(diff.before) ?? diff.before, after: blokOzeti(diff.after) ?? diff.after }),
+              () => goster(diff)
+            )
+          }
           break
+        }
         case 'compile_result':
           setCalisma((c) => (c ? { ...c, derleme: e.result } : c))
           break
@@ -244,12 +259,12 @@ export function AgentProvider({ children }: { children: ReactNode }): ReactEleme
           const hataMi = !e.ok && !e.aborted
           const metin =
             e.text.trim() ||
-            (e.aborted ? 'Çalışma durduruldu.' : e.error ? '' : e.steps.length > 0 ? 'İşlem tamamlandı.' : '')
+            (e.aborted ? cevir('Çalışma durduruldu.') : e.error ? '' : e.steps.length > 0 ? cevir('İşlem tamamlandı.') : '')
           const govde = hataMi && e.error ? `${metin ? `${metin}\n\n` : ''}${e.error}` : e.aborted && e.error ? e.error : metin
           const asistan: ChatMessage = {
             id: yeniKimlik('msg'),
             rol: 'asistan',
-            metin: govde || 'Yanıt alınamadı.',
+            metin: govde || cevir('Yanıt alınamadı.'),
             timestamp: Date.now(),
             isError: hataMi,
             toolSteps: e.steps as AgentToolStep[],
@@ -335,6 +350,10 @@ export function AgentProvider({ children }: { children: ReactNode }): ReactEleme
       const sketchYollari =
         st.sketch.workspaceSketches.length > 0 ? st.sketch.workspaceSketches.map((s) => s.folderPath) : [sketch.folderPath]
 
+      const aktifProje = st.sketch.activeSketchPath ?? sketch.folderPath
+      const anaSekme = st.sketch.tabs.find((t) => t.isMainFile && ayniDosyaMi(t.sketchFolderPath ?? '', aktifProje))
+      const depo = eklentiDeposunuOku()
+
       const runId = yeniKimlik('run')
       const params: AgentRunParams = {
         runId,
@@ -349,8 +368,12 @@ export function AgentProvider({ children }: { children: ReactNode }): ReactEleme
             ...(idx === arr.length - 1 && m.images?.length ? { images: m.images } : {})
           })),
         workspace: {
-          activeSketchPath: st.sketch.activeSketchPath ?? sketch.folderPath,
+          activeSketchPath: aktifProje,
           sketchPaths: sketchYollari,
+          yaziGorunumu: anaSekme !== undefined && yaziGorunumundekiler.has(anaSekme.path),
+          eklenenEklentiler: depo.eklenenler,
+          // Basit modda doğrulanmamış eklenti menüye de girmez
+          eklentiler: ayarlar?.arayuzModu === 'basit' ? [] : depo.yuklenenler,
           activeFilePath: aktifSekme?.path,
           selection: ek?.aralik
             ? { filePath: ek.aralik.filePath, startLine: ek.aralik.startLine, endLine: ek.aralik.endLine, text: ek.kod }
@@ -376,7 +399,7 @@ export function AgentProvider({ children }: { children: ReactNode }): ReactEleme
       } catch (err) {
         calismaRef.current = null
         setCalisma(null)
-        toastGoster(err instanceof Error ? err.message : 'Agent başlatılamadı', 'hata')
+        toastGoster(err instanceof Error ? err.message : cevir('Agent başlatılamadı'), 'hata')
       }
     },
     [newSketch, oturumKaydet, toastGoster]
@@ -404,15 +427,15 @@ export function AgentProvider({ children }: { children: ReactNode }): ReactEleme
         const sonuc = await window.api.agent.undo(mesaj.checkpointId)
         if (sonuc.affectedFolders.length > 0) await reloadSketchFolders(sonuc.affectedFolders)
         if (!sonuc.ok) {
-          toastGoster(sonuc.error ?? 'Bazı değişiklikler geri alınamadı', 'hata')
+          toastGoster(sonuc.error ?? cevir('Bazı değişiklikler geri alınamadı'), 'hata')
           return
         }
         const guncel = { ...oturum, mesajlar: oturum.mesajlar.map((m) => (m.id === mesajId ? { ...m, undone: true } : m)) }
         setAktifOturum(guncel)
         await oturumKaydet(guncel)
-        toastGoster('Değişiklikler geri alındı', 'basari')
+        toastGoster(cevir('Değişiklikler geri alındı'), 'basari')
       } catch (err) {
-        toastGoster(err instanceof Error ? err.message : 'Geri alma başarısız', 'hata')
+        toastGoster(err instanceof Error ? err.message : cevir('Geri alma başarısız'), 'hata')
       }
     },
     [oturumKaydet, reloadSketchFolders, toastGoster]
@@ -457,17 +480,17 @@ export function AgentProvider({ children }: { children: ReactNode }): ReactEleme
     const saglayici = ayarlar?.selectedAiProvider ?? AI_PROVIDERS[0].id
     const model = ayarlar?.selectedModelPerProvider?.[saglayici] ?? ''
     setOzetleniyor(true)
-    setBildirim('Eski mesajlar özetleniyor…')
+    setBildirim(cevir('Eski mesajlar özetleniyor…'))
     try {
       const res = await window.api.chat.compactSession({ sessionId: oturum.id, provider: saglayici, model })
       if (res.success && res.session) {
         setAktifOturum(res.session)
-        setBildirim('Eski mesajlar özetlendi.')
+        setBildirim(cevir('Eski mesajlar özetlendi.'))
       } else {
-        setBildirim(res.error ?? 'Özetleme tamamlanamadı.')
+        setBildirim(res.error ?? cevir('Özetleme tamamlanamadı.'))
       }
     } catch (err) {
-      setBildirim(`Özetleme başarısız: ${err instanceof Error ? err.message : 'bilinmeyen hata'}`)
+      setBildirim(cevir('Özetleme başarısız: {hata}', { hata: err instanceof Error ? err.message : cevir('bilinmeyen hata') }))
     } finally {
       setOzetleniyor(false)
       setTimeout(() => setBildirim(null), 4000)

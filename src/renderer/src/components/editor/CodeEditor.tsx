@@ -13,6 +13,8 @@ import { monacoYolunaCevir, normalizeYol } from '../../utils/paths'
 import { useI18n } from '../../i18n'
 import AiYazimOverlay, { type AiYazimOverlayDurum } from './AiYazimOverlay'
 import { monacoTemalariniKur, monacoTemasi } from './monacoThemes'
+import { TURKCE_DIL, turkceDilKur } from './turkceDil'
+import { turkceMi } from '@shared/turkceKod'
 import {
   aktifKartFqbnAyarla,
   arduinoIntelliSenseKur,
@@ -160,6 +162,7 @@ function CodeEditor({
     aiYazimBitti
   } = useAppState()
   const { dil, t } = useI18n()
+  const turkce = turkceMi(value)
   const yazim =
     state.aiYazim && normalizeYol(state.aiYazim.filePath) === normalizeYol(filePath) ? state.aiYazim : null
   const yazimId = yazim?.id ?? null
@@ -1002,9 +1005,12 @@ function CodeEditor({
     <div className="ai-editor-host relative h-full w-full overflow-hidden" data-editor-theme={theme}>
       <Editor
         path={monacoYolunaCevir(filePath)}
-        language="cpp"
+        language={turkce ? TURKCE_DIL : 'cpp'}
         theme={monacoTemasi(theme)}
-        beforeMount={monacoTemalariniKur}
+        beforeMount={() => {
+          monacoTemalariniKur()
+          turkceDilKur()
+        }}
         value={yazim ? yazim.onceki : value}
         onChange={(v) => {
           if (yazimRef.current) return // efekt sırasındaki ara içerikler duruma yazılmaz
@@ -1036,7 +1042,9 @@ function CodeEditor({
           wordBasedSuggestions: 'off',
           parameterHints: { enabled: true, cycle: true },
           hover: { enabled: true, delay: 300 },
-          suggest: { preview: true, snippetsPreventQuickSuggestions: false }
+          suggest: { preview: true, snippetsPreventQuickSuggestions: false },
+          // Monaco ı gibi harfleri "karışabilir karakter" diye kutu içine alır
+          unicodeHighlight: { ambiguousCharacters: !turkce }
         }}
       />
 

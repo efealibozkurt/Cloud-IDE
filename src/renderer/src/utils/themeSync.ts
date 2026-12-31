@@ -14,6 +14,18 @@ export function acikTemaMi(editorTheme?: EditorTemasi | string): boolean {
   return mode === 'light' || mode === 'hc-light'
 }
 
+const TEMA_ANAHTARI = 'cloud_ide_tema'
+
+/** Ayarlar yüklenmeden önce son kullanılan temayı uygular: açılışta koyu parlama olmaz. */
+export function sonTemayiUygula(): void {
+  try {
+    const son = localStorage.getItem(TEMA_ANAHTARI)
+    if (son) uiTemasiniUygula(son)
+  } catch {
+    // Depolama kapalıysa varsayılan tema kalır
+  }
+}
+
 /**
  * Editör temasını belge kökündeki `data-theme` ve `.dark` sınıfıyla eşler.
  * Kullanıcı etkileşimiyle değiştiğinde View Transitions API destekleniyorsa yumuşak geçiş yapar.
@@ -22,6 +34,12 @@ export function uiTemasiniUygula(editorTheme: EditorTemasi | string, animasyonlu
   const mode = editorTemasindanUiTemasi(editorTheme)
   const isDark = mode === 'dark' || mode === 'hc-dark'
   const root = document.documentElement
+
+  try {
+    localStorage.setItem(TEMA_ANAHTARI, editorTheme)
+  } catch {
+    // Depolama kapalıysa hatırlanmaz
+  }
 
   const uygula = (): void => {
     root.dataset.theme = mode

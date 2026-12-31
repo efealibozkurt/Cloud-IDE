@@ -1,0 +1,77 @@
+{
+  "cloudidePaketi": 1,
+  "id": "deneyap_motor_surucu",
+  "ad": "Deneyap Motor Sürücü",
+  "aciklama": "Deneyap Çift Kanallı Motor Sürücü ile iki DC motoru ileri, geri döndürür. Hız 0 ile 100 arasıdır.",
+  "renk": "#356a9c",
+  "simge": "motor",
+  "kutuphane": {
+    "ad": "Deneyap Cift Kanalli Motor Surucu",
+    "basliklar": ["Deneyap_CiftKanalliMotorSurucu.h"]
+  },
+  "sinif": "DualMotorDriver",
+  "tur": "DeneyapMotor",
+  "nesneler": ["surucu"],
+  "komutlar": [
+    {
+      "ad": "başlat",
+      "blok": "motor sürücüyü başlat",
+      "otomatik": true,
+      "cagrilar": [
+        ["begin", "0x16"]
+      ]
+    },
+    {
+      "ad": "ileri",
+      "blok": "{motor}. motoru {hiz} hızla ileri döndür",
+      "girdiler": [
+        {
+          "ad": "motor",
+          "tur": "sayı",
+          "varsayilan": 1
+        },
+        {
+          "ad": "hiz",
+          "tur": "sayı",
+          "varsayilan": 80
+        }
+      ],
+      "cagrilar": [
+        ["MotorDrive", "motor", "hiz", "1"]
+      ]
+    },
+    {
+      "ad": "geri",
+      "blok": "{motor}. motoru {hiz} hızla geri döndür",
+      "girdiler": [
+        {
+          "ad": "motor",
+          "tur": "sayı",
+          "varsayilan": 1
+        },
+        {
+          "ad": "hiz",
+          "tur": "sayı",
+          "varsayilan": 80
+        }
+      ],
+      "cagrilar": [
+        ["MotorDrive", "motor", "hiz", "0"]
+      ]
+    },
+    {
+      "ad": "durdur",
+      "blok": "{motor}. motoru durdur",
+      "girdiler": [
+        {
+          "ad": "motor",
+          "tur": "sayı",
+          "varsayilan": 1
+        }
+      ],
+      "cagrilar": [
+        ["MotorDrive", "motor", "0", "1"]
+      ]
+    }
+  ]
+}

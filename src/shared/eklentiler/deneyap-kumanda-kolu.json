@@ -1,0 +1,49 @@
+{
+  "cloudidePaketi": 1,
+  "id": "deneyap_kumanda_kolu",
+  "ad": "Deneyap Kumanda Kolu",
+  "aciklama": "Kumanda kolunun yatay, dikey ve düğme durumunu okur. Deneyap ve ESP32 kartlarında çalışır; Uno’da derlenmez.",
+  "renk": "#356a9c",
+  "simge": "sensor",
+  "kutuphane": {
+    "ad": "Deneyap Kumanda Kolu",
+    "basliklar": ["Deneyap_KumandaKolu.h"]
+  },
+  "sinif": "Joystick",
+  "tur": "DeneyapKol",
+  "nesneler": ["kol"],
+  "komutlar": [
+    {
+      "ad": "başlat",
+      "blok": "kumanda kolunu başlat",
+      "otomatik": true,
+      "cagrilar": [
+        ["begin", "0x1A"]
+      ]
+    },
+    {
+      "ad": "yatay",
+      "blok": "kumanda kolu yatay (X)",
+      "dondurur": "sayı",
+      "cagrilar": [
+        ["xRead"]
+      ]
+    },
+    {
+      "ad": "dikey",
+      "blok": "kumanda kolu dikey (Y)",
+      "dondurur": "sayı",
+      "cagrilar": [
+        ["yRead"]
+      ]
+    },
+    {
+      "ad": "düğme",
+      "blok": "kumanda kolu düğme durumu",
+      "dondurur": "mantık",
+      "cagrilar": [
+        ["swRead"]
+      ]
+    }
+  ]
+}

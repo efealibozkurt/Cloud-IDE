@@ -17,7 +17,7 @@ export const KART_ONERILERI: readonly KartOnerisi[] = [
   { id: 'nano', ad: 'Arduino Nano', aciklama: 'Küçük, breadboard dostu', cekirdek: 'arduino:avr', fqbn: 'arduino:avr:nano' },
   { id: 'mega', ad: 'Arduino Mega 2560', aciklama: 'Çok pinli, büyük projeler', cekirdek: 'arduino:avr', fqbn: 'arduino:avr:mega' },
   { id: 'esp32', ad: 'ESP32 Dev Module', aciklama: 'Wi-Fi ve Bluetooth\'lu', cekirdek: 'esp32:esp32', fqbn: 'esp32:esp32:esp32' },
-  { id: 'deneyap-mini-v2', ad: 'Deneyap Mini v2', aciklama: 'TÜBİTAK Deneyap kartı', cekirdek: 'deneyap:esp32', adDeseni: /deneyap\s*mini\s*v2/i }
+  { id: 'deneyap-mini-v2', ad: 'Deneyap Mini v2', aciklama: 'T3 Vakfı Deneyap kartı', cekirdek: 'deneyap:esp32', adDeseni: /deneyap\s*mini\s*v2/i }
 ]
 
 /** Çekirdek (platform) kurulu mu */

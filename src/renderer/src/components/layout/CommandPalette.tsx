@@ -1,3 +1,4 @@
+import { yeniProjeSor } from '../../utils/yeniProje'
 import { useEffect, type ReactElement } from 'react'
 import { Command } from 'cmdk'
 import { motion } from 'motion/react'
@@ -25,10 +26,12 @@ import {
   Sun,
   TerminalSquare,
   Wifi,
-  Zap
+  Zap,
+  GraduationCap
 } from 'lucide-react'
 import { EDITOR_TEMALARI, type EditorTemasi } from '@shared/types'
 import { useAppState } from '../../state/AppStateContext'
+import { useBasitMod } from '../../hooks/useBasitMod'
 import { ARACLAR, araciCalistir } from '../tools/araclar'
 import { useYardim } from '../../state/HelpContext'
 import { useT } from '../../i18n'
@@ -71,11 +74,11 @@ function CommandPalette({
   onOpenAiMode
 }: CommandPaletteProps): ReactElement {
   const t = useT()
+  const basit = useBasitMod()
   const {
     state,
     compileActive,
     uploadActive,
-    newSketch,
     openSketchDialog,
     openInNewWindow,
     saveAllTabs,
@@ -162,19 +165,25 @@ function CommandPalette({
                 <span className="flex-1">{t('Karta yükle')}</span>
                 <Kbd>Ctrl U</Kbd>
               </Command.Item>
-              <Command.Item value="ota kablosuz wireless bin upload esp32 esp8266" onSelect={() => calistir(onOpenOta)} className={itemClass}>
-                <Wifi className="h-4 w-4 shrink-0 text-accent-text" />
-                <span className="flex-1">{t('OTA ile Yükle (Kablosuz)')}</span>
-              </Command.Item>
+              {!basit && (
+                <Command.Item value="ota kablosuz wireless bin upload esp32 esp8266" onSelect={() => calistir(onOpenOta)} className={itemClass}>
+                  <Wifi className="h-4 w-4 shrink-0 text-accent-text" />
+                  <span className="flex-1">{t('OTA ile Yükle (Kablosuz)')}</span>
+                </Command.Item>
+              )}
               <Command.Item value="kaydet save all" onSelect={() => calistir(saveAllTabs)} className={itemClass}>
                 <Save className="h-4 w-4 shrink-0 text-ink-muted" />
                 <span className="flex-1">{t('Tüm dosyaları kaydet')}</span>
                 <Kbd>Ctrl S</Kbd>
               </Command.Item>
-              <Command.Item value="yeni sketch new" onSelect={() => calistir(newSketch)} className={itemClass}>
+              <Command.Item value="yeni proje sketch blok new" onSelect={() => calistir(yeniProjeSor)} className={itemClass}>
                 <FilePlus2 className="h-4 w-4 shrink-0 text-ink-muted" />
-                <span className="flex-1">{t('Yeni sketch')}</span>
+                <span className="flex-1">{t('Yeni proje')}</span>
                 <Kbd>Ctrl N</Kbd>
+              </Command.Item>
+              <Command.Item value="hazir dersler ders ogren lessons" onSelect={() => calistir(() => onSelectSidebarTab('dersler'))} className={itemClass}>
+                <GraduationCap className="h-4 w-4 shrink-0 text-ink-muted" />
+                <span className="flex-1">{t('Hazır dersler')}</span>
               </Command.Item>
               <Command.Item value="klasor ac open sketch" onSelect={() => calistir(openSketchDialog)} className={itemClass}>
                 <FolderOpen className="h-4 w-4 shrink-0 text-ink-muted" />
@@ -230,10 +239,10 @@ function CommandPalette({
             )}
 
             <Command.Group heading={t('Paneller ve araçlar')}>
-              <Command.Item value="cloud ai asistan" onSelect={() => calistir(onToggleAi)} className={itemClass}>
-                <img src={cloudIcon} alt="" className="h-4 w-4 shrink-0 object-contain" />
-                <span className="flex-1">{t('Cloud AI panelini aç/kapat')}</span>
-              </Command.Item>
+                <Command.Item value="cloud ai asistan" onSelect={() => calistir(onToggleAi)} className={itemClass}>
+                  <img src={cloudIcon} alt="" className="h-4 w-4 shrink-0 object-contain" />
+                  <span className="flex-1">{t('Cloud AI panelini aç/kapat')}</span>
+                </Command.Item>
               <Command.Item value="seri monitor serial" onSelect={() => calistir(onToggleSerial)} className={itemClass}>
                 <TerminalSquare className="h-4 w-4 shrink-0 text-ink-muted" />
                 <span className="flex-1">{t('Seri Monitör')}</span>
@@ -306,10 +315,10 @@ function CommandPalette({
                 <CircleHelp className="h-4 w-4 shrink-0 text-ink-muted" />
                 <span className="flex-1">{t('Başlangıç turunu izle')}</span>
               </Command.Item>
-              <Command.Item value="ai ile gelistir preview" onSelect={() => calistir(onOpenAiMode)} className={itemClass}>
-                <Compass className="h-4 w-4 shrink-0 text-accent-text" />
-                <span className="flex-1">{t('AI ile Geliştir (Önizleme)')}</span>
-              </Command.Item>
+                <Command.Item value="ai ile gelistir preview" onSelect={() => calistir(onOpenAiMode)} className={itemClass}>
+                  <Compass className="h-4 w-4 shrink-0 text-accent-text" />
+                  <span className="flex-1">{t('AI ile Geliştir (Önizleme)')}</span>
+                </Command.Item>
               <Command.Item value="gelistirici notu developer message" onSelect={() => calistir(onOpenDeveloperMessage)} className={itemClass}>
                 <MessageSquareText className="h-4 w-4 shrink-0 text-ink-muted" />
                 <span className="flex-1">{t('Geliştirici & Sürüm Notu')}</span>

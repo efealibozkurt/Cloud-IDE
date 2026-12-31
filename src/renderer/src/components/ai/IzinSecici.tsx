@@ -74,7 +74,7 @@ function IzinSecici({ deger, onDegistir }: { deger: AgentPermissionMode; onDegis
                   }}
                   className={cn(
                     'flex w-full items-start gap-2.5 rounded-control px-2.5 py-2 text-left transition-colors',
-                    x.id === deger ? 'bg-accent-soft' : 'hover:bg-hover'
+                    x.id === deger ? 'secili-satir' : 'hover:bg-hover'
                   )}
                 >
                   <x.Ikon

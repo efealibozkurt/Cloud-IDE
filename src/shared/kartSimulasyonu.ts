@@ -289,11 +289,13 @@ export const LED_RENKLERI: Record<LedRengi, { ad: string; hex: string; parlakHex
   mavi: { ad: 'Mavi', hex: '#3b82f6', parlakHex: '#93c5fd' }
 }
 
+export const LED_RENK_SIRASI: readonly LedRengi[] = ['sari', 'kirmizi', 'yesil', 'mavi']
+
 export const EN_FAZLA_BILESEN = 12
 export const BILESEN_KART_GENISLIGI = 182
 export const BILESEN_KART_YUKSEKLIGI = 82
 export const BILESEN_ALAN_BASLANGICI = 318
-export const BILESEN_SATIR_ADIMI = 92
+export const BILESEN_SATIR_ADIMI = 100
 export const SIMULASYON_GENISLIGI = 420
 
 /** Uno çiziminin (@wokwi/elements, 274.32×201.6 px) kart görünümündeki yeri */
@@ -586,6 +588,19 @@ export function koddaKullanilanPinler(kod: string, tanim: KartSimulasyonTanimı)
   return sonuc
 }
 
+/**
+ * Bileşenin sinyal dışında bağlanması gereken güç uçları. ESP32 tabanlı kartlarda sensörler 3V3'ten
+ * beslenir; servo, röle, mesafe sensörü ve LCD 5 V ister.
+ */
+export function bilesenBeslemesi(b: SimBilesen, tur: SimulasyonKartTuru): Array<'GND' | '5V' | '3V3'> {
+  const avr = tur === 'uno' || tur === 'mega'
+  const mantik = avr ? '5V' : '3V3'
+  if (b.tur === 'buton') return [b.gerilim === 'vcc' ? mantik : 'GND']
+  if (b.tur === 'led' || b.tur === 'rgb-led' || b.tur === 'buzzer') return ['GND']
+  if (b.tur === 'servo' || b.tur === 'role' || b.tur === 'hc-sr04' || b.tur === 'lcd16x2') return ['5V', 'GND']
+  return [mantik, 'GND']
+}
+
 /** Bileşen kartlarının yerleşimi (2 sütun) */
 export function bilesenKartKutusu(
   sira: number,
@@ -637,7 +652,8 @@ export function yeniBilesen(
     pin: pinler ? (Object.values(pinler)[0] ?? pin) : pin,
     etiket: ayniTur === 0 ? BILESEN_ADLARI[tur] : `${BILESEN_ADLARI[tur]} ${ayniTur + 1}`
   }
-  if (tur === 'led') temel.renk = 'sari'
+  // Her yeni LED henüz kullanılmayan bir renkle gelir; karttan değiştirilebilir
+  if (tur === 'led') temel.renk = LED_RENK_SIRASI.find((r) => !bilesenler.some((b) => b.renk === r)) ?? LED_RENK_SIRASI[ayniTur % LED_RENK_SIRASI.length]
   if (tur === 'buton') temel.gerilim = 'gnd'
   if (pinler) temel.pinler = { ...pinler }
   const aralik = bilesenDegerAraligi(tur)

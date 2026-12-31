@@ -1,0 +1,41 @@
+{
+  "cloudidePaketi": 1,
+  "id": "deneyap_yakinlik_isik",
+  "ad": "Deneyap Yakınlık ve Işık",
+  "aciklama": "Deneyap Mesafe Ölçer Işık Algılayıcı modülü: cisim yaklaştıkça yakınlık değeri büyür, ışığı lüks olarak verir.",
+  "renk": "#356a9c",
+  "simge": "isik",
+  "kutuphane": {
+    "ad": "Deneyap Mesafe Olcer Isik Algilayici",
+    "basliklar": ["Deneyap_MesafeOlcerIsikAlgilayici.h"]
+  },
+  "sinif": "ProximityAL",
+  "tur": "DeneyapYakinlik",
+  "nesneler": ["yakinlik"],
+  "komutlar": [
+    {
+      "ad": "başlat",
+      "blok": "yakınlık algılayıcısını başlat",
+      "otomatik": true,
+      "cagrilar": [
+        ["begin", "0x23"]
+      ]
+    },
+    {
+      "ad": "değer",
+      "blok": "Deneyap yakınlık değeri",
+      "dondurur": "sayı",
+      "cagrilar": [
+        ["getPSvalue"]
+      ]
+    },
+    {
+      "ad": "ışık",
+      "blok": "Deneyap ışık şiddeti (lüks)",
+      "dondurur": "ondalık",
+      "cagrilar": [
+        ["getLuxValue"]
+      ]
+    }
+  ]
+}

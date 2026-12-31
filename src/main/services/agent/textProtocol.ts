@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto'
+import { BLOK_TARIFI_KILAVUZU } from '@shared/blokTarifi'
 import type { ToolCall, ToolDef } from './llmTypes'
 import { argumanlariAyristir } from './providers'
 
@@ -169,6 +170,7 @@ export function metinModuAracListesi(araclar: ToolDef[]): string {
     const ozel: Record<string, string> = {
       write_file: '  parametre: path; içerik <content> etiketinde',
       create_sketch: '  parametre: name, group(opsiyonel); ana kod <content> etiketinde',
+      write_blocks: `  parametre: path; blok tarifi <content> etiketinde. ${BLOK_TARIFI_KILAVUZU}`,
       edit_file: '  parametre: path; eski metin <old>, yeni metin <new> etiketinde'
     }
     if (ozel[t.name]) return `- ${t.name}: ${t.description.split('. ')[0]}.\n${ozel[t.name]}`

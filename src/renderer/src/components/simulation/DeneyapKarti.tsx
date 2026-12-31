@@ -1,4 +1,5 @@
 import { useId, type ReactElement } from 'react'
+import { cevir } from '../../i18n'
 
 /**
  * Deneyap Mini v2 kart çizimi. Yerleşim, resmi pin diyagramına
@@ -176,7 +177,7 @@ function DeneyapKarti({ board, parlakliklar, calisiyor }: Props): ReactElement {
       <rect x={135} y={442} width={12} height={15} rx={1.5} fill="#d8d3c4" />
       <rect x={137} y={445} width={8} height={9} fill={calisiyor ? '#86efac' : '#e9e6da'} />
       <text x={141} y={472} textAnchor="middle" fontSize={11} fontWeight={700} fill="#ffffff" fontFamily={yazi}>
-        GÜÇ
+        {cevir('GÜÇ')}
       </text>
 
       {/* I2C konnektörü (JST SH) */}

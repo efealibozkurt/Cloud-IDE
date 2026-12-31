@@ -53,7 +53,18 @@ export class SecretsService {
   /** Hangi sağlayıcılar için bir anahtar kayıtlı olduğunu döner (anahtarların kendisini DEĞİL) */
   getConfiguredProviders(): AIProviderId[] {
     const tumAnahtarlar = this.store.get('encryptedKeys')
-    return (Object.keys(tumAnahtarlar) as AIProviderId[]).filter((id) => Boolean(tumAnahtarlar[id]))
+    return (Object.keys(tumAnahtarlar) as AIProviderId[]).filter((id) => this.cozulebilirMi(tumAnahtarlar[id]))
+  }
+
+  /** Klasör başka bir bilgisayara taşındıysa anahtar kayıtlı görünür ama çözülemez: yok sayılır */
+  private cozulebilirMi(sifreli: string | undefined): boolean {
+    if (!sifreli) return false
+    try {
+      safeStorage.decryptString(Buffer.from(sifreli, 'base64'))
+      return true
+    } catch {
+      return false
+    }
   }
 
   /**
@@ -103,7 +114,7 @@ export class SecretsService {
 
   hasOtaPassword(host: string): boolean {
     const tum = this.store.get('encryptedOtaPasswords') ?? {}
-    return Boolean(tum[this.otaAnahtari(host)])
+    return this.cozulebilirMi(tum[this.otaAnahtari(host)])
   }
 
   clearOtaPassword(host: string): void {

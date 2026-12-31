@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { motion } from 'motion/react'
-import { Cpu, Files, History, Library, NotebookText, PanelLeftClose, type LucideIcon } from 'lucide-react'
+import { Cpu, Files, GraduationCap, History, Library, NotebookText, PanelLeftClose, type LucideIcon } from 'lucide-react'
 import FileTree from '../sketch/FileTree'
 import BoardManager from '../boards/BoardManager'
 import LibraryManager from '../libraries/LibraryManager'
 import HistoryPanel from '../history/HistoryPanel'
 import NotlarPanel from '../notes/NotlarPanel'
+import DerslerPanel from '../lessons/DerslerPanel'
 import { useAppState } from '../../state/AppStateContext'
 import { useKutuphaneGuncellemeleri } from '../../hooks/useKutuphaneGuncellemeleri'
 import { YardimDugmesi } from '../common/YardimDugmesi'
@@ -13,7 +14,7 @@ import type { YardimKonuId } from '../help/yardimKonulari'
 import { useT } from '../../i18n'
 import { cn } from '../../utils/cn'
 
-export type SidebarTab = 'dosyalar' | 'notlar' | 'gecmis' | 'kartlar' | 'kutuphaneler'
+export type SidebarTab = 'dosyalar' | 'dersler' | 'notlar' | 'gecmis' | 'kartlar' | 'kutuphaneler'
 
 interface SidebarProps {
   activeTab: SidebarTab
@@ -23,6 +24,7 @@ interface SidebarProps {
 
 const YARDIM_KONUSU: Record<SidebarTab, YardimKonuId> = {
   dosyalar: 'projeler',
+  dersler: 'baslangic',
   notlar: 'notlar',
   gecmis: 'gecmis',
   kartlar: 'kartlar',
@@ -33,6 +35,7 @@ const ACIK_ANAHTARI = 'cloud_ide_sidebar_open'
 
 const TABS: { id: SidebarTab; baslik: string; ipucu: string; Ikon: LucideIcon }[] = [
   { id: 'dosyalar', baslik: 'Dosyalar', ipucu: 'Dosyalar ve projeler', Ikon: Files },
+  { id: 'dersler', baslik: 'Hazır dersler', ipucu: 'Hazır dersler', Ikon: GraduationCap },
   { id: 'notlar', baslik: 'Proje notları', ipucu: 'Proje notları', Ikon: NotebookText },
   { id: 'gecmis', baslik: 'Sürüm geçmişi', ipucu: 'Sürüm geçmişi', Ikon: History },
   { id: 'kartlar', baslik: 'Kart yöneticisi', ipucu: 'Kart yöneticisi', Ikon: Cpu },
@@ -43,7 +46,7 @@ const TABS: { id: SidebarTab; baslik: string; ipucu: string; Ikon: LucideIcon }[
  * Sol taraf: Activity rail (`lucide-react` + `motion` `layoutId` göstergesi) +
  * seçili panel. Açık bölümün ikonuna tekrar tıklamak paneli kapatır.
  */
-function Sidebar({ activeTab, onTabChange, forceOpenSignal }: SidebarProps): ReactElement {
+function Sidebar({ activeTab: istenen, onTabChange, forceOpenSignal }: SidebarProps): ReactElement {
   const [acik, setAcik] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 768) return false
     try {
@@ -79,7 +82,8 @@ function Sidebar({ activeTab, onTabChange, forceOpenSignal }: SidebarProps): Rea
   const { guncellemeler } = useKutuphaneGuncellemeleri(Boolean(state.arduinoCli.status?.found))
   const rozetSayisi: Partial<Record<SidebarTab, number>> = { kutuphaneler: guncellemeler.length }
 
-  const aktif = TABS.find((tab) => tab.id === activeTab) ?? TABS[0]
+  const aktif = TABS.find((tab) => tab.id === istenen) ?? TABS[0]
+  const activeTab = aktif.id
 
   const sekmeTiklandi = (id: SidebarTab): void => {
     if (id === activeTab) {
@@ -109,7 +113,7 @@ function Sidebar({ activeTab, onTabChange, forceOpenSignal }: SidebarProps): Rea
                 aria-pressed={secili}
                 className={cn(
                   'relative flex h-9 w-9 items-center justify-center rounded-control transition-[color,background-color] duration-150',
-                  secili ? 'bg-accent-soft text-accent-text' : 'text-ink-muted hover:bg-hover hover:text-ink'
+                  secili ? 'secili-satir' : 'text-ink-muted hover:bg-hover hover:text-ink'
                 )}
               >
                 {secili && (
@@ -159,6 +163,7 @@ function Sidebar({ activeTab, onTabChange, forceOpenSignal }: SidebarProps): Rea
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {activeTab === 'dosyalar' && <FileTree />}
+            {activeTab === 'dersler' && <DerslerPanel />}
             {activeTab === 'notlar' && <NotlarPanel />}
             {activeTab === 'gecmis' && <HistoryPanel />}
             {activeTab === 'kartlar' && <BoardManager />}

@@ -11,7 +11,7 @@ const DENETIM_ARALIGI_MS = 6 * 60 * 60 * 1000
 
 /**
  * Uygulama güncellemesi (GitHub Releases). Yalnızca kurulu (paketlenmiş) uygulamada çalışır; geliştirme
- * modunda ve taşınabilir (portable) sürümde otomatik kurulum yoktur, kullanıcı Sürümler sayfasına yönlendirilir.
+ * modunda, zip ve taşınabilir (portable) sürümlerde otomatik kurulum yoktur, kullanıcı Sürümler sayfasına yönlendirilir.
  * Hiçbir şey kullanıcı onayı olmadan indirilmez ya da kurulmaz.
  */
 export class UpdateService {
@@ -20,9 +20,13 @@ export class UpdateService {
   private readonly kurulabilir: boolean
   private readonly elleIndir: boolean
 
-  constructor(private readonly settings: SettingsService) {
+  constructor(
+    private readonly settings: SettingsService,
+    tasinabilirZip = false
+  ) {
     this.kurulabilir = app.isPackaged
-    this.elleIndir = Boolean(process.env.PORTABLE_EXECUTABLE_DIR)
+    // Zip sürümünde de elle indirilir: electron-updater kurulum dosyasını çalıştırıp bilgisayara kurardı
+    this.elleIndir = tasinabilirZip || Boolean(process.env.PORTABLE_EXECUTABLE_DIR)
     if (!this.kurulabilir) {
       this.durum = { durum: 'desteklenmiyor', mesaj: 'Geliştirme modunda güncelleme denetlenmez.' }
       return
@@ -31,6 +35,9 @@ export class UpdateService {
     autoUpdater.autoInstallOnAppQuit = true
     autoUpdater.allowPrerelease = true
     autoUpdater.logger = null
+    // Bu sürümlerin paketinde app-update.yml yoktur (electron-builder yalnızca kurulum hedefi için yazar);
+    // adres verilmezse güncelleme denetimi "dosya bulunamadı" hatasıyla biter
+    if (this.elleIndir) autoUpdater.setFeedURL({ provider: 'github', owner: 'efealibozkurt', repo: 'Cloud-IDE' })
 
     autoUpdater.on('checking-for-update', () => this.ayarla({ durum: 'denetleniyor' }))
     autoUpdater.on('update-not-available', () => this.ayarla({ durum: 'guncel' }))

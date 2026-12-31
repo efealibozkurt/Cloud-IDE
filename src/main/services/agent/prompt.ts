@@ -1,4 +1,5 @@
 import type { AgentPermissionMode, ReasoningEffort } from '@shared/types'
+import { SERI_UYELERI, TURKCE_ISARETI, TURKCE_SOZLUK } from '@shared/turkceKod'
 
 export interface PromptGirdisi {
   /** Yerel model (Ollama/LM Studio): daha kısa ve daha yönlendirici prompt */
@@ -16,7 +17,44 @@ export interface PromptGirdisi {
   calismaAlani: string
   /** Editörde kullanıcının seçtiği kod parçası bilgisi */
   secim?: string
+  /** Açık sketch Türkçe koddaysa ya da kod dili Türkçe ise */
+  turkceKod?: boolean
+  /** Kullanıcı basit modda (yeni başlayan) */
+  basit?: boolean
+  /** write_blocks aracı sunuluyor */
+  blokAraci?: boolean
+  /** Kullanıcının açık projeyi gördüğü biçim; açık proje yoksa boş */
+  hedef?: 'blok' | 'turkce' | 'cpp'
+  /** write_blocks ile kullanılabilecek eklenti blokları */
+  eklentiKilavuzu?: string
+  /** Türkçe yazılı koda seçili kartın kuralları (bloklarda `eklentiKilavuzu` içinde gider) */
+  kartKilavuzu?: string
 }
+
+const TURKCE_KOD = `TÜRKÇE KOD:
+Bu IDE'de başında \`${TURKCE_ISARETI}\` satırı olan dosyalar "Türkçe Arduino" ile yazılır ve derlenmeden önce Arduino C++'a çevrilir. Böyle bir dosyayı düzenlerken ya da kullanıcı için yeni kod yazarken Türkçe kelimeleri kullan ve o satırı en başta tut:
+${Object.entries(TURKCE_SOZLUK).map(([tr, en]) => `${tr}=${en}`).join(', ')}
+Seri port üyeleri: ${Object.entries(SERI_UYELERI).map(([tr, en]) => `Seri.${tr}=Serial.${en}`).join(', ')}
+Sözlükte olmayan her şey (kütüphaneler, diğer fonksiyonlar) İngilizce adıyla aynen yazılır. Sözlükteki kelimeler değişken ya da fonksiyon adı olamaz. Derleyici hatalarındaki satır numaraları Türkçe dosyanınkiyle aynıdır.`
+
+const BLOK_KODLAMA = `BLOK KODLAMA:
+write_blocks ile blok programını doğrudan sen kurarsın; kullanıcı blokları editörde görür ve değiştirebilir.
+- Açık proje blok projesiyse (ana dosyanın sonunda \`// cloudide:bloklar\` satırı var) değişiklikleri write_blocks ile yap: önce read_file ile oku (üstteki kod blokların ne yaptığını gösterir), sonra programın TAMAMINI yeniden ver. Böyle bir dosyayı edit_file/write_file ile değiştirme, o satırı elle yazma.
+- Kullanıcı yeni bir şey istiyorsa ve bloklarla yapılabiliyorsa blok projesi kur: create_sketch (code vermeden), ardından write_blocks. "Yazılı kod" ya da "Türkçe kod" derse bloksuz Türkçe kod yaz.
+- Sensör, ekran, motor, LED şeridi gibi parçalar EKLENTİ BLOKLARIYLA yapılır (aşağıdaki liste; "menüde" olmayanı da kullanabilirsin). Listede olan bir parça için yazılı kod yazma. Kütüphane derlemede eksik çıkarsa install_library ile kur.
+- Ne blokta ne eklenti listesinde olan bir şey (Wi-Fi, Bluetooth, seri porttan okuma, fonksiyon) istenirse ve açık proje yoksa bunu tek cümleyle söyleyip Türkçe yazılı kodla yap.
+- Blok olmayan bir projeyi kullanıcı istemeden bloklara çevirme.`
+
+const HEDEF: Record<NonNullable<PromptGirdisi['hedef']>, string> = {
+  blok: `ŞU ANKİ HEDEF: BLOK. Kullanıcı açık projeyi bloklarla görüyor. Değişikliği yalnızca write_blocks ile yap; ana .ino için edit_file/write_file ve kodlu create_sketch reddedilir. Yanıtında kod gösterme, blok adlarıyla anlat (ör. "sürekli tekrarla içine 'oled yazdır' bloğunu koydum"). Bloklarla yapılamayan bir şey istenirse kod yazma: bunu söyle ve isterse editörün üstündeki "Yazılı" düğmesine geçip yeniden istemesini belirt.`,
+  turkce: `ŞU ANKİ HEDEF: TÜRKÇE KOD. Kullanıcı açık projeyi yazıyla görüyor ve Türkçe derleyiciyi kullanıyor. Yazdığın yeni kod Türkçe olsun (kullanıcı açıkça C++ istemedikçe); C++ ile yazılmış var olan dosyada küçük düzeltme yaparken dosyanın dilini koru. Kullanıcı blok istemedikçe write_blocks kullanma.`,
+  cpp: `ŞU ANKİ HEDEF: ARDUINO C++. Kullanıcı açık projeyi yazıyla görüyor. Arduino C++ yaz; kullanıcı blok istemedikçe write_blocks kullanma.`
+}
+
+const BASIT_KULLANICI = `KULLANICI YENİ BAŞLAYAN BİRİ (Basit mod):
+- Kısa ve sade anlat; bir terim kullanırsan bir cümleyle açıkla. En düz çözümü seç: gerekmedikçe kütüphane, millis() zamanlaması, bit işlemi ve sınıf kullanma.
+- Devre gerekiyorsa bağlantıyı düz cümlelerle adım adım yaz (LED'e direnç gibi koruyucu parçalar dahil). Parçanın hangi pine bağlı olduğunu bilmiyorsan yaygın bir pin seç ve söyle.
+- Karta yüklemek için üstteki "Yükle" düğmesini söyle.`
 
 const AYRAC = '════════════════════════════════════════'
 
@@ -121,6 +159,9 @@ function izinNotu(izin: AgentPermissionMode, otoDerleme: boolean): string {
  */
 export function sistemPromptuParcalari(g: PromptGirdisi): { sabit: string; dinamik: string } {
   const sabitParcalar: string[] = [TEMEL_KIMLIK, CALISMA_KURALLARI, COKLU_PROJE, KOD_KALITESI]
+  if (g.turkceKod) sabitParcalar.push(TURKCE_KOD)
+  if (g.blokAraci) sabitParcalar.push(g.eklentiKilavuzu ? `${BLOK_KODLAMA}\n${g.eklentiKilavuzu}` : BLOK_KODLAMA)
+  if (g.basit) sabitParcalar.push(BASIT_KULLANICI)
   if (g.yerel) sabitParcalar.push(YEREL_NOTU)
   if (g.metinModu) sabitParcalar.push(METIN_PROTOKOLU)
   const not = muhakemeNotu(g.muhakeme)
@@ -134,6 +175,9 @@ export function sistemPromptuParcalari(g: PromptGirdisi): { sabit: string; dinam
   }
   dinamikParcalar.push(`${AYRAC}\nÇALIŞMA ALANI (şu anki durum):\n${g.calismaAlani.trim()}`)
   if (g.secim?.trim()) dinamikParcalar.push(g.secim.trim())
+  // En sonda: en güncel ve genel kuralların önüne geçen yönerge
+  if (g.hedef) dinamikParcalar.push(HEDEF[g.hedef])
+  if (g.kartKilavuzu) dinamikParcalar.push(g.kartKilavuzu)
 
   return {
     sabit: sabitParcalar.join('\n\n'),

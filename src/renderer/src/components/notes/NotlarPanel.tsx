@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 import { FilePenLine, FilePlus2, NotebookText } from 'lucide-react'
 import { pinOzetiCikar } from '@shared/pinCheck'
+import { cppKarsiligi } from '@shared/turkceKod'
 import { fqbnSecenekleriyle, temelFqbn } from '@shared/boardFqbn'
 import { useAppState } from '../../state/AppStateContext'
 import { useToast } from '../../state/ToastContext'
@@ -10,7 +11,7 @@ import { useT } from '../../i18n'
 import { cn } from '../../utils/cn'
 import {
   NOTLAR_DOSYA_ADI,
-  NOTLAR_SABLONU,
+  notlarSablonu,
   koddanOzetBlogu,
   kutuIlerlemesi,
   kutuphaneBaslikliklariniBul,
@@ -111,7 +112,7 @@ function NotlarPanel(): ReactElement {
       if (!KAYNAK_TURLERI.has(f.kind)) continue
       const acik = state.sketch.tabs.find((sekme) => sekme.path === f.path)
       try {
-        dosyalar.push({ dosya: f.path, icerik: acik ? acik.content : await window.api.sketch.readFile(f.path) })
+        dosyalar.push({ dosya: f.path, icerik: cppKarsiligi(acik ? acik.content : await window.api.sketch.readFile(f.path)) })
       } catch {
         // okunamayan dosya atlanır
       }
@@ -233,7 +234,7 @@ function NotlarPanel(): ReactElement {
           {yuklendi && metin.trim() === '' && (
             <Tus
               onClick={() => {
-                degistir(NOTLAR_SABLONU)
+                degistir(notlarSablonu())
                 setDuzenle(true)
               }}
             >

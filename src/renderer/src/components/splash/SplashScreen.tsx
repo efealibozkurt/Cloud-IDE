@@ -1,30 +1,40 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { surumAdiBul } from '@shared/surumAdlari'
-import { DotPattern } from '../ui/DotPattern'
+import Astronot from './Astronot'
 import cloudIcon from '../../assets/icon.png'
-import { useT } from '../../i18n'
+import { cevir, useT } from '../../i18n'
 import { cn } from '../../utils/cn'
 
 const KAPANIS_SURESI_MS = 480
 const SON_BEKLEME_MS = 400
-const PIN_ARALIGI_MS = 165
+const ADIM_ARALIGI_MS = 380
+const HAZIR_ADIM_ARALIGI_MS = 180
 
-const PINLER: Array<{ x: number; y: number; yol: string; uc?: [number, number] }> = [
-  { x: 248, y: 108, yol: 'M248 108 H190 L160 78 H90', uc: [90, 78] },
-  { x: 248, y: 129, yol: 'M248 129 H120', uc: [120, 129] },
-  { x: 248, y: 150, yol: 'M248 150 H100', uc: [100, 150] },
-  { x: 248, y: 171, yol: 'M248 171 H130 L105 196 H70', uc: [70, 196] },
-  { x: 248, y: 192, yol: 'M248 192 H196 L166 222 H110', uc: [110, 222] },
-  { x: 392, y: 108, yol: 'M392 108 H450 L480 78 H550', uc: [550, 78] },
-  { x: 392, y: 129, yol: 'M392 129 H520', uc: [520, 129] },
-  { x: 392, y: 150, yol: 'M392 150 H531' },
-  { x: 392, y: 171, yol: 'M392 171 H500 L525 196 H570', uc: [570, 196] },
-  { x: 392, y: 192, yol: 'M392 192 H444 L474 222 H530', uc: [530, 222] }
+const DURUMLAR = [
+  'Derleyici hazırlanıyor',
+  'Kartlar ve portlar taranıyor',
+  'Ayarlar ve proje geçmişi yükleniyor',
+  'Arayüz başlatılıyor',
+  'Hazır'
 ]
-const LED_PINI = 7
-const YANMA_SIRASI = [0, 1, 2, 3, 4, 9, 8, 6, 5, LED_PINI]
+const SON_ADIM = DURUMLAR.length - 1
+/** Her adımda ufuk çizgisinin ne kadarının dolduğu. */
+const ILERLEME = [0.12, 0.38, 0.62, 0.84, 1]
 
-const DURUMLAR = ['Derleyici hazırlanıyor', 'Kartlar ve portlar taranıyor', 'Ayarlar ve proje geçmişi yükleniyor', 'Arayüz başlatılıyor']
+/** Gezegen ufku: 960×220'lik kutu pencere genişliğine yayılır, yüksekliği sabit kalır. */
+const UFUK = 'M-80 560Q480 372 1040 560'
+
+// Her açılışta aynı gökyüzü: basit sabit dizi
+const YILDIZLAR = (() => {
+  let tohum = 11
+  const rastgele = (): number => (tohum = (tohum * 16807) % 2147483647) / 2147483647
+  return Array.from({ length: 120 }, () => ({
+    x: `${(rastgele() * 100).toFixed(2)}%`,
+    y: `${(rastgele() * 100).toFixed(2)}%`,
+    r: rastgele() < 0.08 ? 1.3 : 0.7,
+    opaklik: Number((0.1 + rastgele() * 0.45).toFixed(2))
+  }))
+})()
 
 interface SplashScreenProps {
   hazir: boolean
@@ -33,26 +43,27 @@ interface SplashScreenProps {
 }
 
 /**
- * Açılış ekranı: D13 LED PCB çip animasyonu, radyal maskeli `DotPattern` ve
- * `Bricolage Grotesque` marka başlığıyla.
+ * Açılış ekranı "Yörünge": yıldızlı zemin, yükleme çubuğunun yerini tutan gezegen
+ * ufku ve uzakta süzülen astronot.
  */
 function SplashScreen({ hazir, onTamamlandi, surum }: SplashScreenProps): ReactElement {
   const t = useT()
-  const [yanan, setYanan] = useState(0)
+  const [adim, setAdim] = useState(0)
   const [basladi, setBasladi] = useState(false)
   const [kapaniyor, setKapaniyor] = useState(false)
-  const tamam = yanan >= YANMA_SIRASI.length
+  const tamam = adim >= SON_ADIM
 
   useEffect(() => {
     const kare = requestAnimationFrame(() => setBasladi(true))
     return () => cancelAnimationFrame(kare)
   }, [])
 
+  // Uygulama hazır olana dek son adımdan bir önceki adımda bekler
   useEffect(() => {
-    if (tamam || (!hazir && yanan >= YANMA_SIRASI.length - 1)) return
-    const zamanlayici = setTimeout(() => setYanan((y) => y + 1), hazir ? 70 : PIN_ARALIGI_MS)
+    if (tamam || (!hazir && adim >= SON_ADIM - 1)) return
+    const zamanlayici = setTimeout(() => setAdim((a) => a + 1), hazir ? HAZIR_ADIM_ARALIGI_MS : ADIM_ARALIGI_MS)
     return () => clearTimeout(zamanlayici)
-  }, [yanan, hazir, tamam])
+  }, [adim, hazir, tamam])
 
   useEffect(() => {
     if (!tamam) return
@@ -66,145 +77,86 @@ function SplashScreen({ hazir, onTamamlandi, surum }: SplashScreenProps): ReactE
     return () => clearTimeout(bitir)
   }, [kapaniyor, onTamamlandi])
 
-  const yananPinler = new Set(YANMA_SIRASI.slice(0, yanan))
-  const ilerleme = Math.round((yanan / YANMA_SIRASI.length) * 100)
-  const durum = tamam ? 'Hazır' : DURUMLAR[Math.min(DURUMLAR.length - 1, Math.floor((yanan / YANMA_SIRASI.length) * DURUMLAR.length))]
-
   return (
     <div
       role="status"
       aria-label={t('Cloud IDE başlatılıyor')}
       className={cn(
-        'fixed inset-0 z-[60] flex flex-col items-center justify-center overflow-hidden bg-canvas transition-opacity duration-[480ms] ease-out motion-reduce:transition-none',
+        'acilis fixed inset-0 z-[60] select-none overflow-hidden transition-opacity duration-[480ms] ease-out motion-reduce:transition-none',
         kapaniyor ? 'opacity-0' : 'opacity-100'
       )}
     >
-      <DotPattern spacing={24} radius={1} className="opacity-[0.26]" />
-      <div
+      <svg className="acilis-gok pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+        {YILDIZLAR.map((y) => (
+          <circle key={`${y.x}-${y.y}`} cx={y.x} cy={y.y} r={y.r} fill="#fff" opacity={y.opaklik} />
+        ))}
+      </svg>
+
+      <svg
+        viewBox="0 380 960 220"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[220px] w-full"
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(ellipse 56% 48% at 50% 48%, var(--bg-canvas) 0%, transparent 78%)'
-        }}
-      />
+      >
+        <defs>
+          <linearGradient id="acilis-ufuk" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="960" y2="0">
+            <stop offset="0" stopColor="#22c3f3" />
+            <stop offset="0.55" stopColor="#b184f5" />
+            <stop offset="1" stopColor="#ff9d93" />
+          </linearGradient>
+        </defs>
+        <path className="acilis-gezegen" d={`${UFUK}V620H-80Z`} />
+        <g fill="none" stroke="url(#acilis-ufuk)">
+          <path d={UFUK} strokeWidth="46" opacity="0.06" />
+          <path d={UFUK} strokeWidth="16" opacity="0.14" />
+          <path
+            d={UFUK}
+            strokeWidth="2"
+            strokeLinecap="round"
+            pathLength={1}
+            strokeDasharray="1 1"
+            strokeDashoffset={basladi ? 1 - ILERLEME[adim] : 1}
+            className="transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none"
+          />
+        </g>
+      </svg>
 
-      <div className="relative z-10 flex flex-col items-center">
-        <svg viewBox="40 55 560 190" className="w-[540px] max-w-[92vw] select-none" aria-hidden="true">
-          {PINLER.map((p, i) => (
-            <g key={p.yol} fill="none" strokeWidth="2">
-              <path d={p.yol} style={{ stroke: 'var(--border-strong)' }} />
-              {p.uc && (
-                <circle
-                  cx={p.uc[0]}
-                  cy={p.uc[1]}
-                  r="3"
-                  style={{ fill: yananPinler.has(i) ? '#38bdf8' : 'var(--border-strong)' }}
-                  className="transition-[fill] delay-300"
-                />
-              )}
-              <path
-                d={p.yol}
-                stroke={i === LED_PINI ? '#38bdf8' : '#0e7fc4'}
-                pathLength={100}
-                strokeDasharray={100}
-                strokeDashoffset={yananPinler.has(i) ? 0 : 100}
-                className="transition-[stroke-dashoffset] duration-300 ease-linear motion-reduce:transition-none"
-              />
-            </g>
-          ))}
-          {PINLER.map((p, i) => (
-            <rect
-              key={`pin-${p.y}-${p.x}`}
-              x={p.x}
-              y={p.y - 4}
-              width="12"
-              height="8"
-              rx="2"
-              style={{ fill: yananPinler.has(i) ? '#38bdf8' : 'var(--border-strong)' }}
-            />
-          ))}
+      <div className="acilis-suzulen pointer-events-none absolute">
+        <Astronot className="acilis-astronot block h-auto w-full" />
+      </div>
 
-          <rect
-            x="260"
-            y="90"
-            width="120"
-            height="120"
-            rx="14"
-            style={{ fill: 'var(--bg-elevated)', stroke: 'var(--border-strong)' }}
-            strokeWidth="1.4"
-          />
-          <rect
-            x="266"
-            y="96"
-            width="108"
-            height="108"
-            rx="10"
-            fill="none"
-            style={{ stroke: 'var(--border-hairline)' }}
-            strokeWidth="1"
-          />
-          <circle cx="277" cy="107" r="2.6" style={{ fill: 'var(--accent-text)' }} opacity="0.85" />
-          <image
-            href={cloudIcon}
-            x="288"
-            y="112"
-            width="64"
-            height="64"
-            className={cn('transition-opacity duration-700 motion-reduce:transition-none', basladi ? 'opacity-100' : 'opacity-0')}
-          />
-          <text
-            x="320"
-            y="193"
-            style={{ fill: 'var(--text-muted)' }}
-            fontSize="8.5"
-            letterSpacing="0.14em"
-            textAnchor="middle"
-            opacity="0.78"
-            className="font-mono"
-          >
-            CLOUD-MCU
-          </text>
-
-          <circle
-            cx="540"
-            cy="150"
-            r="16"
-            fill="#3ddc84"
-            className={cn('transition-opacity delay-300 duration-300', tamam ? 'opacity-20' : 'opacity-0')}
-          />
-          <circle
-            cx="540"
-            cy="150"
-            r="9"
-            style={{ fill: tamam ? '#3ddc84' : 'var(--border-strong)' }}
-            className="transition-[fill] delay-300"
-          />
-          <text x="540" y="178" style={{ fill: 'var(--text-muted)' }} fontSize="11" textAnchor="middle" className="font-mono">
-            D13
-          </text>
-        </svg>
-
-        <p className="mt-5 select-none font-display text-[28px] font-semibold leading-none tracking-[-0.03em] text-ink">
-          Cloud <span className="font-normal text-accent-text">IDE</span>
+      <div className="absolute inset-0 flex flex-col items-center justify-center pb-[13vh]">
+        <p
+          className={cn(
+            'acilis-marka flex items-center font-sans font-semibold leading-none tracking-[-0.05em] text-ink',
+            'transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none',
+            basladi ? 'translate-y-0 opacity-100' : 'translate-y-2.5 opacity-0'
+          )}
+        >
+          <img src={cloudIcon} alt="" className="h-[0.98em] w-[0.98em]" />
+          <span>Cloud IDE</span>
         </p>
-
-        <div className="mt-4 h-[2px] w-44 overflow-hidden rounded-full bg-hairline" aria-hidden="true">
-          <div
-            className="h-full rounded-full bg-accent-text transition-[width] duration-200 ease-out motion-reduce:transition-none"
-            style={{ width: `${ilerleme}%` }}
-          />
-        </div>
-
-        <p className="mt-2.5 h-4 font-mono text-[11.5px] text-ink-muted" aria-live="polite">
-          {t(durum)}
+        <p
+          className={cn(
+            'mt-7 text-[23px] leading-tight text-ink-secondary transition-opacity duration-700 motion-reduce:transition-none',
+            adim >= 1 ? 'opacity-100' : 'opacity-0'
+          )}
+        >
+          {t('Herkes için IDE')}
         </p>
       </div>
 
-      <p className="absolute bottom-7 z-10 font-mono text-[11px] text-ink-muted">
-        {t('Efe Ali Bozkurt tarafından geliştirildi')}
-        {surum ? ` · v${surum} ${surumAdiBul(surum).ad}` : ''}
+      <p className="absolute inset-x-0 bottom-[82px] text-center text-[13px] text-ink-secondary" aria-live="polite">
+        {cevir(DURUMLAR[adim])}
       </p>
+      <p className="absolute inset-x-0 bottom-[42px] text-center text-[12.5px] text-ink-muted">
+        {t('Efe Ali Bozkurt tarafından geliştirildi')}
+      </p>
+      {surum && (
+        <p className="absolute inset-x-0 bottom-5 text-center text-[11.5px] text-ink-muted opacity-80">
+          v{surum} {surumAdiBul(surum).ad}
+        </p>
+      )}
     </div>
   )
 }

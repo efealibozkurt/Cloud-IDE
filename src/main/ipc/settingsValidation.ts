@@ -76,6 +76,9 @@ const DOGRULAYICILAR: { [K in keyof AppSettings]?: Dogrulayici } = {
   historyAutoSnapshot: (v) => typeof v === 'boolean',
   historyMaxAuto: (v) => sayiMi(v, 10, 500),
   autoUpdateCheck: (v) => typeof v === 'boolean',
+  arayuzModu: (v) => v === 'basit' || v === 'gelismis',
+  kodDili: (v) => v === 'turkce' || v === 'cpp',
+  yeniProjeTuru: (v) => v === 'sor' || v === 'blok' || v === 'yazi',
   sketchTargets: (v) => {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return false
     const girdiler = Object.entries(v as Record<string, unknown>)

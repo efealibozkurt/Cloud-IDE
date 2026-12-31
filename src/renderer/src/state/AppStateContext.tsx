@@ -6,9 +6,11 @@ import {
   useMemo,
   useReducer,
   useRef,
+  useState,
   type ReactElement,
   type ReactNode
 } from 'react'
+import { cevir, ingilizceMi } from '../i18n'
 import type {
   AIProviderId,
   CustomAIProvider,
@@ -29,6 +31,7 @@ import type {
   UploadResult,
   AgentChangeItem
 } from '@shared/types'
+import { blokDosyasiOku, blokDosyasiYaz, blokIskeleti } from '@shared/bloktanKod'
 import { AI_PROVIDERS, DEFAULT_BAUD_RATE } from '@shared/types'
 import { fqbnSecenekleriyle, temelFqbn } from '@shared/boardFqbn'
 import { portlariSirala } from '@shared/portTanima'
@@ -596,6 +599,10 @@ interface AppStateBaglami {
   // uygulama ayarları (editör görünümü + AI sağlayıcı/API anahtarı)
   setEditorFontSize: (size: number) => void
   setEditorTheme: (theme: EditorTemasi) => void
+  /** Basit mod Türkçe kodla, gelişmiş mod Arduino C++ ile başlar */
+  setArayuzModu: (mod: 'basit' | 'gelismis', kodDili: 'turkce' | 'cpp') => void
+  setKodDili: (kodDili: 'turkce' | 'cpp') => void
+  setYeniProjeTuru: (tur: 'sor' | 'blok' | 'yazi') => void
   setSelectedAiProvider: (provider: AIProviderId | null) => void
   setSelectedAiModel: (provider: AIProviderId, model: string) => Promise<void>
   setCustomContextLimit: (provider: AIProviderId, limit: number) => Promise<void>
@@ -636,8 +643,8 @@ interface AppStateBaglami {
   rejectAiDiff: () => void | Promise<void>
   // sketch
   newSketch: () => Promise<SketchInfo | null>
-  /** Yeni bir sketch oluşturup açık projelerin yanına ekler; ad boşsa otomatik verilir */
-  addNewSketchToWorkspace: (ad?: string) => Promise<SketchInfo | null>
+  /** Yeni proje açıp çalışma alanına ekler; blok projesi hazır bir yanıp sönme programıyla gelir */
+  newProject: (blok: boolean, ad?: string) => Promise<boolean>
   openSketchDialog: () => Promise<void>
   /** Bir kütüphane/kart örneğini (Örnekler menüsünden) doğrudan klasör yoluyla açar */
   openExample: (folderPath: string, name: string) => Promise<void>
@@ -676,7 +683,9 @@ interface AppStateBaglami {
   // build
   compileActive: () => Promise<void>
   uploadActive: () => Promise<void>
-  cancelBuild: () => Promise<void>
+  /** Üst çubuktan başlatılıp süren işlem; Durdur düğmesi buna göre görünür */
+  calisanIslem: 'derleme' | 'yukleme' | null
+  stopBuild: () => Promise<void>
   /** Problems panelinden bir hataya tıklanınca dosyayı açıp o satıra gitmeyi ister */
   requestReveal: (path: string, line: number) => Promise<void>
   clearReveal: () => void
@@ -758,7 +767,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       if (iptalEdildi) return
       if (!sonSketch) {
         try {
-          sonSketch = await window.api.sketch.createNew()
+          sonSketch = await window.api.sketch.createNew(undefined, ingilizceMi())
         } catch {
           // Oluşturulamazsa boş devam et
         }
@@ -842,7 +851,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
         const platforms = await window.api.arduinoCli.listCores()
         dispatch({ type: 'arduinoCli/platforms', platforms })
       } else {
-        toastGoster(durum.message ?? 'arduino-cli bulunamadı', 'hata')
+        toastGoster(durum.message ?? cevir('arduino-cli bulunamadı'), 'hata')
       }
     },
     [toastGoster]
@@ -998,6 +1007,22 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     void window.api.settings.set('editorTheme', theme)
   }, [])
 
+  const setArayuzModu = useCallback((mod: 'basit' | 'gelismis', kodDili: 'turkce' | 'cpp') => {
+    dispatch({ type: 'settings/patched', patch: { arayuzModu: mod, kodDili } })
+    void window.api.settings.set('arayuzModu', mod)
+    void window.api.settings.set('kodDili', kodDili)
+  }, [])
+
+  const setYeniProjeTuru = useCallback((yeniProjeTuru: 'sor' | 'blok' | 'yazi') => {
+    dispatch({ type: 'settings/patched', patch: { yeniProjeTuru } })
+    void window.api.settings.set('yeniProjeTuru', yeniProjeTuru)
+  }, [])
+
+  const setKodDili = useCallback((kodDili: 'turkce' | 'cpp') => {
+    dispatch({ type: 'settings/patched', patch: { kodDili } })
+    void window.api.settings.set('kodDili', kodDili)
+  }, [])
+
   const setSelectedAiProvider = useCallback((provider: AIProviderId | null) => {
     dispatch({ type: 'settings/patched', patch: { selectedAiProvider: provider } })
     void window.api.settings.set('selectedAiProvider', provider)
@@ -1036,7 +1061,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
         dispatch({ type: 'secrets/configuredProviders', providers: await window.api.secrets.getConfiguredProviders() })
         return true
       } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : 'Sağlayıcı kaydedilemedi', 'hata')
+        toastGoster(hata instanceof Error ? hata.message : cevir('Sağlayıcı kaydedilemedi'), 'hata')
         return false
       }
     },
@@ -1068,9 +1093,9 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
         await window.api.secrets.setApiKey(provider, apiKey)
         const guncel = await window.api.secrets.getConfiguredProviders()
         dispatch({ type: 'secrets/configuredProviders', providers: guncel })
-        toastGoster('API anahtarı güvenli biçimde (şifrelenerek) kaydedildi', 'basari')
+        toastGoster(cevir('API anahtarı güvenli biçimde (şifrelenerek) kaydedildi'), 'basari')
       } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : 'API anahtarı kaydedilemedi', 'hata')
+        toastGoster(hata instanceof Error ? hata.message : cevir('API anahtarı kaydedilemedi'), 'hata')
       }
     },
     [toastGoster]
@@ -1082,9 +1107,9 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
         await window.api.secrets.clearApiKey(provider)
         const guncel = await window.api.secrets.getConfiguredProviders()
         dispatch({ type: 'secrets/configuredProviders', providers: guncel })
-        toastGoster('API anahtarı kaldırıldı', 'bilgi')
+        toastGoster(cevir('API anahtarı kaldırıldı'), 'bilgi')
       } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : 'API anahtarı kaldırılamadı', 'hata')
+        toastGoster(hata instanceof Error ? hata.message : cevir('API anahtarı kaldırılamadı'), 'hata')
       }
     },
     [toastGoster]
@@ -1138,7 +1163,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
           dispatch({ type: 'sketch/filesRefreshed', files: guncelDosyalar, folderPath: targetFolder })
         }
       } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : 'Dosya güncellenemedi', 'hata')
+        toastGoster(hata instanceof Error ? hata.message : cevir('Dosya güncellenemedi'), 'hata')
       }
     },
     [toastGoster]
@@ -1178,6 +1203,8 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     async (changes: AgentChangeItem[]): Promise<void> => {
       const yenilenecek = new Set<string>()
       let baglantiGuncellendi = false
+      // Yapay zekânın kurduğu blok programı açık değilse editöre getirilir: yeni başlayan blokları aramasın
+      let acilacakBlok: AgentChangeItem | null = null
       for (const c of changes) {
         if (c.fileName?.toUpperCase() === 'BAGLANTI.JSON' || c.path.toLowerCase().endsWith('baglanti.json')) {
           baglantiGuncellendi = true
@@ -1189,12 +1216,14 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
             if (c.content !== undefined) {
               const acik = stateRef.current.sketch.tabs.some((t) => ayniDosyaMi(t.path, c.path))
               if (acik) {
+                // Blok projesinde yazım efekti ve inceleme çubuğu yok: ikisi de yalnızca kod editöründe görünür
+                const blok = blokDosyasiOku(c.content) !== null
                 const sekme = stateRef.current.sketch.tabs.find((t) => ayniDosyaMi(t.path, c.path))
                 const aktifMi = ayniDosyaMi(stateRef.current.sketch.activeTabPath ?? '', c.path)
                 // Yalnızca açık ve görünen sekmede, makul boyutta içerikte optik tarama yazım efektini oynat
                 if (
                   sekme &&
-                  aktifMi &&
+                  !blok && aktifMi &&
                   sekme.content !== c.content &&
                   c.content.length < 60000 &&
                   !window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -1203,11 +1232,13 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
                   dispatch({ type: 'aiYazim/basladi', id: aiYazimSayaci, filePath: c.path, onceki: sekme.content, hedef: c.content })
                 }
                 // Görünen dosyada AI değişikliği için Onayla / Geri Al çubuğunu aç (çubuk animasyon bitince görünür)
-                if (sekme && aktifMi && sekme.content !== c.content) {
+                if (sekme && !blok && aktifMi && sekme.content !== c.content) {
                   dispatch({ type: 'aiDiff/incelemeBasladi', filePath: c.path, originalContent: sekme.content, newCode: c.content })
                 }
                 dispatch({ type: 'sketch/tabContentChanged', path: c.path, content: c.content })
                 dispatch({ type: 'sketch/tabSaved', path: c.path, content: c.content })
+              } else if (blokDosyasiOku(c.content)) {
+                acilacakBlok = c
               }
             }
             break
@@ -1237,6 +1268,11 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
         }
       }
       if (yenilenecek.size > 0) await reloadSketchFolders([...yenilenecek])
+      if (acilacakBlok?.content !== undefined && acilacakBlok.fileName) {
+        const { path, fileName, content, sketchPath } = acilacakBlok
+        dispatch({ type: 'sketch/tabOpened', path, name: fileName, content, isMainFile: true, sketchFolderPath: sketchPath })
+        dispatch({ type: 'sketch/activeTabChanged', path })
+      }
       if (baglantiGuncellendi) dispatch({ type: 'baglanti/yenilendi' })
     },
     [reloadSketchFolders, sketchHedefleriniDegistir]
@@ -1253,7 +1289,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
         info?.files[0]?.path
 
       if (!hedefYol) {
-        toastGoster('Kodu uygulamak için açık bir dosya bulunamadı', 'hata')
+        toastGoster(cevir('Kodu uygulamak için açık bir dosya bulunamadı'), 'hata')
         return
       }
 
@@ -1292,7 +1328,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
         endLine: highlightEnd
       })
 
-      toastGoster(isSelection ? `Kod ${highlightStart}. satıra uygulandı` : 'Kod tüm dosyaya uygulandı', 'basari')
+      toastGoster(isSelection ? cevir('Kod {satir}. satıra uygulandı', { satir: highlightStart }) : cevir('Kod tüm dosyaya uygulandı'), 'basari')
     },
     [updateFileContent, toastGoster]
   )
@@ -1362,7 +1398,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     }
     dispatch({ type: 'aiDiff/accepted' })
     dispatch({ type: 'editor/highlightCleared' })
-    toastGoster('AI değişiklikleri onaylandı ve kaydedildi', 'basari')
+    toastGoster(cevir('AI değişiklikleri onaylandı ve kaydedildi'), 'basari')
   }, [toastGoster])
 
   const rejectAiDiff = useCallback(async () => {
@@ -1379,7 +1415,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     }
     dispatch({ type: 'aiDiff/rejected' })
     dispatch({ type: 'editor/highlightCleared' })
-    toastGoster('Eski kod geri yüklendi', 'bilgi')
+    toastGoster(cevir('Eski kod geri yüklendi'), 'bilgi')
   }, [toastGoster])
 
   // ── sketch aksiyonları ──
@@ -1388,7 +1424,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       const kirliVar = stateRef.current.sketch.tabs.some((t) => t.content !== t.savedContent)
       if (kirliVar) {
         const devamEt = window.confirm(
-          "Açık sketch'te kaydedilmemiş değişiklikler var. Kaydetmeden başka bir sketch açılsın mı?"
+          cevir('Açık sketch’te kaydedilmemiş değişiklikler var. Kaydetmeden başka bir sketch açılsın mı?')
         )
         if (!devamEt) return
       }
@@ -1412,12 +1448,12 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
 
   const newSketch = useCallback(async (): Promise<SketchInfo | null> => {
     try {
-      const info = await window.api.sketch.createNew()
+      const info = await window.api.sketch.createNew(undefined, ingilizceMi())
       await acFonksiyonu(info)
-      toastGoster(`${info.name} oluşturuldu`, 'basari')
+      toastGoster(cevir('{ad} oluşturuldu', { ad: info.name }), 'basari')
       return info
     } catch (hata) {
-      toastGoster(hata instanceof Error ? hata.message : 'Sketch oluşturulamadı', 'hata')
+      toastGoster(hata instanceof Error ? hata.message : cevir('Sketch oluşturulamadı'), 'hata')
       return null
     }
   }, [acFonksiyonu, toastGoster])
@@ -1426,7 +1462,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     if (!stateRef.current.sketch.info) return
     const kirliVar = stateRef.current.sketch.tabs.some((t) => t.content !== t.savedContent)
     if (kirliVar) {
-      const devamEt = window.confirm("Kaydedilmemiş değişiklikler var. Kaydetmeden sketch kapatılsın mı?")
+      const devamEt = window.confirm(cevir('Kaydedilmemiş değişiklikler var. Kaydetmeden sketch kapatılsın mı?'))
       if (!devamEt) return
     }
     dispatch({ type: 'sketch/closed' })
@@ -1438,7 +1474,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       const info = await window.api.sketch.openDialog()
       if (info) await acFonksiyonu(info)
     } catch (hata) {
-      toastGoster(hata instanceof Error ? hata.message : 'Sketch açılamadı', 'hata')
+      toastGoster(hata instanceof Error ? hata.message : cevir('Sketch açılamadı'), 'hata')
     }
   }, [acFonksiyonu, toastGoster])
 
@@ -1447,9 +1483,9 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       try {
         const info = await window.api.sketch.openPath(folderPath)
         await acFonksiyonu(info)
-        toastGoster(`"${name}" örneği açıldı. Değişiklikleri korumak için "Farklı Kaydet" kullanın.`, 'bilgi')
+        toastGoster(cevir('"{ad}" örneği açıldı. Değişiklikleri korumak için "Farklı Kaydet" kullanın.', { ad: name }), 'bilgi')
       } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : 'Örnek açılamadı', 'hata')
+        toastGoster(hata instanceof Error ? hata.message : cevir('Örnek açılamadı'), 'hata')
       }
     },
     [acFonksiyonu, toastGoster]
@@ -1495,10 +1531,10 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       const info = await window.api.sketch.saveAsDialog(stateRef.current.sketch.info.folderPath)
       if (info) {
         await acFonksiyonu(info)
-        toastGoster(`${info.name} olarak kaydedildi`, 'basari')
+        toastGoster(cevir('{ad} olarak kaydedildi', { ad: info.name }), 'basari')
       }
     } catch (hata) {
-      toastGoster(hata instanceof Error ? hata.message : 'Farklı kaydedilemedi', 'hata')
+      toastGoster(hata instanceof Error ? hata.message : cevir('Farklı kaydedilemedi'), 'hata')
     }
   }, [acFonksiyonu, saveAllTabs, toastGoster])
 
@@ -1522,7 +1558,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
   const closeTab = useCallback((path: string) => {
     const sekme = stateRef.current.sketch.tabs.find((t) => ayniDosyaMi(t.path, path))
     if (sekme && sekme.content !== sekme.savedContent) {
-      const devamEt = window.confirm(`"${sekme.name}" içinde kaydedilmemiş değişiklikler var. Kaydetmeden kapatılsın mı?`)
+      const devamEt = window.confirm(cevir('"{ad}" içinde kaydedilmemiş değişiklikler var. Kaydetmeden kapatılsın mı?', { ad: sekme.name }))
       if (!devamEt) return
     }
     dispatch({ type: 'sketch/tabClosed', path })
@@ -1561,7 +1597,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
         (activeSketchPath ? workspaceSketches.find((s) => ayniDosyaMi(s.folderPath, activeSketchPath)) : null) ||
         info
       if (!hedefSketch) {
-        toastGoster('Dosya oluşturmak için açık bir sketch olmalı', 'hata')
+        toastGoster(cevir('Dosya oluşturmak için açık bir sketch olmalı'), 'hata')
         return null
       }
       try {
@@ -1598,7 +1634,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
             dispatch({ type: 'sketch/activeTabChanged', path: dosyaYolu })
           }
 
-          toastGoster(`"${temizAd}" dosyası hazırlandı`, 'basari')
+          toastGoster(cevir('"{ad}" dosyası hazırlandı', { ad: temizAd }), 'basari')
           return {
             path: dosyaYolu,
             name: temizAd,
@@ -1608,7 +1644,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
         }
         return null
       } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : 'Dosya oluşturulamadı', 'hata')
+        toastGoster(hata instanceof Error ? hata.message : cevir('Dosya oluşturulamadı'), 'hata')
         return null
       }
     },
@@ -1623,7 +1659,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
         (activeSketchPath ? workspaceSketches.find((s) => ayniDosyaMi(s.folderPath, activeSketchPath)) : null) ||
         info
       if (!bazSketch) {
-        toastGoster('Kardeş sketch oluşturmak için açık bir proje olmalı', 'hata')
+        toastGoster(cevir('Kardeş sketch oluşturmak için açık bir proje olmalı'), 'hata')
         return null
       }
       try {
@@ -1638,10 +1674,10 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
           await openFileInTab(anaDosya.path, anaDosya.name, true, yeniSketch.folderPath)
         }
 
-        toastGoster(`"${yeniSketch.name}" ayrı bir sketch klasörü olarak oluşturuldu ve çalışma alanına eklendi`, 'basari')
+        toastGoster(cevir('"{ad}" ayrı bir sketch klasörü olarak oluşturuldu ve çalışma alanına eklendi', { ad: yeniSketch.name }), 'basari')
         return yeniSketch
       } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : 'Kardeş sketch oluşturulamadı', 'hata')
+        toastGoster(hata instanceof Error ? hata.message : cevir('Kardeş sketch oluşturulamadı'), 'hata')
         return null
       }
     },
@@ -1657,20 +1693,22 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       if (anaDosya) {
         await openFileInTab(anaDosya.path, anaDosya.name, true, info.folderPath)
       }
-      toastGoster(`"${info.name}" projeler arasına eklendi`, 'basari')
+      toastGoster(cevir('"{ad}" projeler arasına eklendi', { ad: info.name }), 'basari')
     },
     [openFileInTab, toastGoster]
   )
 
-  const addNewSketchToWorkspace = useCallback(
-    async (ad?: string): Promise<SketchInfo | null> => {
+  const newProject = useCallback(
+    async (blok: boolean, ad?: string): Promise<boolean> => {
       try {
-        const info = await window.api.sketch.createNew(ad)
+        const info = await window.api.sketch.createNew(ad, ingilizceMi())
+        const anaDosya = info.files.find((f) => f.isMainFile) ?? info.files[0]
+        if (blok) await window.api.sketch.writeFile(anaDosya.path, blokDosyasiYaz(blokIskeleti()))
         await addSketchToWorkspace(info)
-        return info
+        return true
       } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : 'Sketch oluşturulamadı', 'hata')
-        return null
+        toastGoster(hata instanceof Error ? hata.message : cevir('Sketch oluşturulamadı'), 'hata')
+        return false
       }
     },
     [addSketchToWorkspace, toastGoster]
@@ -1695,7 +1733,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
   const removeSketchFromWorkspace = useCallback(
     (folderPath: string) => {
       dispatch({ type: 'sketch/workspaceSketchRemoved', folderPath })
-      toastGoster('Proje çalışma alanından kaldırıldı', 'bilgi')
+      toastGoster(cevir('Proje çalışma alanından kaldırıldı'), 'bilgi')
     },
     [toastGoster]
   )
@@ -1711,7 +1749,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       try {
         await window.api.window.openNewWindow(sketchPath)
       } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : 'Yeni pencere açılamadı', 'hata')
+        toastGoster(hata instanceof Error ? hata.message : cevir('Yeni pencere açılamadı'), 'hata')
       }
     },
     [toastGoster]
@@ -1829,10 +1867,10 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
           await openFileInTab(yeniDosya.path, yeniDosya.name, yeniDosya.isMainFile, eskiKlasorYolu)
         }
 
-        toastGoster(`"${yeniDosya.name}" olarak yeniden adlandırıldı`, 'basari')
+        toastGoster(cevir('"{ad}" olarak yeniden adlandırıldı', { ad: yeniDosya.name }), 'basari')
         return yeniDosya
       } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : 'Yeniden adlandırılamadı', 'hata')
+        toastGoster(hata instanceof Error ? hata.message : cevir('Yeniden adlandırılamadı'), 'hata')
         return null
       }
     },
@@ -1840,27 +1878,54 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
   )
 
   // ── build (derleme/yükleme) aksiyonları ──
+  const [calisanIslem, setCalisanIslem] = useState<'derleme' | 'yukleme' | null>(null)
+  const islemRef = useRef<{ operationId: string; durduruldu: boolean; karta: boolean } | null>(null)
+
+  /** Derleme/yükleme boyunca kimliği tutar; aynı anda ikincisi başlatılmaz */
+  const islemBaslat = useCallback(
+    (tur: 'derleme' | 'yukleme') => {
+      if (islemRef.current) {
+        toastGoster(cevir('Bir derleme/yükleme işlemi zaten çalışıyor'), 'bilgi')
+        return null
+      }
+      const islem = { operationId: crypto.randomUUID(), durduruldu: false, karta: false }
+      islemRef.current = islem
+      setCalisanIslem(tur)
+      return islem
+    },
+    [toastGoster]
+  )
+
+  const islemBitir = useCallback(() => {
+    islemRef.current = null
+    setCalisanIslem(null)
+  }, [])
+
   const compileActive = useCallback(async () => {
     const { info, workspaceSketches, activeSketchPath } = stateRef.current.sketch
     const aktifSketch =
       (activeSketchPath ? workspaceSketches.find((s) => ayniDosyaMi(s.folderPath, activeSketchPath)) : null) ||
       info
     const selectedFqbn = efektifFqbnAl()
-    if (!aktifSketch) return toastGoster('Önce bir sketch açın', 'hata')
-    if (!selectedFqbn) return toastGoster('Önce bir kart seçin', 'hata')
-    await saveAllTabs()
-    const operationId = crypto.randomUUID()
+    if (!aktifSketch) return toastGoster(cevir('Önce bir sketch açın'), 'hata')
+    if (!selectedFqbn) return toastGoster(cevir('Önce bir kart seçin'), 'hata')
+    const islem = islemBaslat('derleme')
+    if (!islem) return
     try {
-      const sonuc = await window.api.arduinoCli.compile(aktifSketch.folderPath, selectedFqbn, operationId)
+      await saveAllTabs()
+      const sonuc = await window.api.arduinoCli.compile(aktifSketch.folderPath, selectedFqbn, islem.operationId)
       dispatch({ type: 'build/compileResult', result: sonuc })
       toastGoster(
-        sonuc.success ? `Derleme başarılı (${aktifSketch.name})` : `Derleme başarısız (${sonuc.errors.length} hata)`,
+        sonuc.success ? cevir('Derleme başarılı ({ad})', { ad: aktifSketch.name }) : cevir('Derleme başarısız ({n} hata)', { n: sonuc.errors.length }),
         sonuc.success ? 'basari' : 'hata'
       )
     } catch (hata) {
-      toastGoster(hata instanceof Error ? hata.message : 'Derleme başarısız oldu', 'hata')
+      if (islem.durduruldu) toastGoster(cevir('Derleme durduruldu'), 'bilgi')
+      else toastGoster(hata instanceof Error ? hata.message : cevir('Derleme başarısız oldu'), 'hata')
+    } finally {
+      islemBitir()
     }
-  }, [saveAllTabs, toastGoster, efektifFqbnAl])
+  }, [saveAllTabs, toastGoster, efektifFqbnAl, islemBaslat, islemBitir])
 
   const uploadActive = useCallback(async () => {
     const { info, workspaceSketches, activeSketchPath } = stateRef.current.sketch
@@ -1869,20 +1934,22 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       info
     const selectedFqbn = efektifFqbnAl()
     const { selectedPort } = stateRef.current.arduinoCli
-    if (!aktifSketch) return toastGoster('Önce bir sketch açın', 'hata')
-    if (!selectedFqbn) return toastGoster('Önce bir kart seçin', 'hata')
-    if (!selectedPort) return toastGoster('Önce bir port seçin', 'hata')
+    if (!aktifSketch) return toastGoster(cevir('Önce bir sketch açın'), 'hata')
+    if (!selectedFqbn) return toastGoster(cevir('Önce bir kart seçin'), 'hata')
+    if (!selectedPort) return toastGoster(cevir('Önce bir port seçin'), 'hata')
     // Kayıtlı kart çıkarılmışsa uzun derlemeye başlamadan söyle
     if (!stateRef.current.arduinoCli.ports.some((p) => p.address === selectedPort)) {
       const ports = await portlariGetir().catch(() => stateRef.current.arduinoCli.ports)
       dispatch({ type: 'arduinoCli/ports', ports })
       if (!ports.some((p) => p.address === selectedPort)) {
-        return toastGoster(`${selectedPort} takılı değil. Kartı takın ya da üstten portu seçin`, 'hata')
+        return toastGoster(cevir('{port} takılı değil. Kartı takın ya da üstten portu seçin', { port: selectedPort }), 'hata')
       }
     }
-    await saveAllTabs()
-    const operationId = crypto.randomUUID()
+    const islem = islemBaslat('yukleme')
+    if (!islem) return
+    const { operationId } = islem
     try {
+      await saveAllTabs()
       // arduino-cli'nin upload komutu kendi başına ASLA derlemez (yalnızca
       // önceden derlenmiş bir binary arar); bu yüzden "Yükle" her zaman
       // önce taze bir derlemeyle başlar. Derleme başarısızsa yüklemeye hiç
@@ -1891,25 +1958,38 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       const derlemeSonucu = await window.api.arduinoCli.compile(aktifSketch.folderPath, selectedFqbn, operationId)
       dispatch({ type: 'build/compileResult', result: derlemeSonucu })
       if (!derlemeSonucu.success) {
-        toastGoster(`Derleme başarısız (${derlemeSonucu.errors.length} hata); yükleme yapılmadı`, 'hata')
+        toastGoster(cevir('Derleme başarısız ({n} hata); yükleme yapılmadı', { n: derlemeSonucu.errors.length }), 'hata')
         return
       }
+      // Derleme biterken Durdur'a basıldıysa karta hiç yazılmaz
+      if (islem.durduruldu) {
+        toastGoster(cevir('Yükleme durduruldu'), 'bilgi')
+        return
+      }
+      islem.karta = true
       const sonuc = await window.api.arduinoCli.upload(aktifSketch.folderPath, selectedFqbn, selectedPort, operationId)
       dispatch({ type: 'build/uploadResult', result: sonuc })
       toastGoster(
-        sonuc.success ? `Yükleme başarılı (${aktifSketch.name} → ${selectedPort})` : `Yükleme başarısız: ${sonuc.topLevelError ?? ''}`,
+        sonuc.success ? cevir('Yükleme başarılı ({ad} → {port})', { ad: aktifSketch.name, port: selectedPort }) : cevir('Yükleme başarısız: {hata}', { hata: sonuc.topLevelError ?? '' }),
         sonuc.success ? 'basari' : 'hata'
       )
     } catch (hata) {
-      toastGoster(hata instanceof Error ? hata.message : 'Yükleme başarısız oldu', 'hata')
+      if (islem.durduruldu) {
+        toastGoster(islem.karta ? cevir('Yükleme durduruldu. Karttaki program yarım kalmış olabilir; yeniden yükleyin.') : cevir('Yükleme durduruldu'), 'bilgi')
+      } else {
+        toastGoster(hata instanceof Error ? hata.message : cevir('Yükleme başarısız oldu'), 'hata')
+      }
+    } finally {
+      islemBitir()
     }
-  }, [saveAllTabs, toastGoster, efektifFqbnAl])
+  }, [saveAllTabs, toastGoster, efektifFqbnAl, islemBaslat, islemBitir])
 
-  const cancelBuild = useCallback(async () => {
-    // Şu an tek bir global işlem kimliği takip etmiyoruz; en son başlayan
-    // compile/upload işlemi arduino-cli tarafında zaten tekildir.
-    toastGoster('İptal isteği gönderildi', 'bilgi')
-  }, [toastGoster])
+  const stopBuild = useCallback(async () => {
+    const islem = islemRef.current
+    if (!islem) return
+    islem.durduruldu = true
+    await window.api.arduinoCli.cancelOperation(islem.operationId)
+  }, [])
 
   /** Sketch klasörünün dışındaki bir dosyayı (ör. kütüphane/çekirdek başlığı) salt okunur sekmede açar */
   const openExternalFile = useCallback(
@@ -1927,7 +2007,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
         dispatch({ type: 'sketch/tabOpened', path, name: ad, content: icerik, isMainFile: false, readOnly: true })
         dispatch({ type: 'sketch/activeTabChanged', path })
       } catch (hata) {
-        toastGoster(hata instanceof Error ? hata.message : 'Dosya açılamadı', 'hata')
+        toastGoster(hata instanceof Error ? hata.message : cevir('Dosya açılamadı'), 'hata')
       }
     },
     [toastGoster]
@@ -1968,6 +2048,9 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       removeBoardManagerUrl,
       setEditorFontSize,
       setEditorTheme,
+      setArayuzModu,
+      setKodDili,
+      setYeniProjeTuru,
       setSelectedAiProvider,
       setSelectedAiModel,
       setCustomContextLimit,
@@ -1987,7 +2070,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       acceptAiDiff,
       rejectAiDiff,
       newSketch,
-      addNewSketchToWorkspace,
+      newProject,
       openSketchDialog,
       openExample,
       closeSketch,
@@ -2014,7 +2097,8 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       reloadSketchFolders,
       compileActive,
       uploadActive,
-      cancelBuild,
+      calisanIslem,
+      stopBuild,
       requestReveal,
       clearReveal
     }),
@@ -2034,6 +2118,9 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       removeBoardManagerUrl,
       setEditorFontSize,
       setEditorTheme,
+      setArayuzModu,
+      setKodDili,
+      setYeniProjeTuru,
       setSelectedAiProvider,
       setSelectedAiModel,
       setCustomContextLimit,
@@ -2053,7 +2140,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       acceptAiDiff,
       rejectAiDiff,
       newSketch,
-      addNewSketchToWorkspace,
+      newProject,
       openSketchDialog,
       openExample,
       closeSketch,
@@ -2080,7 +2167,8 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       reloadSketchFolders,
       compileActive,
       uploadActive,
-      cancelBuild,
+      calisanIslem,
+      stopBuild,
       requestReveal,
       clearReveal
     ]

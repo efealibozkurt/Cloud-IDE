@@ -102,7 +102,7 @@ function HistoryDiffModal({ baslik, dosyalar, onKapat }: HistoryDiffModalProps):
                     onClick={() => setSecili(d.ad)}
                     className={cn(
                       'flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[12px] transition-colors',
-                      d.ad === dosya.ad ? 'bg-accent-soft font-medium text-ink' : 'text-ink-secondary hover:bg-hover hover:text-ink'
+                      d.ad === dosya.ad ? 'secili-satir font-medium' : 'text-ink-secondary hover:bg-hover hover:text-ink'
                     )}
                   >
                     <span className="truncate font-mono">{d.ad}</span>

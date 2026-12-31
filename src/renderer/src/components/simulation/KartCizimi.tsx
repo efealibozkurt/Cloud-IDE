@@ -1,3 +1,4 @@
+import { cevir, useT } from '../../i18n'
 import { type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react'
 import {
   BILESEN_TANIMLARI,
@@ -5,6 +6,10 @@ import {
   bilesenKartKutusu,
   bilesenPinHaritasi,
   LED_RENKLERI,
+  LED_RENK_SIRASI,
+  bilesenBeslemesi,
+  kartPinKonumlari,
+  type LedRengi,
   MODEL_BILESEN_TURLERI,
   simulasyonYuksekligi,
   type KartSimulasyonTanimı,
@@ -15,7 +20,7 @@ import { modelDegerMetni, simulasyonModeliBul, type SimulasyonModeli } from '@sh
 import type { LcdDurumu } from './UnoSimulator'
 import WokwiParca from './WokwiParca'
 import KartGovdesi from './KartGovdesi'
-import { kosemliYol, pinKenari } from './kabloYolu'
+import { gucKabloYolu, gucUcuX, kosemliYol, pinKenari } from './kabloYolu'
 
 export interface BuzzerDurumu {
   caliyor: boolean
@@ -43,7 +48,13 @@ interface Props {
   onDavranisDegistir: (id: string) => void
   onDegerDegistir: (id: string, deger: number) => void
   onModelDegerDegistir: (id: string, anahtar: string, deger: number) => void
+  onRenkDegistir: (id: string, renk: LedRengi) => void
 }
+
+const GUC_RENGI = { GND: '#94a3b8', '5V': '#f97316', '3V3': '#f97316' } as const
+
+/** Bileşen kartının üst kenarında sinyal kablosunun girdiği yer */
+const sinyalUcuX = (rolSirasi: number): number => 54 + rolSirasi * 9
 
 /** Kablo kart çiziminin üstünden geçmez: pinin baktığı kenardan çıkıp dolaşır */
 function kartKabloYolu(
@@ -51,15 +62,28 @@ function kartKabloYolu(
   pin: SimulasyonPini,
   kart: { x: number; y: number; w: number; h: number },
   board: { x: number; y: number; w: number; h: number },
-  sira: number
+  sira: number,
+  rolSirasi: number,
+  baslangic: number,
+  genislik: number
 ): string {
   const serit = sira % 5
-  const hedefX = kart.x + kart.w / 2
+  const hedefX = kart.x + sinyalUcuX(rolSirasi)
   const altY = board.y + board.h + 12 + serit * 5
-  const son: Array<[number, number]> = [
-    [hedefX, altY],
-    [hedefX, kart.y]
-  ]
+  // Alt satırdaki bileşene, üsttekinin arkasından değil iki sütunun arasından inilir
+  const ortaX = genislik / 2 + (kart.x + kart.w / 2 < genislik / 2 ? -3 : 3)
+  const son: Array<[number, number]> =
+    kart.y > baslangic
+      ? [
+          [ortaX, altY],
+          [ortaX, kart.y - 9],
+          [hedefX, kart.y - 9],
+          [hedefX, kart.y]
+        ]
+      : [
+          [hedefX, altY],
+          [hedefX, kart.y]
+        ]
   const sagKenar = board.x + board.w
   const kenar = pinKenari(tur === 'mega', pin, board)
   if (kenar === 'alt') return kosemliYol([[pin.x, pin.y], [pin.x, altY], ...son])
@@ -247,7 +271,7 @@ function ModelKarti({
   const silDugmesi = (
     <g
       role="button"
-      aria-label={`${bilesen.etiket} bileşenini kaldır`}
+      aria-label={cevir('{ad} bileşenini kaldır', { ad: bilesen.etiket })}
       onClick={(e) => {
         e.stopPropagation()
         onSil()
@@ -310,7 +334,7 @@ function ModelKarti({
   const analogMu = bilesen.tur === 'analog-sensor'
   const yuzde = bilesen.deger ?? 50
   const dijitalAktif = !analogMu && yuzde >= 50
-  const durumMetni = analogMu ? (model ? modelDegerMetni(model, yuzde) : `%${Math.round(yuzde)}`) : dijitalAktif ? 'Algılandı' : 'Normal'
+  const durumMetni = analogMu ? (model ? modelDegerMetni(model, yuzde) : `%${Math.round(yuzde)}`) : dijitalAktif ? cevir('Algılandı') : cevir('Normal')
   const degistir = (): void => {
     if (!analogMu) onDegerDegistir(dijitalAktif ? 0 : 100)
   }
@@ -321,7 +345,7 @@ function ModelKarti({
       <g
         role={analogMu ? undefined : 'button'}
         tabIndex={analogMu ? undefined : 0}
-        aria-label={analogMu ? undefined : `${bilesen.etiket} · ${bilesen.pin} sensörü; durumu değiştirmek için tıkla`}
+        aria-label={analogMu ? undefined : cevir('{ad} · {pin} sensörü; durumu değiştirmek için tıkla', { ad: bilesen.etiket, pin: bilesen.pin })}
         aria-pressed={analogMu ? undefined : dijitalAktif}
         onClick={analogMu ? undefined : (e) => {
           e.stopPropagation()
@@ -400,7 +424,8 @@ function BilesenKarti({
   onGerilimDegistir,
   onDavranisDegistir,
   onDegerDegistir,
-  onModelDegerDegistir
+  onModelDegerDegistir,
+  onRenkDegistir
 }: {
   bilesen: SimBilesen
   sira: number
@@ -418,6 +443,7 @@ function BilesenKarti({
   onDavranisDegistir: () => void
   onDegerDegistir: (deger: number) => void
   onModelDegerDegistir: (anahtar: string, deger: number) => void
+  onRenkDegistir: (renk: LedRengi) => void
 }): ReactElement {
   if ((MODEL_BILESEN_TURLERI as readonly string[]).includes(bilesen.tur)) {
     return (
@@ -453,30 +479,30 @@ function BilesenKarti({
   let aktif = false
   if (bilesen.tur === 'led') {
     aktif = parlak > 0.08
-    durumMetni = aktif ? `Yanıyor · %${Math.round(Math.min(1, parlak) * 100)}` : 'Sönük'
+    durumMetni = aktif ? cevir('Yanıyor · %{n}', { n: Math.round(Math.min(1, parlak) * 100) }) : cevir('Sönük')
   } else if (bilesen.tur === 'buton') {
     aktif = basili
-    durumMetni = basili ? 'BASILI' : 'bırakıldı'
+    durumMetni = cevir(basili ? 'BASILI' : 'bırakıldı')
   } else if (bilesen.tur === 'role') {
     aktif = relayCekti
-    durumMetni = relayCekti ? 'ÇEKTİ · kontak kapalı' : 'BIRAKTI · kontak açık'
+    durumMetni = relayCekti ? cevir('ÇEKTİ · kontak kapalı') : cevir('BIRAKTI · kontak açık')
   } else if (bilesen.tur === 'buzzer') {
     aktif = buzzerCalıyor
     durumMetni = buzzerCalıyor
-      ? `Çalıyor${buzzerDurumu?.frekans ? ` · ${buzzerDurumu.frekans} Hz` : ''}`
-      : 'Sessiz'
+      ? `${cevir('Çalıyor')}${buzzerDurumu?.frekans ? ` · ${buzzerDurumu.frekans} Hz` : ''}`
+      : cevir('Sessiz')
   } else if (bilesen.tur === 'potansiyometre' || bilesen.tur === 'ldr') {
     durumMetni = `%${Math.round(deger)}`
   } else if (bilesen.tur === 'hc-sr04') {
     durumMetni = `${Math.round(deger)} cm`
   } else if (bilesen.tur === 'servo') {
     aktif = servoAcisi !== null && servoAcisi !== undefined
-    durumMetni = aktif ? `${servoAcisi}°` : 'sinyal yok'
+    durumMetni = aktif ? `${servoAcisi}°` : cevir('sinyal yok')
   } else if (bilesen.tur === 'rgb-led') {
     aktif = rgbAcik
-    durumMetni = rgbAcik ? rgbRenk : 'Sönük'
+    durumMetni = rgbAcik ? rgbRenk : cevir('Sönük')
   } else if (bilesen.tur === 'lcd16x2') {
-    durumMetni = lcdDurumu?.ekranAcik ? 'açık' : 'kapalı'
+    durumMetni = lcdDurumu?.ekranAcik ? cevir('açık') : cevir('kapalı')
   }
 
   const pinEtiketi =
@@ -514,7 +540,7 @@ function BilesenKarti({
       <g
         role={bilesen.tur === 'buton' ? 'button' : undefined}
         tabIndex={bilesen.tur === 'buton' ? 0 : undefined}
-        aria-label={bilesen.tur === 'buton' ? `${bilesen.etiket} · ${bilesen.pin} butonu; basılı tutmak için bas` : undefined}
+        aria-label={bilesen.tur === 'buton' ? cevir('{ad} · {pin} butonu; basılı tutmak için bas', { ad: bilesen.etiket, pin: bilesen.pin }) : undefined}
         aria-pressed={bilesen.tur === 'buton' ? basili : undefined}
         onPointerDown={butonBasla}
         onPointerUp={butonBirak}
@@ -624,7 +650,7 @@ function BilesenKarti({
             />
             {lcdDurumu?.ekranAcik === false && (
               <text x={w / 2} y={24 + (h - 32) / 2 + 3} textAnchor="middle" fill="#1f2937" fontSize={9} fontFamily="Inter, system-ui, sans-serif">
-                ekran kapalı
+                {cevir('ekran kapalı')}
               </text>
             )}
           </g>
@@ -669,12 +695,44 @@ function BilesenKarti({
           </>
         )}
 
+        {/* LED rengi */}
+        {bilesen.tur === 'led' &&
+          LED_RENK_SIRASI.map((renk, n) => {
+            const secili = (bilesen.renk ?? 'sari') === renk
+            const sec = (): void => onRenkDegistir(renk)
+            return (
+              <g
+                key={renk}
+                role="button"
+                tabIndex={0}
+                aria-label={`${LED_RENKLERI[renk].ad} LED`}
+                aria-pressed={secili}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  sec()
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault()
+                    sec()
+                  }
+                }}
+                className="cursor-pointer outline-none"
+              >
+                <title>{LED_RENKLERI[renk].ad}</title>
+                <circle cx={131 + n * 13} cy={60} r={6.5} fill="transparent" />
+                <circle cx={131 + n * 13} cy={60} r={4.5} fill={LED_RENKLERI[renk].hex} />
+                {secili && <circle cx={131 + n * 13} cy={60} r={6.2} fill="none" stroke="var(--text-primary)" strokeWidth={1.1} />}
+              </g>
+            )
+          })}
+
         {/* Buton davranışı (anlık / mandallı) */}
         {bilesen.tur === 'buton' && (
           <g
             role="button"
             tabIndex={0}
-            aria-label={`Buton davranışı: ${bilesen.davranis === 'mandalli' ? 'Mandallı' : 'Anlık'}; değiştirmek için tıkla`}
+            aria-label={cevir('Buton davranışı: {tur}; değiştirmek için tıkla', { tur: cevir(bilesen.davranis === 'mandalli' ? 'Mandallı' : 'Anlık') })}
             onClick={(e) => {
               e.stopPropagation()
               onDavranisDegistir()
@@ -710,7 +768,7 @@ function BilesenKarti({
           <g
             role="button"
             tabIndex={0}
-            aria-label={`Buton bağlantısı: ${bilesen.gerilim === 'vcc' ? 'VCC' : 'GND'}; değiştirmek için tıkla`}
+            aria-label={cevir('Buton bağlantısı: {uc}; değiştirmek için tıkla', { uc: bilesen.gerilim === 'vcc' ? 'VCC' : 'GND' })}
             onClick={(e) => {
               e.stopPropagation()
               onGerilimDegistir()
@@ -727,7 +785,7 @@ function BilesenKarti({
         {/* Kaldır düğmesi */}
         <g
           role="button"
-          aria-label={`${bilesen.etiket} bileşenini kaldır`}
+          aria-label={cevir('{ad} bileşenini kaldır', { ad: bilesen.etiket })}
           onClick={(e) => {
             e.stopPropagation()
             onSil()
@@ -769,8 +827,10 @@ function KartCizimi({
   onGerilimDegistir,
   onDavranisDegistir,
   onDegerDegistir,
-  onModelDegerDegistir
+  onModelDegerDegistir,
+  onRenkDegistir
 }: Props): ReactElement {
+  const t = useT()
   const baslangic = tanim.bilesenBaslangici
   const yukseklik = simulasyonYuksekligi(bilesenler.length, baslangic)
   const pinHaritasi = new Map(tanim.pinler.map((p) => [p.id, p]))
@@ -785,18 +845,30 @@ function KartCizimi({
     return null
   }
 
+  const guclar = bilesenler.flatMap((b, i) => {
+    const kutu = bilesenKartKutusu(i, baslangic)
+    return bilesenBeslemesi(b, tanim.tur).flatMap((guc) => {
+      const kablo = gucKabloYolu(guc, kartPinKonumlari(tanim, guc), kutu, board, baslangic, tanim.genislik)
+      return kablo ? [{ ...kablo, guc, anahtar: `${b.id}-${guc}`, kutu }] : []
+    })
+  })
+
   return (
     <svg
       viewBox={`0 0 ${tanim.genislik} ${yukseklik}`}
       className="h-auto w-full select-none overflow-visible"
       role="img"
-      aria-label={`${tanim.ad} etkileşimli kart simülasyonu`}
+      aria-label={t('{kart} etkileşimli kart simülasyonu', { kart: tanim.ad })}
     >
       {/* Kart gövdesi */}
       <KartGovdesi tanim={tanim} parlakliklar={parlakliklar} calisiyor={calisiyor} txAktif={txAktif} />
 
       {/* Kablolar (pinlerden bileşen kartlarına) */}
       <g fill="none">
+        {/* GND ve besleme önce çizilir; sinyal kabloları üstte kalır */}
+        {guclar.map((g) => (
+          <path key={g.anahtar} d={g.yol} stroke={GUC_RENGI[g.guc]} strokeWidth={1.4} strokeLinecap="round" opacity={0.6} />
+        ))}
         {bilesenler.flatMap((b, i) => {
           const kutu = bilesenKartKutusu(i, baslangic)
           const harita = bilesenPinHaritasi(b)
@@ -818,7 +890,7 @@ function KartCizimi({
             return (
               <path
                 key={`kablo-${b.id}-${rol.rol}`}
-                d={kartKabloYolu(tanim.tur, pin, kutu, board, i + rolSirasi)}
+                d={kartKabloYolu(tanim.tur, pin, kutu, board, i + rolSirasi, rolSirasi, baslangic, tanim.genislik)}
                 stroke={kabloRengi(b, rol.rol)}
                 strokeWidth={etkin ? 2.8 : 1.8}
                 strokeLinecap="round"
@@ -844,7 +916,7 @@ function KartCizimi({
               key={pin.id}
               role="button"
               tabIndex={0}
-              aria-label={`${pin.etiket} pini${kullanildi ? ', kodda kullanılıyor' : ''}${bagli ? ', bileşen bağlı' : ''}`}
+              aria-label={`${cevir('{pin} pini', { pin: pin.etiket })}${kullanildi ? cevir(', kodda kullanılıyor') : ''}${bagli ? cevir(', bileşen bağlı') : ''}`}
               aria-pressed={secili}
               onClick={() => onPinSec(pin.id)}
               onKeyDown={(e) => {
@@ -885,7 +957,7 @@ function KartCizimi({
       {bilesenler.length === 0 && (
         <g>
           <text x={210} y={baslangic + 8} textAnchor="middle" fontSize={11} fill="var(--text-muted)" fontFamily="Inter, system-ui, sans-serif">
-            {tanim.motor === 'avr' ? 'Bir pin seçip bileşen ekleyin.' : 'Bir pin seçip bileşen ekleyin.'}
+            {t('Bir pin seçip bileşen ekleyin.')}
           </text>
         </g>
       )}
@@ -908,8 +980,31 @@ function KartCizimi({
           onDavranisDegistir={() => onDavranisDegistir(b.id)}
           onDegerDegistir={(deger) => onDegerDegistir(b.id, deger)}
           onModelDegerDegistir={(anahtar, deger) => onModelDegerDegistir(b.id, anahtar, deger)}
+          onRenkDegistir={(renk) => onRenkDegistir(b.id, renk)}
         />
       ))}
+
+      {/* Kablo uçları: karttaki güç pini ve bileşenin üstündeki girişler */}
+      <g className="pointer-events-none">
+        {guclar.map((g) => (
+          <g key={g.anahtar} fill={GUC_RENGI[g.guc]}>
+            <circle cx={g.pin.x} cy={g.pin.y} r={2.6} />
+            <circle cx={g.kutu.x + gucUcuX(g.guc, g.kutu.w)} cy={g.kutu.y} r={2.6} />
+            <text x={g.kutu.x + gucUcuX(g.guc, g.kutu.w) + 4} y={g.kutu.y - 2} fontSize={6.5} fontWeight={700} fontFamily="ui-monospace, monospace">
+              {g.guc}
+            </text>
+          </g>
+        ))}
+        {bilesenler.flatMap((b, i) => {
+          const kutu = bilesenKartKutusu(i, baslangic)
+          const harita = bilesenPinHaritasi(b)
+          return BILESEN_TANIMLARI[b.tur].pinRolleri.map((rol, rolSirasi) =>
+            harita[rol.rol] && pinHaritasi.has(harita[rol.rol]) ? (
+              <circle key={`uc-${b.id}-${rol.rol}`} cx={kutu.x + sinyalUcuX(rolSirasi)} cy={kutu.y} r={2.6} fill={kabloRengi(b, rol.rol)} />
+            ) : null
+          )
+        })}
+      </g>
     </svg>
   )
 }

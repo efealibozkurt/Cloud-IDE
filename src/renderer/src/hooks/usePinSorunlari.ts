@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { pinleriDenetle, pinOzetiCikar, type PinKaynakDosya, type PinOzeti, type PinSorunu } from '@shared/pinCheck'
+import { cppKarsiligi } from '@shared/turkceKod'
 import { useAppState } from '../state/AppStateContext'
 import { ayniDosyaMi } from '../utils/paths'
 
@@ -50,7 +51,7 @@ export function usePinSorunlari(): PinDenetimSonucu {
           if (!KAYNAK_TURLERI.has(f.kind)) continue
           const acik = tabs.find((t) => ayniDosyaMi(t.path, f.path))
           try {
-            dosyalar.push({ dosya: f.path, icerik: acik ? acik.content : await window.api.sketch.readFile(f.path) })
+            dosyalar.push({ dosya: f.path, icerik: cppKarsiligi(acik ? acik.content : await window.api.sketch.readFile(f.path)) })
           } catch {
             // okunamayan dosya denetime katılmaz
           }

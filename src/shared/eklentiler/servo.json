@@ -1,0 +1,33 @@
+{
+  "cloudidePaketi": 1,
+  "id": "servo",
+  "ad": "Servo motor",
+  "aciklama": "Servo motoru istenen açıya döndürür.",
+  "renk": "#a8578c",
+  "simge": "motor",
+  "kutuphane": { "ad": "Servo", "basliklar": ["Servo.h"] },
+  "kartaOzel": { "esp32": { "ad": "ESP32Servo", "basliklar": ["ESP32Servo.h"] } },
+  "sinif": "Servo",
+  "tur": "ServoMotor",
+  "nesneler": ["servo1", "servo2", "servo3", "servo4"],
+  "komutlar": [
+    {
+      "ad": "bağla",
+      "blok": "{nesne} pin {pin} üzerine bağlı",
+      "girdiler": [{ "ad": "pin", "tur": "sayı", "varsayilan": 9 }],
+      "cagrilar": [["attach", "pin"]]
+    },
+    {
+      "ad": "açıYap",
+      "blok": "{nesne} açısını {derece} derece yap",
+      "girdiler": [{ "ad": "derece", "tur": "sayı", "varsayilan": 90 }],
+      "cagrilar": [["write", "derece"]]
+    },
+    {
+      "ad": "açıOku",
+      "blok": "{nesne} açısı",
+      "dondurur": "sayı",
+      "cagrilar": [["read"]]
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "cloudidePaketi": 1,
+  "id": "neopixel",
+  "ad": "Renkli LED şeridi (NeoPixel)",
+  "aciklama": "WS2812 LED şeridinde ya da halkasında her ışığın rengini ayrı ayrı ayarlar. İlk ışığın sırası 0’dır.",
+  "renk": "#b4632f",
+  "simge": "isik",
+  "kutuphane": {
+    "ad": "Adafruit NeoPixel",
+    "basliklar": ["Adafruit_NeoPixel.h"]
+  },
+  "sinif": "Adafruit_NeoPixel",
+  "tur": "IsikSeridi",
+  "nesneler": ["serit"],
+  "kurucu": ["8", "6", "NEO_GRB"],
+  "komutlar": [
+    {
+      "ad": "bağla",
+      "blok": "şerit: {adet} ışık, pin {pin} üzerinde",
+      "girdiler": [
+        {
+          "ad": "adet",
+          "tur": "sayı",
+          "varsayilan": 8
+        },
+        {
+          "ad": "pin",
+          "tur": "sayı",
+          "varsayilan": 6
+        }
+      ],
+      "baslatir": true,
+      "cagrilar": [
+        ["setPin", "pin"],
+        ["updateLength", "adet"],
+        ["begin"],
+        ["setBrightness", "50"],
+        ["show"]
+      ]
+    },
+    {
+      "ad": "başlat",
+      "blok": "şeridi başlat",
+      "otomatik": true,
+      "cagrilar": [
+        ["begin"],
+        ["setBrightness", "50"],
+        ["show"]
+      ]
+    },
+    {
+      "ad": "renkVer",
+      "blok": "{sira}. ışığı boya: kırmızı {kirmizi} yeşil {yesil} mavi {mavi}",
+      "girdiler": [
+        {
+          "ad": "sira",
+          "tur": "sayı",
+          "varsayilan": 0
+        },
+        {
+          "ad": "kirmizi",
+          "tur": "sayı",
+          "varsayilan": 255
+        },
+        {
+          "ad": "yesil",
+          "tur": "sayı",
+          "varsayilan": 0
+        },
+        {
+          "ad": "mavi",
+          "tur": "sayı",
+          "varsayilan": 0
+        }
+      ],
+      "cagrilar": [
+        ["setPixelColor", "sira", "kirmizi", "yesil", "mavi"],
+        ["show"]
+      ]
+    },
+    {
+      "ad": "parlaklık",
+      "blok": "şerit parlaklığı {deger}",
+      "girdiler": [
+        {
+          "ad": "deger",
+          "tur": "sayı",
+          "varsayilan": 50
+        }
+      ],
+      "cagrilar": [
+        ["setBrightness", "deger"],
+        ["show"]
+      ]
+    },
+    {
+      "ad": "söndür",
+      "blok": "şeridi söndür",
+      "cagrilar": [
+        ["clear"],
+        ["show"]
+      ]
+    }
+  ]
+}

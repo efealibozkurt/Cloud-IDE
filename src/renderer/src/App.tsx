@@ -1,3 +1,5 @@
+import { yeniProjeSor } from './utils/yeniProje'
+import YeniProjePenceresi from './components/sketch/YeniProjePenceresi'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { DEFAULT_EDITOR_THEME } from '@shared/types'
 import { kartSimulasyonuTanimla } from '@shared/kartSimulasyonu'
@@ -65,7 +67,6 @@ function AppShell(): ReactElement {
     saveTab,
     compileActive,
     uploadActive,
-    newSketch,
     openSketchDialog,
     openInNewWindow,
     closeTab,
@@ -97,10 +98,13 @@ function AppShell(): ReactElement {
 
   // Editör teması değiştiğinde tüm IDE kabuğunun CSS değişkenlerini eşzamanlı güncelle
   const editorTheme = state.settings?.editorTheme ?? DEFAULT_EDITOR_THEME
+  const ayarlarYuklendi = Boolean(state.settings)
   useEffect(() => {
+    // Ayarlar gelmeden varsayılan temayı dayatma: main.tsx son temayı zaten uyguladı
+    if (!ayarlarYuklendi) return
     uiTemasiniUygula(editorTheme, !ilkTemaRef.current)
     ilkTemaRef.current = false
-  }, [editorTheme])
+  }, [editorTheme, ayarlarYuklendi])
 
   const [seriKonum, setSeriKonum] = useState<SeriKonum>(kayitliSeriKonumu)
   const [sagSeriAcik, setSagSeriAcik] = useState(false)
@@ -278,7 +282,7 @@ function AppShell(): ReactElement {
       } else if (tus === 'n') {
         e.preventDefault()
         if (e.shiftKey) void openInNewWindow()
-        else void newSketch()
+        else yeniProjeSor()
       } else if (tus === 'o') {
         e.preventDefault()
         void openSketchDialog()
@@ -293,7 +297,7 @@ function AppShell(): ReactElement {
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.sketch.activeTabPath, saveTab, compileActive, uploadActive, newSketch, openSketchDialog, closeTab])
+  }, [state.sketch.activeTabPath, saveTab, compileActive, uploadActive, openSketchDialog, closeTab])
 
   useEffect(() => {
     return window.api.window.onCloseRequested(() => {
@@ -334,7 +338,11 @@ function AppShell(): ReactElement {
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex min-h-0 flex-1">
               <Sidebar activeTab={sidebarTab} onTabChange={setSidebarTab} forceOpenSignal={sidebarAcikIstek} />
-              <EditorArea onOpenTemplates={() => setTemplatesOpen(true)} onOpenCommandPalette={() => setPaletteOpen(true)} />
+              <EditorArea
+                onOpenTemplates={() => setTemplatesOpen(true)}
+                onOpenLessons={() => openSidebarTab('dersler')}
+                onOpenCommandPalette={() => setPaletteOpen(true)}
+              />
             </div>
 
             {bottomPanelOpen && (
@@ -373,6 +381,7 @@ function AppShell(): ReactElement {
           onOpenBottomTab={openBottomTab}
           onToggleSerial={toggleSerialMonitor}
           onOpenCommandPalette={() => setPaletteOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
 
         {paletteOpen && (
@@ -396,6 +405,7 @@ function AppShell(): ReactElement {
         )}
         {templatesOpen && <SablonSihirbazi onKapat={() => setTemplatesOpen(false)} />}
         <AraclarKatmani />
+        <YeniProjePenceresi />
         {bellekOpen && <BellekHaritasiModal onClose={() => setBellekOpen(false)} />}
         {modulOpen && <ModulEkleModal kullanilanPinler={[]} onClose={() => setModulOpen(false)} />}
         {otaOpen && (

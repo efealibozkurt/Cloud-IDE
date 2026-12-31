@@ -2,6 +2,10 @@ import { readdir, readFile } from 'fs/promises'
 import { basename, dirname, join, relative, resolve } from 'path'
 import { fqbnSecenekleriniAyir, fqbnSecenekleriyle, temelFqbn } from '@shared/boardFqbn'
 import { BAGLANTI_DOSYA_ADI, baglantiKilavuzuDogrula } from '@shared/baglantiKilavuzu'
+import { BLOK_TARIFI_KILAVUZU, tariftenBloklar } from '@shared/blokTarifi'
+import { blokDosyasiOku, blokDosyasiYaz } from '@shared/bloktanKod'
+import { pinleriAdlandir } from '@shared/kartPinAdlari'
+import { eklentiBasligi, eklentiDosyaAdi, EKLENTI_ISARETI, gecerliEklentiler, HAZIR_EKLENTILER, type Eklenti } from '@shared/eklenti'
 import { otaHedefDogrula, varsayilanOtaPortu } from '@shared/otaTespit'
 import { pinleriDenetle, pinOzetiCikar, type PinKaynakDosya } from '@shared/pinCheck'
 import { BOOTLOADER_DESENI, seriCiktiAnalizEt } from '@shared/seriTeshis'
@@ -101,6 +105,20 @@ export const TOOL_DEFS: ToolDef[] = [
         group: { type: 'string', description: 'Opsiyonel proje grubu klasörü adı (örn. "RF_Projesi")' }
       },
       required: ['name']
+    }
+  },
+  {
+    name: 'write_blocks',
+    description:
+      'Bir sketch\'in ana .ino dosyasını BLOK PROGRAMI olarak yazar; kullanıcı blokları editörde görür. Programın tamamını ver (öncekinin yerine geçer). Yeni proje için önce create_sketch, sonra bu araç. Sensör, ekran ve motor eklenti bloklarıyla yapılır (liste sistem talimatında); Wi-Fi ve fonksiyon bloklarla yapılamaz.\n' +
+      BLOK_TARIFI_KILAVUZU,
+    parameters: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Ana dosya: "Ad/Ad.ino"' },
+        content: { type: 'string', description: 'Blok tarifi (JSON metni)' }
+      },
+      required: ['path', 'content']
     }
   },
   {
@@ -361,6 +379,7 @@ export const TEXT_MODE_TOOL_NAMES = [
   'edit_file',
   'write_file',
   'create_sketch',
+  'write_blocks',
   'compile',
   'search_docs',
   'search_libraries',
@@ -408,6 +427,12 @@ export interface ToolContext {
   ) => Promise<ApprovalResult>
   /** Araç sonuçlarının modele dönecek azami karakter sayısı */
   maksSonucKarakter: number
+  /** Kullanıcı açık projeyi bloklarla görüyorsa ana `.ino` yolu: asistan yazılı kod yazamaz */
+  blokHedefi?: string
+  /** Seçili kart; Deneyap'ta bloklardaki pin numaraları adlara çevrilir */
+  kartFqbn?: string
+  /** write_blocks'un tanıdığı eklentiler */
+  eklentiler?: readonly Eklenti[]
   /** Başarılı derlemeyi sürüm geçmişine işler (varsa) */
   derlemeyiKaydet?: (klasor: string, fqbn: string, sonuc: CompileResult) => Promise<void>
   durum: {
@@ -491,6 +516,8 @@ export async function aracCalistir(ctx: ToolContext, ad: string, args: Record<st
         return await writeFileTool(ctx, args)
       case 'create_sketch':
         return await createSketch(ctx, args)
+      case 'write_blocks':
+        return await writeBlocks(ctx, args)
       case 'delete_file':
         return await deleteFile(ctx, args)
       case 'rename_file':
@@ -671,6 +698,13 @@ async function searchCode(ctx: ToolContext, a: Record<string, unknown>): Promise
   }
 }
 
+const BLOK_REDDI =
+  'Kullanıcı bu projeyi bloklarla kullanıyor; yazılı kod yazılmaz. write_blocks ile programın tamamını blok olarak ver (sensör, ekran ve motor için eklenti blokları var). Bloklarla yapılamıyorsa kod yazma: kullanıcıya bunu söyle ve isterse editörün üstündeki "Yazılı" düğmesine geçip yeniden istemesini belirt.'
+
+function blokProjesiniKoru(ctx: ToolContext, yol: string): void {
+  if (ctx.blokHedefi && resolve(yol).toLowerCase() === resolve(ctx.blokHedefi).toLowerCase()) throw new Error(BLOK_REDDI)
+}
+
 // ── edit_file ──
 
 function bosluksuzEsle(satirlar: string[], aranan: string[]): number[] {
@@ -695,6 +729,7 @@ async function editFile(ctx: ToolContext, a: Record<string, unknown>): Promise<T
   const yol = ctx.ws.yolCoz(str(a.path))
   const eski = str(a.old_text)
   const yeni = str(a.new_text)
+  blokProjesiniKoru(ctx, yol)
   if (!eski) throw new Error('old_text boş olamaz; yeni dosya/tam yazım için write_file kullan.')
   const ham = await ctx.ws.oku(yol)
   const crlf = ham.includes('\r\n')
@@ -767,6 +802,7 @@ async function editFile(ctx: ToolContext, a: Record<string, unknown>): Promise<T
 async function writeFileTool(ctx: ToolContext, a: Record<string, unknown>): Promise<ToolOutcome> {
   const yol = ctx.ws.yolCoz(str(a.path))
   const icerik = str(a.content)
+  blokProjesiniKoru(ctx, yol)
   if (!icerik.trim()) throw new Error('content boş olamaz')
   const klasor = dirname(yol)
   if (ctx.ws.kaynakDosyaMi(yol) && !ctx.ws.sketchMi(klasor)) {
@@ -814,11 +850,61 @@ async function writeFileTool(ctx: ToolContext, a: Record<string, unknown>): Prom
   }
 }
 
+// ── write_blocks ──
+
+async function writeBlocks(ctx: ToolContext, a: Record<string, unknown>): Promise<ToolOutcome> {
+  const yol = ctx.ws.yolCoz(str(a.path))
+  const klasor = dirname(yol)
+  if (basename(yol).toLowerCase() !== `${basename(klasor)}.ino`.toLowerCase() || !ctx.ws.sketchMi(klasor)) {
+    throw new Error('path var olan bir sketch\'in ana dosyası olmalı ("Ad/Ad.ino"). Yeni proje için önce create_sketch çağır.')
+  }
+  let tarif: unknown = a.content
+  if (typeof tarif !== 'object') {
+    try {
+      tarif = JSON.parse(str(tarif))
+    } catch (e) {
+      throw new Error(`content geçerli JSON değil: ${(e as Error).message}`)
+    }
+  }
+  const mevcut = await ctx.ws.oku(yol)
+  // Projenin kendi eklenti tanımı hazır olanın önüne geçer; editör de aynısını yapar
+  const projedekiler = gecerliEklentiler(blokDosyasiOku(mevcut)?.durum.eklentiler)
+  const eklentiler = [...projedekiler, ...(ctx.eklentiler ?? HAZIR_EKLENTILER).filter((e) => !projedekiler.some((p) => p.id === e.id))]
+  const durum = pinleriAdlandir(tariftenBloklar(tarif, eklentiler), ctx.kartFqbn)
+  const icerik = blokDosyasiYaz(durum)
+  const kodu = (s: string): string => blokDosyasiOku(s)?.kod ?? s
+  // Dosyanın tamamı gider: arayüz blok satırından blokların yazılarını çıkarıp kod yerine onu gösterir
+  const ret = await onayAl(ctx, 'yaz', 'write_blocks', `Bloklar yazılacak: ${dosyaGoreli(ctx.ws, yol)}`, {
+    filePath: yol,
+    before: mevcut,
+    after: icerik,
+    isNew: false
+  })
+  if (ret) return { ok: false, label: `Reddedildi: ${dosyaGoreli(ctx.ws, yol)}`, output: ret }
+  // Derleme, eklentilerin başlık dosyalarını sketch klasöründe arar
+  for (const eklenti of gecerliEklentiler(durum.eklentiler)) {
+    const baslik = join(klasor, eklentiDosyaAdi(eklenti.id))
+    const onceki = await ctx.ws.oku(baslik).catch(() => null)
+    const yeni = eklentiBasligi(eklenti)
+    if (onceki === yeni || (onceki !== null && !onceki.startsWith(EKLENTI_ISARETI))) continue
+    await ctx.ws.yaz(baslik, yeni)
+  }
+  await ctx.ws.yaz(yol, icerik)
+  ctx.durum.derlenmemis.add(klasor)
+  return {
+    ok: true,
+    label: `Bloklar kuruldu: ${dosyaGoreli(ctx.ws, yol)}`,
+    output: `OK: bloklar ${dosyaGoreli(ctx.ws, yol)} dosyasına yazıldı. Blokların ürettiği kod:\n${kodu(icerik)}`
+  }
+}
+
 // ── create_sketch ──
 
 async function createSketch(ctx: ToolContext, a: Record<string, unknown>): Promise<ToolOutcome> {
   const ad = sketchAdiTemizle(str(a.name))
   const grup = str(a.group).trim() || undefined
+  // Blokla çalışan kullanıcıya yazılı kodlu yeni proje açılması da aynı karışıklığı yaratır
+  if (ctx.blokHedefi && str(a.code).trim()) throw new Error(BLOK_REDDI)
   const ret = await onayAl(ctx, 'yaz', 'create_sketch', `Yeni sketch oluşturulacak: ${grup ? grup + '/' : ''}${ad}`)
   if (ret) return { ok: false, label: `Reddedildi: ${ad}`, output: ret }
   const kod = str(a.code)
@@ -1532,6 +1618,8 @@ export function aracEtiketi(ad: string, a: Record<string, unknown>): string {
       return `Yazılıyor: ${kisa}`
     case 'create_sketch':
       return `Sketch oluşturuluyor: ${str(a.name)}`
+    case 'write_blocks':
+      return `Bloklar kuruluyor: ${kisa}`
     case 'delete_file':
       return `Siliniyor: ${kisa}`
     case 'rename_file':

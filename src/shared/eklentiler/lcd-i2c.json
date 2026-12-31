@@ -1,0 +1,81 @@
+{
+  "cloudidePaketi": 1,
+  "id": "lcd_i2c",
+  "ad": "LCD ekran (I2C, 16x2)",
+  "aciklama": "I2C adaptörlü 16x2 karakter LCD ekrana yazı yazar (adres 0x27). Türkçe harfler görünmez.",
+  "renk": "#3f6f4a",
+  "simge": "ekran",
+  "kutuphane": {
+    "ad": "LiquidCrystal I2C",
+    "basliklar": ["Wire.h", "LiquidCrystal_I2C.h"]
+  },
+  "sinif": "LiquidCrystal_I2C",
+  "tur": "LcdEkran",
+  "nesneler": ["lcd"],
+  "kurucu": ["0x27", "16", "2"],
+  "komutlar": [
+    {
+      "ad": "başlat",
+      "blok": "LCD ekranı başlat",
+      "otomatik": true,
+      "cagrilar": [
+        ["init"],
+        ["backlight"]
+      ]
+    },
+    {
+      "ad": "yazdır",
+      "blok": "LCD’ye {deger} yaz",
+      "girdiler": [
+        {
+          "ad": "deger",
+          "tur": "herhangi",
+          "varsayilan": "Merhaba"
+        }
+      ],
+      "cagrilar": [
+        ["print", "deger"]
+      ]
+    },
+    {
+      "ad": "imleçKoy",
+      "blok": "LCD imleci: sütun {sutun} satır {satir}",
+      "girdiler": [
+        {
+          "ad": "sutun",
+          "tur": "sayı",
+          "varsayilan": 0
+        },
+        {
+          "ad": "satir",
+          "tur": "sayı",
+          "varsayilan": 1
+        }
+      ],
+      "cagrilar": [
+        ["setCursor", "sutun", "satir"]
+      ]
+    },
+    {
+      "ad": "temizle",
+      "blok": "LCD’yi temizle",
+      "cagrilar": [
+        ["clear"]
+      ]
+    },
+    {
+      "ad": "ışıkAç",
+      "blok": "LCD arka ışığını aç",
+      "cagrilar": [
+        ["backlight"]
+      ]
+    },
+    {
+      "ad": "ışıkKapat",
+      "blok": "LCD arka ışığını kapat",
+      "cagrilar": [
+        ["noBacklight"]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "cloudidePaketi": 1,
+  "id": "deneyap_role",
+  "ad": "Deneyap Röle",
+  "aciklama": "Deneyap Röle modülünü açıp kapatır. Deneyap ve ESP32 kartlarında çalışır; Arduino Uno’da derlenmez.",
+  "renk": "#356a9c",
+  "simge": "motor",
+  "kutuphane": {
+    "ad": "Deneyap Role",
+    "basliklar": ["Deneyap_Role.h"]
+  },
+  "sinif": "Relay",
+  "tur": "DeneyapRole",
+  "nesneler": ["röle"],
+  "komutlar": [
+    {
+      "ad": "başlat",
+      "blok": "röleyi başlat",
+      "otomatik": true,
+      "cagrilar": [
+        ["begin", "0x0C"]
+      ]
+    },
+    {
+      "ad": "aç",
+      "blok": "röleyi aç",
+      "cagrilar": [
+        ["RelayDrive", "1"]
+      ]
+    },
+    {
+      "ad": "kapat",
+      "blok": "röleyi kapat",
+      "cagrilar": [
+        ["RelayDrive", "0"]
+      ]
+    }
+  ]
+}

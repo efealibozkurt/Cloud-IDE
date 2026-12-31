@@ -103,7 +103,7 @@ function BoardPicker({ boards, value, disabled, onChange }: BoardPickerProps): R
         aria-haspopup="listbox"
         aria-expanded={acik}
         title={secili ? `${secili.name} (${secili.fqbn})` : t('Kart seçici')}
-        className="flex h-[28px] w-full max-w-[200px] items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-[5px] pl-1 pr-2 text-[12px] font-medium text-ink transition-colors duration-150 hover:enabled:bg-hover disabled:cursor-not-allowed disabled:text-ink-muted"
+        className="flex h-[28px] w-full max-w-[250px] items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-[5px] pl-1 pr-2 text-[12px] font-medium text-ink transition-colors duration-150 hover:enabled:bg-hover disabled:cursor-not-allowed disabled:text-ink-muted"
       >
         <BoardThumb src={kartGorseli(secili)} renk={kartRengi(secili)} genislik={30} />
         <span className="truncate">{secili ? secili.name : t('Kart seçilmedi')}</span>
@@ -159,7 +159,7 @@ function BoardPicker({ boards, value, disabled, onChange }: BoardPickerProps): R
                       onMouseMove={() => setAktifIndeks(i)}
                       className={cn(
                         'flex w-full items-center gap-3 rounded-control px-2.5 py-1.5 text-left transition-colors',
-                        aktif ? 'bg-accent-soft' : 'hover:bg-hover'
+                        aktif ? 'secili-satir' : 'hover:bg-hover'
                       )}
                     >
                       <BoardThumb src={kartGorseli(b)} renk={kartRengi(b)} genislik={42} alt={b.name} />

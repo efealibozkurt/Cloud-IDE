@@ -708,6 +708,12 @@ export interface AppSettings {
   historyMaxAuto?: number
   /** Yeni sürüm olup olmadığını arka planda denetle (varsayılan: açık) */
   autoUpdateCheck?: boolean
+  /** Sade arayüz, Cloud AI kapalı, yeni sketch'ler Türkçe (varsayılan: kapalı) */
+  arayuzModu?: 'basit' | 'gelismis'
+  /** Yeni sketch'lerin dili: Türkçe ya da Arduino C++ */
+  kodDili?: 'turkce' | 'cpp'
+  /** Gelişmiş modda "yeni proje" ne açsın: pencereyle sorsun ya da hep aynı türü açsın */
+  yeniProjeTuru?: 'sor' | 'blok' | 'yazi'
   /** Kart başına seçili seçenekler: temel FQBN → { seçenek: değer } */
   boardOptions?: Record<string, Record<string, string>>
   /** Sketch klasörü başına hatırlanan kart ve port (bkz. sketchHedefi.ts) */
@@ -779,8 +785,8 @@ export interface ArduinoCliAPI {
   uninstallLibrary: (name: string) => Promise<void>
   listExamples: () => Promise<ExampleGroup[]>
   compile: (sketchPath: string, fqbn: string, operationId: string) => Promise<CompileResult>
-  /** Kart simülasyonu için derler ve Intel HEX içeriğini döner */
-  compileHex: (sketchPath: string, fqbn: string, operationId: string) => Promise<SimulasyonDerlemeSonucu>
+  /** Kart simülasyonu için derler ve Intel HEX içeriğini döner; `izliKod` verilirse ana .ino onun yerine derlenir */
+  compileHex: (sketchPath: string, fqbn: string, operationId: string, izliKod?: string) => Promise<SimulasyonDerlemeSonucu>
   upload: (sketchPath: string, fqbn: string, port: string, operationId: string) => Promise<UploadResult>
   cancelOperation: (operationId: string) => Promise<boolean>
   onOperationEvent: (listener: (event: ArduinoOperationEvent) => void) => () => void
@@ -789,7 +795,8 @@ export interface ArduinoCliAPI {
 
 export interface SketchAPI {
   /** İsim verilmezse Arduino IDE geleneğine uygun otomatik bir isim üretilir (sketch_20260802a gibi) */
-  createNew: (name?: string) => Promise<SketchInfo>
+  /** `ingilizce`: hazır iskeletin yorumları İngilizce yazılır */
+  createNew: (name?: string, ingilizce?: boolean) => Promise<SketchInfo>
   /** Verilen kodla yeni proje oluşturur; ad çakışırsa _2, _3… eklenir */
   createFromTemplate: (name: string, code: string) => Promise<SketchInfo>
   /** Mevcut sketch'in yanında bağımsız bir kardeş sketch (ayrı klasör + .ino) oluşturur */
@@ -1056,6 +1063,11 @@ export interface AgentRunParams {
     sketchPaths: string[]
     activeFilePath?: string
     selection?: { filePath: string; startLine: number; endLine: number; text: string }
+    /** Açık blok projesi "Yazılı" görünümde: asistan blok değil yazılı kod yazar */
+    yaziGorunumu?: boolean
+    /** Blok menüsüne eklenen eklentiler ve dosyadan yüklenen tanımlar (ana süreç yeniden denetler) */
+    eklenenEklentiler?: string[]
+    eklentiler?: unknown[]
   }
   board?: { name?: string; fqbn?: string; platformName?: string; platformId?: string }
   port?: string | null

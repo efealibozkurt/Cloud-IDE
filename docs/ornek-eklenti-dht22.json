@@ -1,0 +1,19 @@
+{
+  "cloudidePaketi": 1,
+  "id": "dht22",
+  "ad": "DHT22 sıcaklık ve nem",
+  "aciklama": "DHT22 sensöründen sıcaklık ve nem okur. Bağlandığı pini “bağlı” bloğuyla seç.",
+  "renk": "#7a7f2e",
+  "simge": "sensor",
+  "kutuphane": { "ad": "DHT sensor library", "basliklar": ["DHT.h"] },
+  "sinif": "DHT",
+  "tur": "HassasIsiNemSensoru",
+  "nesneler": ["dht22"],
+  "kurucu": ["2", "DHT22"],
+  "komutlar": [
+    { "ad": "bağla", "blok": "DHT22 pin {pin} üzerine bağlı", "girdiler": [{ "ad": "pin", "tur": "sayı", "varsayilan": 2 }], "yenidenKur": ["pin", "DHT22"], "cagrilar": [["begin"]], "baslatir": true },
+    { "ad": "başlat", "blok": "DHT22 sensörünü başlat", "otomatik": true, "cagrilar": [["begin"]] },
+    { "ad": "sıcaklık", "blok": "DHT22 sıcaklığı (°C)", "dondurur": "ondalık", "cagrilar": [["readTemperature"]] },
+    { "ad": "nem", "blok": "DHT22 nemi (%)", "dondurur": "ondalık", "cagrilar": [["readHumidity"]] }
+  ]
+}

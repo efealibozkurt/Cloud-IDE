@@ -1,0 +1,11 @@
+Bu dosya Cloud IDE'ye "taşınabilir çalış" der: ayarlar, sohbetler ve kart paketleri "data" klasörüne,
+sketch'ler "Cloud_IDE_Sketches" klasörüne yazılır. Dosyayı silmeyin.
+
+Güncellemek için yeni zip'i bu klasörün üzerine açın; "data" ve "Cloud_IDE_Sketches" korunur.
+API anahtarları Windows kullanıcısına bağlı şifrelenir, başka bir bilgisayarda yeniden girilir.
+
+This file tells Cloud IDE to run in portable mode: settings, chats and board packages go to the "data" folder,
+sketches to "Cloud_IDE_Sketches". Do not delete it.
+
+To update, extract the new zip over this folder; "data" and "Cloud_IDE_Sketches" are kept.
+API keys are encrypted for the Windows user and must be entered again on another computer.

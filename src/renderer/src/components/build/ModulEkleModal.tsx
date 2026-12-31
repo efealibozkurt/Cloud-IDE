@@ -98,7 +98,7 @@ function ModulEkleModal({ kullanilanPinler, onClose, onEklendi }: ModulEkleModal
       const liste = await window.api.arduinoCli.listLibraries().catch(() => [])
       setKuruluKutuphaneler(new Set(liste.map((k) => k.name.trim().toLowerCase())))
       if (sonuc.modelKuruldu && sonuc.model) {
-        toastGoster(t('{lib} ve {model} simülatör modeli kuruldu', { lib: secili.kutuphane, model: sonuc.model.ad }), 'basari')
+        toastGoster(t('{lib} ve {model} simülatör modeli kuruldu', { lib: secili.kutuphane, model: t(sonuc.model.ad) }), 'basari')
       } else {
         toastGoster(t('{lib} kuruldu', { lib: secili.kutuphane }), 'basari')
       }
@@ -222,7 +222,7 @@ function ModulEkleModal({ kullanilanPinler, onClose, onEklendi }: ModulEkleModal
                     onClick={() => setSeciliId(m.id)}
                     className={cn(
                       'flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition-colors',
-                      aktif ? 'bg-accent-soft text-ink' : 'text-ink-secondary hover:bg-hover hover:text-ink'
+                      aktif ? 'secili-satir' : 'text-ink-secondary hover:bg-hover hover:text-ink'
                     )}
                   >
                     <span className={cn('mt-0.5 shrink-0', aktif ? 'text-accent-text' : 'text-ink-muted')}>

@@ -77,6 +77,78 @@ export const YARDIM_KONULARI_EN: YardimKonusu[] = [
     )
   },
   {
+    id: 'blok',
+    baslik: 'Block coding',
+    ozet: 'Build programs by snapping blocks together',
+    anahtarlar: 'block blocks drag drop scratch mblock text view on board rgb led button deneyap esp32 blok',
+    icerik: () => (
+      <>
+        <Par>You can build a program without typing by dragging blocks and snapping them together. Blocks become Turkish code and upload the same way as typed code. Block labels are in Turkish.</Par>
+        <Adimlar>
+          <Adim no={1}>Choose <Ad>With blocks</Ad> in the <Ad>New project</Ad> window (<Tus>Ctrl</Tus>+<Tus>N</Tus>); a blinking example opens.</Adim>
+          <Adim no={2}>Drag blocks from the categories on the left into the run-once or repeat-forever block.</Adim>
+          <Adim no={3}>Select your board and press <Ad>Upload</Ad>.</Adim>
+        </Adimlar>
+        <Baslik>On screen</Baslik>
+        <Liste>
+          <Madde baslik="Code of the blocks">The panel on the right shows the written form. Each command has the colour of its block category. <Ad>Hide</Ad> closes it.</Madde>
+          <Madde baslik="Blocks / Text">The switch above the editor opens the same program in two views. If you edit the text, going back to blocks asks for confirmation and discards your manual edits.</Madde>
+          <Madde baslik="On board">With a Deneyap or ESP32 board selected, blocks for the built-in LED, RGB LED and button appear in their own category.</Madde>
+          <Madde baslik="Pin names">With Deneyap selected, pins use the names printed on the board (<Ad>D4</Ad>, <Ad>A0</Ad>).</Madde>
+          <Madde baslik="Running block">With Arduino Uno or Nano, start the board simulation to see which block is running.</Madde>
+          <Madde baslik="Cloud AI">In the block view the assistant arranges blocks instead of writing code.</Madde>
+        </Liste>
+        <Ipucu>Blocks for parts such as OLED screens, temperature sensors and servos come from plugins (see <Ad>Block plugins</Ad>).</Ipucu>
+      </>
+    )
+  },
+  {
+    id: 'turkce',
+    baslik: 'Turkish code and compiler',
+    ozet: 'Writing Arduino code with Turkish commands',
+    anahtarlar: 'turkish compiler code language c++ translation flag türkçe derleyici rgbYak butonBasılıMı',
+    icerik: () => (
+      <>
+        <Par>You write the commands in Turkish; right before compiling, each line is translated into Arduino C++. The same compiler is used, so the program runs at the same speed.</Par>
+        <Baslik>Turning it on</Baslik>
+        <Par>Choose <Ad>Turkish</Ad> under <Ad>Settings › General › Code language</Ad> (Basic mode with a Turkish interface uses it by default). It applies to new projects. When the open project is Turkish, a Turkish flag appears on the <Ad>Build</Ad> button.</Par>
+        <Baslik>Common commands</Baslik>
+        <Liste>
+          <Madde baslik="boş kurulum() / boş döngü()">setup() and loop().</Madde>
+          <Madde baslik="pinAyarla, dijitalYaz, dijitalOku">pinMode, digitalWrite, digitalRead with <Ad>ÇIKIŞ</Ad>, <Ad>GİRİŞ</Ad>, <Ad>YÜKSEK</Ad>, <Ad>DÜŞÜK</Ad>.</Madde>
+          <Madde baslik="bekle(1000)">delay(1000).</Madde>
+          <Madde baslik="eğer / değilse, için, sürece">if / else, for, while.</Madde>
+          <Madde baslik="Seri.başlat, Seri.satırYaz">Serial.begin, Serial.println.</Madde>
+          <Madde baslik="rgbYak(64, 0, 0), butonBasılıMı()">The RGB LED and button on Deneyap and ESP32 boards. No library needed; compiles only in Cloud IDE.</Madde>
+        </Liste>
+        <Baslik>C++ view</Baslik>
+        <Par><Ad>C++ equivalent</Ad> above the editor opens your code next to its translation and lists the words used in the program.</Par>
+        <Ipucu>Every Arduino library works with its own names; unknown words are left as they are. Error line numbers match your lines.</Ipucu>
+      </>
+    )
+  },
+  {
+    id: 'eklenti',
+    baslik: 'Block plugins',
+    ozet: 'Add screen, sensor and motor blocks',
+    anahtarlar: 'plugin extension block library oled lcd dht11 servo neopixel distance deneyap json load file verified eklenti',
+    icerik: () => (
+      <>
+        <Par>A plugin turns an Arduino library into Turkish blocks and commands. You find them in the <Ad>Plugins</Ad> tab of the <Ad>Libraries</Ad> panel on the left.</Par>
+        <Adimlar>
+          <Adim no={1}>Open a block project.</Adim>
+          <Adim no={2}>Press <Ad>Add</Ad> on a plugin. If its library is missing, you are asked before it is installed.</Adim>
+          <Adim no={3}>The new blocks appear at the bottom of the block menu.</Adim>
+        </Adimlar>
+        <Liste>
+          <Madde baslik="Verified">Plugins that ship with Cloud IDE and have been checked.</Madde>
+          <Madde baslik="Unverified">Plugins from elsewhere. Basic mode does not install libraries for them.</Madde>
+          <Madde baslik="Load a plugin from a file">In Advanced mode, the button at the top of the panel loads your own <Ad>.json</Ad> recipe and shows what it adds before installing.</Madde>
+        </Liste>
+      </>
+    )
+  },
+  {
     id: 'notlar',
     baslik: 'Project notes',
     ozet: 'Wiring, parts list and to-dos',
@@ -373,7 +445,8 @@ export const YARDIM_KONULARI_EN: YardimKonusu[] = [
           <Madde baslik="Never without asking">An update is not downloaded or installed without your approval.</Madde>
           <Madde baslik="Privacy">Only version information is queried; no data about your projects or usage is sent.</Madde>
           <Madde baslik="Turning it off">You can turn off the background check in the Settings › Updates section or look manually with <Ad>Check now</Ad>.</Madde>
-          <Madde baslik="Portable version">It cannot update itself; the button takes you to the releases page, and you download the new file from there.</Madde>
+          <Madde baslik="Zip and portable versions">They cannot update themselves; the button takes you to the releases page, and you download the new file from there. For the zip version, extract the new zip over the same folder; <Ad>data</Ad> and <Ad>Cloud_IDE_Sketches</Ad> are kept.</Madde>
+          <Madde baslik="Data in the zip version">Settings, chats and board packages are stored in the app folder instead of on the computer. API keys are encrypted for the Windows user and must be entered again on another computer.</Madde>
         </Liste>
       </>
     )

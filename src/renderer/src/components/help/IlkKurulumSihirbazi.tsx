@@ -9,13 +9,28 @@ import BoardThumb from '../common/BoardThumb'
 import { BrandLogo } from '../common/BrandLogo'
 import { GIRDI_SINIFI, Kbd, SECICI_SINIFI, Tus } from '../common/Tus'
 import { Alert } from '../ui/Alert'
-import { useT } from '../../i18n'
+import { useI18n } from '../../i18n'
 import { cn } from '../../utils/cn'
 
 export const KURULUM_TAMAM_ANAHTARI = 'cloud_ide_kurulum_tamam'
 
 type YapayZekaModu = 'bulut' | 'yerel' | 'atla'
-const ADIMLAR = ['Kartınız', 'Yapay zekâ', 'Hazır'] as const
+const ADIMLAR = ['Kullanım', 'Kartınız', 'Yapay zekâ', 'Hazır'] as const
+
+const MODLAR = [
+  {
+    id: 'basit',
+    ad: 'Basit',
+    aciklama: 'Yeni başlıyorum',
+    maddeler: ['Türkçe kod ve blok kodlama', 'Hataların altında Türkçe açıklama', 'Daha az düğme ve seçenek']
+  },
+  {
+    id: 'gelismis',
+    ad: 'Gelişmiş',
+    aciklama: 'Arduino biliyorum',
+    maddeler: ['Arduino C++ (istenirse Türkçe kod)', 'OTA ve tüm araçlar', 'Hazır şablonlar']
+  }
+] as const
 
 const BULUT_SAGLAYICILAR = AI_PROVIDERS.filter((p) => !isLocalProvider(p.id))
 const YEREL_SAGLAYICILAR = AI_PROVIDERS.filter((p) => isLocalProvider(p.id))
@@ -28,9 +43,11 @@ interface Props {
 }
 
 function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactElement {
-  const t = useT()
-  const { state, selectFqbn, refreshPlatforms, setSelectedAiProvider, setSelectedAiModel, saveApiKey } = useAppState()
-  const [adim, setAdim] = useState(0)
+  const { t, dil } = useI18n()
+  const { state, setArayuzModu, selectFqbn, refreshPlatforms, setSelectedAiProvider, setSelectedAiModel, saveApiKey } = useAppState()
+  // Kart seçiciden gelindiyse kullanım adımı atlanır
+  const [adim, setAdim] = useState(ilkKart ? 1 : 0)
+  const [kullanim, setKullanim] = useState<'basit' | 'gelismis' | null>(ilkAcilis ? null : (state.settings?.arayuzModu ?? 'gelismis'))
   const canli = useRef(true)
 
   const [kuruluyor, setKuruluyor] = useState<string | null>(null)
@@ -215,7 +232,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
         <div className="flex shrink-0 items-center justify-between border-b border-hairline bg-chrome px-5 py-3.5">
           <div>
             <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-ink">{t('Cloud IDE’ye hoş geldiniz')}</h2>
-            <p className="mt-0.5 text-[11.5px] text-ink-muted">{t('İki kısa ayar: kartınız ve yapay zekâ. İstediğiniz adımı atlayabilirsiniz.')}</p>
+            <p className="mt-0.5 text-[11.5px] text-ink-muted">{t('Birkaç kısa ayar. İstediğiniz adımı atlayabilirsiniz.')}</p>
           </div>
           <button
             type="button"
@@ -251,6 +268,44 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-[12px] [overflow-wrap:anywhere]">
           {adim === 0 && (
+            <div>
+              <p className="text-[13.5px] font-semibold text-ink">{t('Nasıl kullanmak istersiniz?')}</p>
+              <p className="mt-1 leading-relaxed text-ink-secondary">
+                {t('Yapay zekâ asistanı iki modda da açıktır. Seçiminizi sonra Ayarlar › Genel’den değiştirebilirsiniz.')}
+              </p>
+              <div role="radiogroup" aria-label={t('Mod')} className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {MODLAR.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={kullanim === m.id}
+                    onClick={() => {
+                      setKullanim(m.id)
+                      setArayuzModu(m.id, m.id === 'basit' && dil === 'tr' ? 'turkce' : 'cpp')
+                    }}
+                    className={cn(
+                      'rounded-panel border p-3.5 text-left transition-[border-color,background-color]',
+                      kullanim === m.id ? 'secili-kart' : 'border-hairline bg-elevated hover:border-strong hover:bg-hover'
+                    )}
+                  >
+                    <span className="block text-[14px] font-semibold text-ink">{t(m.ad)}</span>
+                    <span className="block text-[11.5px] text-ink-muted">{t(m.aciklama)}</span>
+                    <ul className="mt-2.5 space-y-1.5 text-[11.5px] text-ink-secondary">
+                      {m.maddeler.map((madde) => (
+                        <li key={madde} className="flex items-start gap-1.5">
+                          <Check className="mt-0.5 h-3 w-3 shrink-0 text-ink-muted" strokeWidth={2.4} />
+                          {t(madde)}
+                        </li>
+                      ))}
+                    </ul>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {adim === 1 && (
             <div>
               <p className="text-[13.5px] font-semibold text-ink">{t('Hangi kartla çalışıyorsunuz?')}</p>
               <p className="mt-1 leading-relaxed text-ink-secondary">
@@ -294,7 +349,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
                         aria-pressed={aktif}
                         className={cn(
                           'flex w-full items-center gap-3 rounded-panel border px-2.5 py-2 text-left transition-[border-color,background-color] disabled:cursor-not-allowed',
-                          aktif ? 'border-accent bg-accent-soft' : 'border-hairline bg-elevated hover:border-strong hover:bg-hover',
+                          aktif ? 'secili-kart' : 'border-hairline bg-elevated hover:border-strong hover:bg-hover',
                           mesgul && !bu && 'opacity-50'
                         )}
                       >
@@ -333,7 +388,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
             </div>
           )}
 
-          {adim === 1 && (
+          {adim === 2 && (
             <div>
               <p className="text-[13.5px] font-semibold text-ink">{t('Yapay zekâ asistanını nasıl kullanmak istersiniz?')}</p>
               <p className="mt-1 leading-relaxed text-ink-secondary">
@@ -360,7 +415,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
                     disabled={deniyor}
                     className={cn(
                       'rounded-panel border px-3 py-2 text-left transition-[border-color,background-color]',
-                      mod === id ? 'border-accent bg-accent-soft' : 'border-hairline bg-elevated hover:border-strong hover:bg-hover'
+                      mod === id ? 'secili-kart' : 'border-hairline bg-elevated hover:border-strong hover:bg-hover'
                     )}
                   >
                     <span className="block text-[12.5px] font-medium text-ink">{t(baslik)}</span>
@@ -388,7 +443,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
                             }}
                             className={cn(
                               'flex items-center gap-2 rounded-control border px-2.5 py-1.5 text-left text-[12px] transition-colors',
-                              aktif ? 'border-accent bg-accent-soft font-medium text-ink' : 'border-hairline bg-elevated text-ink-secondary hover:border-strong'
+                              aktif ? 'secili-kart font-medium' : 'border-hairline bg-elevated text-ink-secondary hover:border-strong'
                             )}
                           >
                             <BrandLogo id={p.id} size={15} label={p.name} className="text-ink" />
@@ -493,7 +548,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
             </div>
           )}
 
-          {adim === 2 && (
+          {adim === 3 && (
             <div>
               <p className="text-[13.5px] font-semibold text-ink">{t('Hazırsınız')}</p>
               <ul className="mt-3 divide-y divide-hairline border-y border-hairline text-ink-secondary">
@@ -554,7 +609,7 @@ function IlkKurulumSihirbazi({ onBitti, ilkAcilis, ilkKart }: Props): ReactEleme
               </Tus>
             ) : (
               <Tus tur="birincil" onClick={() => setAdim((a) => a + 1)} disabled={mesgul}>
-                {(adim === 0 && !secilenKart) || (adim === 1 && !baglananSaglayici) ? t('Atla') : t('İleri')}
+                {(adim === 0 && !kullanim) || (adim === 1 && !secilenKart) || (adim === 2 && !baglananSaglayici) ? t('Atla') : t('İleri')}
               </Tus>
             )}
           </div>

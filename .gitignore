@@ -18,3 +18,10 @@ CONTEXT.md
 *.tsbuildinfo
 degerlendirme
 DESIGN.md
+
+# Yerel çalışma dosyaları: depoya ve pakete girmez
+.claude/
+.agy/
+tanitim/
+tasarim/
+ekran/

@@ -2,11 +2,28 @@ import { existsSync } from 'fs'
 import { cp, mkdir, readdir, readFile, rename, unlink, writeFile } from 'fs/promises'
 import { basename, dirname, extname, join } from 'path'
 import { SketchFile, SketchFileKind, SketchInfo } from '@shared/types'
+import { turkceIskelet } from '@shared/turkceKod'
+import { blokDosyasiOku } from '@shared/bloktanKod'
+import { EKLENTI_ISARETI, eklentiBasligi, eklentiDosyaAdi, gecerliEklentiler } from '@shared/eklenti'
 
 /** Sketch klasörlerinde tanınan kaynak dosya uzantıları */
 const GECERLI_UZANTILAR = new Set(['.ino', '.h', '.hpp', '.cpp', '.c'])
 /** Sketch'e eklenebilecek dosya türleri (.ino, .h, .hpp, .cpp, .c) */
 const EKLENEBILIR_UZANTILAR = new Set(['.ino', '.h', '.hpp', '.cpp', '.c'])
+
+/**
+ * Blok projesinin kullandığı eklentilerin başlık dosyalarını sketch klasörüne yazar. Tanımlar denetimden
+ * geçer; aynı adda kullanıcının kendi dosyası varsa (işaret satırı yoksa) dokunulmaz.
+ */
+async function eklentiBasliklariniYaz(klasor: string, icerik: string): Promise<void> {
+  for (const eklenti of gecerliEklentiler(blokDosyasiOku(icerik)?.durum.eklentiler)) {
+    const yol = join(klasor, eklentiDosyaAdi(eklenti.id))
+    const mevcut = await readFile(yol, 'utf8').catch(() => null)
+    const yeni = eklentiBasligi(eklenti)
+    if (mevcut === yeni || (mevcut !== null && !mevcut.startsWith(EKLENTI_ISARETI))) continue
+    await writeFile(yol, yeni, 'utf8')
+  }
+}
 /** Klasör/dosya adlarında izin verilmeyen karakterler (Windows dosya sistemi kısıtları) */
 const GECERSIZ_AD_DESENI = /[\\/:*?"<>|]/
 
@@ -45,8 +62,8 @@ function adDogrula(ad: string): string {
  * katmanında açılır, seçilen yol bu servise düz bir string olarak verilir.
  */
 export class SketchService {
-  /** Yeni bir sketch klasörü + aynı adda .ino dosyası (Türkçe yorumlu iskelet) oluşturur */
-  async createNew(parentDir: string, name: string): Promise<SketchInfo> {
+  /** Yeni bir sketch klasörü + aynı adda .ino dosyası (yorumlu iskelet, arayüz dilinde) oluşturur */
+  async createNew(parentDir: string, name: string, turkce = false, ingilizce = false): Promise<SketchInfo> {
     const guvenliAd = adDogrula(name)
     const klasorYolu = join(parentDir, guvenliAd)
     if (existsSync(klasorYolu)) {
@@ -67,7 +84,21 @@ void loop() {
 
 }
 `
-    await writeFile(join(klasorYolu, `${guvenliAd}.ino`), iskelet, 'utf8')
+    const enIskelet = `// ${guvenliAd}
+// Created by Cloud IDE.
+
+void setup() {
+  // Runs once when the board starts (reset or power-up).
+  Serial.begin(115200);
+}
+
+void loop() {
+  // Runs over and over while the board is on.
+
+}
+`
+    const govde = turkce ? turkceIskelet(guvenliAd) : ingilizce ? enIskelet : iskelet
+    await writeFile(join(klasorYolu, `${guvenliAd}.ino`), govde, 'utf8')
     return this.openSketch(klasorYolu)
   }
 
@@ -76,7 +107,7 @@ void loop() {
    * Çoklu kart/cihaz projelerinde (Alıcı/Verici vb.) her kodun derleme çakışması olmadan
    * ayrı sketch olarak derlenebilmesi için kritik önemdedir.
    */
-  async createSiblingSketch(baseFolderPath: string, sketchName: string, initialCode?: string): Promise<SketchInfo> {
+  async createSiblingSketch(baseFolderPath: string, sketchName: string, initialCode?: string, turkce = false): Promise<SketchInfo> {
     const parentDir = dirname(baseFolderPath)
     const hamAd = adDogrula(sketchName.replace(/\.ino$/i, ''))
     let sonAd = hamAd
@@ -103,7 +134,7 @@ void loop() {
 
 }
 `
-    const kod = initialCode && initialCode.trim() ? initialCode : varsayilanKod
+    const kod = initialCode && initialCode.trim() ? initialCode : turkce ? turkceIskelet(sonAd) : varsayilanKod
     await writeFile(join(hedefKlasorYolu, `${sonAd}.ino`), kod, 'utf8')
     return this.openSketch(hedefKlasorYolu)
   }
@@ -141,6 +172,7 @@ void loop() {
 
   async writeFile(filePath: string, content: string): Promise<void> {
     await writeFile(filePath, content, 'utf8')
+    if (filePath.toLowerCase().endsWith('.ino')) await eklentiBasliklariniYaz(dirname(filePath), content)
   }
 
   /** Sketch klasörüne yeni bir başlık/kaynak veya ikincil sketch dosyası ekler */

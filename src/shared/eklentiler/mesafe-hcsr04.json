@@ -1,0 +1,44 @@
+{
+  "cloudidePaketi": 1,
+  "id": "mesafe_hcsr04",
+  "ad": "Mesafe sensörü (HC-SR04)",
+  "aciklama": "Ses dalgasıyla önündeki cismin uzaklığını santimetre olarak ölçer. Bir şey görmezse 0 verir.",
+  "renk": "#2f7d6b",
+  "simge": "sensor",
+  "kutuphane": {
+    "ad": "NewPing",
+    "basliklar": ["NewPing.h"]
+  },
+  "sinif": "NewPing",
+  "tur": "MesafeSensoru",
+  "nesneler": ["mesafe1", "mesafe2"],
+  "kurucu": ["9", "10", "400"],
+  "komutlar": [
+    {
+      "ad": "bağla",
+      "blok": "{nesne} trig pini {trig}, echo pini {echo}",
+      "girdiler": [
+        {
+          "ad": "trig",
+          "tur": "sayı",
+          "varsayilan": 9
+        },
+        {
+          "ad": "echo",
+          "tur": "sayı",
+          "varsayilan": 10
+        }
+      ],
+      "yenidenKur": ["trig", "echo", "400"],
+      "cagrilar": []
+    },
+    {
+      "ad": "ölç",
+      "blok": "{nesne} uzaklığı (cm)",
+      "dondurur": "sayı",
+      "cagrilar": [
+        ["ping_cm"]
+      ]
+    }
+  ]
+}

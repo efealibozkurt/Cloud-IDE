@@ -4,7 +4,7 @@ import { SlidersHorizontal } from 'lucide-react'
 import type { BoardConfigOption } from '@shared/types'
 import { temelFqbn } from '@shared/boardFqbn'
 import { useAppState } from '../../state/AppStateContext'
-import { useT } from '../../i18n'
+import { cevir, useT } from '../../i18n'
 import { SECICI_SINIFI } from '../common/Tus'
 import { cn } from '../../utils/cn'
 
@@ -70,7 +70,7 @@ function KartAyarlari(): ReactElement | null {
         aria-label={t('Kart ayarları')}
         className={cn(
           'relative flex h-[28px] w-[28px] items-center justify-center rounded-[5px] transition-colors duration-150',
-          acik ? 'bg-accent-soft text-accent-text' : 'text-ink-muted hover:bg-hover hover:text-ink'
+          acik ? 'secili-dugme' : 'text-ink-muted hover:bg-hover hover:text-ink'
         )}
       >
         <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -112,7 +112,7 @@ function KartAyarlari(): ReactElement | null {
             <div className="max-h-[320px] space-y-3 overflow-y-auto px-4 py-3.5">
               {secenekler.map((o) => {
                 const deger = secili[o.option] ?? o.varsayilan
-                const ipucu = IPUCLARI[o.option.toLowerCase()]
+                const ipucu = (IPUCLARI[o.option.toLowerCase()] && cevir(IPUCLARI[o.option.toLowerCase()]))
                 return (
                   <label key={o.option} className="block text-[11.5px] font-medium text-ink-secondary">
                     {o.label}

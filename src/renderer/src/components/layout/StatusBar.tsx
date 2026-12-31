@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertTriangle, CheckCircle2, Cloud, Cpu, Loader2, Usb, XCircle, Circle, Search } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Cloud, Cpu, Loader2, Usb, XCircle, Circle, Search, GraduationCap } from 'lucide-react'
+import { useBasitMod } from '../../hooks/useBasitMod'
 import type { BuildSizeItem } from '@shared/types'
 import { surumAdiBul } from '@shared/surumAdlari'
 import { tumKartlariDuzlestir, useAppState } from '../../state/AppStateContext'
@@ -16,6 +17,7 @@ interface StatusBarProps {
   onOpenBottomTab: (tab: BottomPanelTab) => void
   onToggleSerial: () => void
   onOpenCommandPalette: () => void
+  onOpenSettings: () => void
 }
 
 function bayt(n: number): string {
@@ -45,8 +47,9 @@ function MiniBar({ ad, oge }: { ad: string; oge: BuildSizeItem }): ReactElement 
  * Zed IDE çizgisinde 24px alt durum çubuğu.
  * Üst çubuktaki çift BETA rozetini, hata/uyarı sayacını ve bellek özetini tek sakin şeritte toplar.
  */
-function StatusBar({ appVersion, onOpenBottomTab, onToggleSerial, onOpenCommandPalette }: StatusBarProps): ReactElement {
+function StatusBar({ appVersion, onOpenBottomTab, onToggleSerial, onOpenCommandPalette, onOpenSettings }: StatusBarProps): ReactElement {
   const t = useT()
+  const basit = useBasitMod()
   const { state } = useAppState()
   const pinSonuc = usePinSorunlari()
   const [yumurtaAcik, setYumurtaAcik] = useState(false)
@@ -157,6 +160,18 @@ function StatusBar({ appVersion, onOpenBottomTab, onToggleSerial, onOpenCommandP
         <div className="flex shrink-0 items-center gap-3">
           {state.build.boyut?.flash && <MiniBar ad="Flash" oge={state.build.boyut.flash} />}
           {state.build.boyut?.ram && <MiniBar ad="RAM" oge={state.build.boyut.ram} />}
+
+          {basit && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              title={t('Basit mod açık; Ayarlar’dan Gelişmiş moda geçilebilir')}
+              className="inline-flex items-center gap-1 rounded-[4px] px-1 py-0.5 transition-colors hover:bg-hover hover:text-ink"
+            >
+              <GraduationCap className="h-3 w-3" aria-hidden="true" />
+              <span className="whitespace-nowrap">{t('Basit mod')}</span>
+            </button>
+          )}
 
           <button
             type="button"

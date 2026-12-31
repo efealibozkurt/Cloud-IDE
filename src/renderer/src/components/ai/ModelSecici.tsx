@@ -107,7 +107,7 @@ function ModelSecici(p: Props): ReactElement {
         title={`${p.model || t('Model seçin')} · ${saglayiciAdi} · ${t(duzey.ad)}${p.anahtarVar ? '' : ` · ${t('anahtar yok')}`}`}
         className={cn(
           'relative flex h-7 items-center gap-1.5 rounded-control border pl-1.5 pr-1 transition-colors hover:bg-hover',
-          acik ? 'border-accent-border bg-accent-soft' : 'border-hairline bg-elevated'
+          acik ? 'secili-dugme' : 'border-hairline bg-elevated'
         )}
       >
         <BrandLogo id={marka.id} size={16} label={marka.ad} className="text-ink" />
@@ -209,7 +209,7 @@ function ModelSecici(p: Props): ReactElement {
                                     }}
                                     className={cn(
                                       'flex w-full items-center gap-2.5 rounded-control px-2 py-1.5 text-left transition-colors disabled:opacity-45',
-                                      secili ? 'bg-accent-soft font-medium text-ink' : 'hover:bg-hover hover:text-ink'
+                                      secili ? 'secili-satir font-medium' : 'hover:bg-hover hover:text-ink'
                                     )}
                                   >
                                     <BrandLogo id={aile.id} size={15} label={aile.ad} className="text-ink" />

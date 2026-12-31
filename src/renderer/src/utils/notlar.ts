@@ -3,6 +3,8 @@
  * Onay kutuları ön izlemede tıklanarak işaretlenir.
  */
 
+import { cevir } from '../i18n'
+
 export const NOTLAR_DOSYA_ADI = 'NOTLAR.md'
 
 export const NOTLAR_SABLONU = `# Proje notları
@@ -16,6 +18,9 @@ export const NOTLAR_SABLONU = `# Proje notları
 ## Yapılacaklar
 - [ ]
 `
+
+/** Yeni NOTLAR.md içeriği, arayüz diline göre */
+export const notlarSablonu = (): string => cevir(NOTLAR_SABLONU)
 
 export type NotSatiri =
   | { tur: 'baslik1' | 'baslik2'; metin: string }
@@ -83,13 +88,13 @@ export function koddanOzetBlogu(
   kart: string | null,
   tarih = new Date()
 ): string {
-  const satirlar = [`## Koddan çıkarıldı (${tarih.toLocaleDateString('tr-TR')})`]
-  if (kart) satirlar.push(`- Kart: ${kart}`)
-  if (kutuphaneler.length) satirlar.push(`- Kütüphaneler: ${kutuphaneler.join(', ')}`)
+  const satirlar = [cevir('## Koddan çıkarıldı ({tarih})', { tarih: tarih.toLocaleDateString(cevir('tr-TR')) })]
+  if (kart) satirlar.push(cevir('- Kart: {kart}', { kart }))
+  if (kutuphaneler.length) satirlar.push(cevir('- Kütüphaneler: {liste}', { liste: kutuphaneler.join(', ') }))
   if (pinler.length) {
-    satirlar.push('- Pinler:')
+    satirlar.push(cevir('- Pinler:'))
     for (const p of pinler) satirlar.push(`  - ${p.pin}: ${p.roller.join(', ')}`)
   }
-  if (satirlar.length === 1) satirlar.push('- Kodda sayıya çözülebilen pin ya da kütüphane bulunamadı.')
+  if (satirlar.length === 1) satirlar.push(cevir('- Kodda sayıya çözülebilen pin ya da kütüphane bulunamadı.'))
   return satirlar.join('\n')
 }

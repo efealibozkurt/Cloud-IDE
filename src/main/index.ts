@@ -41,6 +41,8 @@ import { skillsIpcKaydet } from './ipc/skillsIpc'
 import { CustomSkillService } from './services/CustomSkillService'
 import { SimulasyonModelService } from './services/SimulasyonModelService'
 import { simulasyonModelleriIpcKaydet } from './ipc/simulasyonModelleriIpc'
+import { tasinabilirKur, uzunYolUyarisi } from './services/tasinabilirKurulum'
+import { YolCevirici } from './utils/tasinabilir'
 
 logTamponuKur()
 
@@ -54,6 +56,9 @@ app.setName('Cloud IDE')
 if (process.platform === 'win32') {
   app.setAppUserModelId('com.efe.cloudide')
 }
+
+// Zip sürümü: veriler uygulama klasörüne. userData'yı okuyan her şeyden ÖNCE çalışmalı.
+const tasinabilirKok = tasinabilirKur()
 
 // Bazı Linux sürücülerinde/sanal makinelerde GPU hızlandırması boş pencereye yol açar.
 // `--disable-gpu` argümanı ya da CLOUD_IDE_GPU_KAPALI=1 ile yazılımsal çizime geçilir.
@@ -224,18 +229,20 @@ app.whenReady().then(async () => {
   // Web izinleri (kamera, mikrofon, konum, bildirim…) uygulama için gerekmez: hepsi reddedilir
   session.defaultSession.setPermissionRequestHandler((_wc, _izin, geri) => geri(false))
 
-  const settingsService = new SettingsService()
+  const yollar = new YolCevirici(tasinabilirKok)
+  const belgelerDizini = tasinabilirKok ?? app.getPath('documents')
+  const settingsService = new SettingsService(yollar)
   const simulasyonModelService = new SimulasyonModelService(app.getPath('userData'))
   pencereTemasiniUygula(settingsService.get('editorTheme'))
   const secretsService = new SecretsService()
   const customSkillService = new CustomSkillService(app.getPath('userData'))
-  const arduinoCliService = new ArduinoCliService(app.getPath('userData'), settingsService)
+  const arduinoCliService = new ArduinoCliService(app.getPath('userData'), settingsService, Boolean(tasinabilirKok))
   const kutuphaneSembolServisi = new KutuphaneSembolServisi(arduinoCliService)
   const ragService = new RagService(arduinoCliService)
   ragService.setCustomSkillProvider(() => customSkillService.list())
   const boardSkillEngine = new BoardSkillEngine(arduinoCliService, ragService, customSkillService, app.getPath('userData'))
   const compactionService = new ChatCompactionService(secretsService, settingsService)
-  const chatService = new ChatService(app.getPath('userData'))
+  const chatService = new ChatService(app.getPath('userData'), yollar)
   const sketchService = new SketchService()
   const historyService = new HistoryService()
   const serialService = new SerialService()
@@ -250,7 +257,7 @@ app.whenReady().then(async () => {
     sketchService,
     serial: serialService,
     ota: otaService,
-    sketchbookDir: varsayilanSketchbookDizini(app.getPath('documents')),
+    sketchbookDir: varsayilanSketchbookDizini(belgelerDizini),
     userDataDir: app.getPath('userData'),
     history: historyService,
     kutuphaneSembolleri: kutuphaneSembolServisi
@@ -274,16 +281,16 @@ app.whenReady().then(async () => {
     kutuphaneSembolleri: kutuphaneSembolServisi,
     kimlikGetir: (b) => boardSkillEngine.getBoardIdentityData(b)
   })
-  sketchIpcKaydet(mainWindow, app.getPath('documents'), sketchService, settingsService)
+  sketchIpcKaydet(mainWindow, belgelerDizini, sketchService, settingsService)
   serialIpcKaydet(mainWindow, serialService, deviceLock)
   otaIpcKaydet(mainWindow, otaService, secretsService)
   settingsIpcKaydet(settingsService, secretsService)
   tanilamaIpcKaydet(new TanilamaService(arduinoCliService))
-  egitimIpcKaydet(chatService, varsayilanSketchbookDizini(app.getPath('documents')))
-  const updateService = new UpdateService(settingsService)
+  egitimIpcKaydet(chatService, varsayilanSketchbookDizini(belgelerDizini))
+  const updateService = new UpdateService(settingsService, Boolean(tasinabilirKok))
   updaterIpcKaydet(updateService)
   updateService.baslat()
-  historyIpcKaydet(historyService, settingsService, varsayilanSketchbookDizini(app.getPath('documents')))
+  historyIpcKaydet(historyService, settingsService, varsayilanSketchbookDizini(belgelerDizini))
   secretsIpcKaydet(secretsService)
   chatIpcKaydet(chatService, compactionService, async (provider) => {
     // Canlı model listesi (Ollama /api/tags dahil); bulut sağlayıcılarda başarısızlıkta statik listeye düşer
@@ -298,6 +305,8 @@ app.whenReady().then(async () => {
   })
   agentIpcKaydet(agentService)
   skillsIpcKaydet(ragService, boardSkillEngine, customSkillService)
+  // Gizli pencereye bağlı diyalog görünmeyebilir: pencere hazır olunca sor
+  if (tasinabilirKok) mainWindow.once('ready-to-show', () => void uzunYolUyarisi(mainWindow, tasinabilirKok))
 
   // İzole veri dizinini/config'i hazırla ve arduino-cli'yi bulmayı dene;
   // bulunamazsa uygulama çökmez, arayüz bunu bir durum olarak gösterir.

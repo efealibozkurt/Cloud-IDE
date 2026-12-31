@@ -13,7 +13,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Windows-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Platform" />
   <img src="https://img.shields.io/badge/Linux-deneysel-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux (deneysel)" />
-  <img src="https://img.shields.io/badge/versiyon-v1.10.0%20Stratus--BETA-0e7fc4?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/versiyon-v1.11.0%20Stratus--BETA-0e7fc4?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/lisans-GPL--3.0-3b82f6?style=flat-square" alt="Lisans" />
   <img src="https://img.shields.io/github/stars/efealibozkurt/Cloud-IDE?style=flat-square&color=eab308" alt="Stars" />
   <img src="https://img.shields.io/github/last-commit/efealibozkurt/Cloud-IDE?style=flat-square&color=06b6d4" alt="Last commit" />
@@ -55,6 +55,13 @@
 Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel projeleri üretebilmesi, donanım ve yazılım geliştirme önündeki teknik sınırların kalkması gerektiği düşüncesiyle yola çıkılan bu proje, Cloud IDE'nin vizyonunu oluşturuyor.
 
 ## ✨ Özellikler
+
+### 🎓 Yeni başlayanlar ve sınıflar için
+- **Basit / Gelişmiş mod:** ilk açılışta seçilir, ayarlardan değiştirilir
+- **Blok kodlama:** blokları sürükleyin, kodu yanında görün; **Blok / Yazılı** arasında geçiş yapın
+- **Türkçe Arduino:** `kurulum()`, `döngü()`, `dijitalYaz()` ile yazın; **C++ karşılığı** tek tıkla görünür
+- **Hazır dersler:** malzeme listesi, bağlantı ve adım adım görevler
+- **Blok eklentileri:** servo, OLED, LCD, DHT11, mesafe sensörü, NeoPixel ve Deneyap modülleri; JSON dosyasından kendi eklentinizi yükleyin
 
 ### 🤖 Cloud AI asistanı
 
@@ -202,7 +209,7 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 
 ## 🚀 Kurulum
 
-1. [Releases](https://github.com/efealibozkurt/Cloud-IDE/releases) sayfasından güncel `Setup.exe` kurulum dosyasını indirin.
+1. [Releases](https://github.com/efealibozkurt/Cloud-IDE/releases) sayfasından güncel `Setup.exe` kurulum dosyasını indirin. Kurmadan kullanmak için `Cloud-IDE-<sürüm>-win.zip` dosyasını bir klasöre açın (aşağıya bakın).
 2. Kurulum sihirbazını takip edin.
 3. Harici bir Arduino IDE kurulumuna gerek yoktur; derleyici pakete gömülüdür.
 4. Cloud AI için **Ayarlar › Yapay zekâ** bölümünden bir sağlayıcı ve API anahtarı girin ya da yerel bir model (Ollama / LM Studio) kullanın.
@@ -212,6 +219,12 @@ Kodlama ve gömülü sistemler bilmeyen insanların dahi aklındaki fiziksel pro
 
 > [!TIP]
 > İlk açılışta dil seçimi ve kısa bir tur başlar; takıldığınız yerde **F1** ile yardımı açabilirsiniz.
+
+**Zip sürümü (taşınabilir):** Ayarlar, sohbetler ve kart paketleri uygulama klasöründeki `data` içine, sketch'ler `Cloud_IDE_Sketches` içine yazılır.
+
+- `C:\CloudIDE` gibi kısa ve yazılabilir bir yola açın; uzun yollarda bazı kartlar derlenmeyebilir.
+- Güncellemek için yeni zip'i aynı klasörün üzerine açın.
+- API anahtarları Windows kullanıcısına bağlı şifrelenir; başka bilgisayarda yeniden girilir.
 
 **Linux (deneysel):** Releases sayfasında `.AppImage` ya da `.deb` dosyası varsa onu kullanın; yoksa kaynak koddan çalıştırın (bkz. [Linux](#-linux)). Karta yükleme için kullanıcınızın `dialout` grubunda olması gerekir.
 
@@ -228,6 +241,7 @@ npm run lint         # ESLint
 npm test             # birim testleri (Vitest)
 npm run eval:ajan    # agent'ı gerçek bir modelle 8 kart görevinde ölçer (API anahtarı gerekir; ücretli)
 npm run build:setup  # Windows kurulum dosyası (NSIS): release/Cloud-IDE-Setup-<sürüm>.exe
+npm run build:zip    # Windows zip (taşınabilir) sürümü: release/zip/
 npm run build:linux  # Linux: AppImage + .deb (yalnızca Linux'ta)
 ```
 
@@ -291,8 +305,8 @@ Cloud-IDE/
 
 ## 🗺️ Yol Haritası
 
-**Şu anki durum: v1.10.0 "Stratus" (Beta)**
-Editör, derleme/yükleme, Cloud AI agent'ı ve canlı kod yazımı, pin denetimi, bağlantı kılavuzu, sürüm geçmişi, şablonlar, notlar, Türkçe/İngilizce arayüz ve tek tıkla sorun bildirme bu sürümde. Linux desteği deneysel.
+**Şu anki durum: v1.11.0 "Stratus" (Beta)**
+Editör, derleme/yükleme, Cloud AI agent'ı ve canlı kod yazımı, pin denetimi, bağlantı kılavuzu, sürüm geçmişi, şablonlar, notlar, Basit mod, blok kodlama, Türkçe Arduino, hazır dersler, blok eklentileri, Türkçe/İngilizce arayüz ve tek tıkla sorun bildirme bu sürümde. Linux desteği deneysel.
 
 **Sırada**
 - Daha fazla kart için pin haritası ve kural desteği

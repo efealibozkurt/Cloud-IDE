@@ -7,12 +7,13 @@ import { useToast } from '../../state/ToastContext'
 import { useSimulasyonModelleri } from '../../state/SimulasyonModelContext'
 import { useT } from '../../i18n'
 import { useKutuphaneGuncellemeleri } from '../../hooks/useKutuphaneGuncellemeleri'
+import EklentiPaneli from '../blocks/EklentiPaneli'
 import { kutuphaneSembolleriniYenile } from '../editor/arduinoIntelliSense'
 import SegmentKontrol from '../common/SegmentKontrol'
 import { EylemSatiri, GIRDI_SINIFI, KurulumGunlugu, Led, SECICI_SINIFI, Tus } from '../common/Tus'
 import { cn } from '../../utils/cn'
 
-type SekmeTuru = 'tumu' | 'kurulu'
+type SekmeTuru = 'eklenti' | 'tumu' | 'kurulu'
 const SAYFA_BOYUTU = 40
 
 function temizAuthor(author?: string): string {
@@ -280,7 +281,7 @@ function LibraryManager(): ReactElement {
     [modelDurumuHaritasi]
   )
 
-  const [aktifSekme, setAktifSekme] = useState<SekmeTuru>('tumu')
+  const [aktifSekme, setAktifSekme] = useState<SekmeTuru>('eklenti')
   const [sorgu, setSorgu] = useState('')
   const [sonuclar, setSonuclar] = useState<LibrarySearchResult[]>([])
   const [kuruluKutuphaneler, setKuruluKutuphaneler] = useState<LibraryInfo[]>([])
@@ -418,7 +419,7 @@ function LibraryManager(): ReactElement {
       void kutuphaneSembolleriniYenile(true)
       await Promise.all([aramaYap(sorgu), kurululariYukle(true)])
       if (sonuc.modelKuruldu && sonuc.model) {
-        toastGoster(t('{name} ve {model} simülatör modeli kuruldu', { name, model: sonuc.model.ad }), 'basari')
+        toastGoster(t('{name} ve {model} simülatör modeli kuruldu', { name, model: t(sonuc.model.ad) }), 'basari')
       } else {
         toastGoster(t('{name} kuruldu', { name }), 'basari')
       }
@@ -453,24 +454,38 @@ function LibraryManager(): ReactElement {
     )
   }
 
+  const sekmeler = (
+    <SegmentKontrol
+      secenekler={[
+        { id: 'eklenti', ad: t('Eklentiler') },
+        { id: 'tumu', ad: t('Katalog') },
+        { id: 'kurulu', ad: t('Kurulu'), sayi: kuruluKutuphaneler.length }
+      ]}
+      deger={aktifSekme}
+      onDegis={(id) => {
+        setAktifSekme(id)
+        if (id === 'tumu') setGorunenKatalogSayisi(SAYFA_BOYUTU)
+        else if (id === 'kurulu') {
+          setGorunenKuruluSayisi(SAYFA_BOYUTU)
+          void kurululariYukle(false)
+        }
+      }}
+    />
+  )
+
+  if (aktifSekme === 'eklenti') {
+    return (
+      <div className="flex h-full select-none flex-col text-[12px]">
+        <div className="shrink-0 border-b border-hairline p-2">{sekmeler}</div>
+        <EklentiPaneli />
+      </div>
+    )
+  }
+
   return (
     <div className="flex h-full select-none flex-col text-[12px]">
       <div className="shrink-0 border-b border-hairline p-2">
-        <SegmentKontrol
-          secenekler={[
-            { id: 'tumu', ad: t('Katalog') },
-            { id: 'kurulu', ad: t('Kurulu'), sayi: kuruluKutuphaneler.length }
-          ]}
-          deger={aktifSekme}
-          onDegis={(id) => {
-            setAktifSekme(id)
-            if (id === 'tumu') setGorunenKatalogSayisi(SAYFA_BOYUTU)
-            else {
-              setGorunenKuruluSayisi(SAYFA_BOYUTU)
-              void kurululariYukle(false)
-            }
-          }}
-        />
+        {sekmeler}
         <Tus onClick={() => araciCalistir('zip-kutuphane')} className="mt-2 w-full justify-center">
           <PackagePlus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           {t('ZIP dosyasından kütüphane kur')}

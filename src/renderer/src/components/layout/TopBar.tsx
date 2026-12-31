@@ -1,11 +1,15 @@
+import { turkceMi } from '@shared/turkceKod'
+import TurkBayragi from '../common/TurkBayragi'
+import { ayniDosyaMi } from '../../utils/paths'
 import AracMenusu from '../tools/AracMenusu'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AppWindow, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, CircuitBoard, Compass, MessageSquareText, Moon, MoreHorizontal, RefreshCw, Settings, Sun, TerminalSquare, Usb, Wifi, Search } from 'lucide-react'
+import { AppWindow, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, CircuitBoard, Compass, MessageSquareText, Moon, MoreHorizontal, RefreshCw, Settings, Square, Sun, TerminalSquare, Usb, Wifi, Search } from 'lucide-react'
 import { BAUD_RATES, type BaudRate } from '@shared/types'
 import { tumKartlariDuzlestir, useAppState } from '../../state/AppStateContext'
 import { useYardim } from '../../state/HelpContext'
 import CloudAiDugmesi from './CloudAiDugmesi'
+import { useBasitMod } from '../../hooks/useBasitMod'
 import KartAyarlari from '../boards/KartAyarlari'
 import GuncellemeDugmesi from './GuncellemeDugmesi'
 import ExamplesMenu from './ExamplesMenu'
@@ -37,8 +41,10 @@ interface TopBarProps {
 
 /**
  * Zed IDE çizgisinde tek satır (44px) üst araç çubuğu:
- * marka işareti, Derle/Yükle/Örnekler, birleşik donanım hedef kapsülü
- * (Kart + Ayar + Port + Baud), Komut Paleti, Seri Monitör, Cloud AI ve ikincil `⋯` menüsü.
+ * marka işareti, Derle/Yükle (çalışırken Durdur), Örnekler, birleşik donanım hedef kapsülü
+ * (Kart + Ayar + Port + Baud), Seri Monitör, Cloud AI ve ikincil `⋯` menüsü.
+ * Bölgeler içerikleri kadar yer kaplar; boşluk kapsülün iki yanına dağılır. Basit modda
+ * kapsülde yalnızca kart ve port kalır.
  */
 function TopBar({
   onToggleSerialMonitor,
@@ -63,16 +69,24 @@ function TopBar({
     compileActive,
     uploadActive,
     openInNewWindow,
-    setActiveSketch
+    setActiveSketch,
+    calisanIslem,
+    stopBuild
   } = useAppState()
   const { platforms, ports, busy, selectedFqbn, selectedPort, selectedBaud, status } = state.arduinoCli
   const editorTheme = state.settings?.editorTheme
   const isLight = acikTemaMi(editorTheme)
 
   const t = useT()
+  const basit = useBasitMod()
   const { yardimAc } = useYardim()
   const kartlar = tumKartlariDuzlestir(platforms)
   const mesgulNedeni = busy ? t('Bir derleme/yükleme işlemi zaten çalışıyor') : undefined
+  // Derle'nin uygulanacağı projenin ana dosyası Türkçe yazıldıysa düğmede bayrak görünür
+  const derlenecekKlasor = state.sketch.activeSketchPath || state.sketch.info?.folderPath || ''
+  const turkceDerlenecek = state.sketch.tabs.some(
+    (s) => s.isMainFile && ayniDosyaMi(s.sketchFolderPath || derlenecekKlasor, derlenecekKlasor) && turkceMi(s.content)
+  )
   const kartTakili = ports.some((p) => portTuru(p) === 'kart')
 
   const [ornekMenuAcik, setOrnekMenuAcik] = useState(false)
@@ -117,57 +131,81 @@ function TopBar({
     }
   }, [ornekMenuAcik, dahaFazlaAcik, yukleMenuAcik])
 
+  const durdurDugmesi = (baslik: string): ReactElement => (
+    <button
+      type="button"
+      onClick={() => void stopBuild()}
+      title={baslik}
+      aria-label={baslik}
+      className="inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] border border-status-err-border bg-status-err-soft px-2.5 text-[12px] font-medium text-status-err transition-[filter,transform] duration-150 hover:brightness-125 active:scale-[0.98]"
+    >
+      <Square className="h-3 w-3 fill-current" strokeWidth={2} aria-hidden="true" />
+      <span className="hidden min-[1100px]:inline">{t('Durdur')}</span>
+    </button>
+  )
+
   return (
     <header
       role="toolbar"
       aria-label={t('Ana araç çubuğu')}
-      className="flex h-11 shrink-0 items-center gap-1.5 border-b border-hairline bg-chrome px-2.5 select-none min-[1280px]:grid min-[1280px]:grid-cols-[1fr_auto_1fr] min-[1280px]:gap-2 min-[1280px]:px-3"
+      className="flex h-11 shrink-0 items-center gap-1.5 border-b border-hairline bg-chrome px-2.5 select-none min-[1280px]:gap-2 min-[1280px]:px-3"
     >
       {/* Sol bölge: Marka + Derle/Yükle/Örnekler */}
-      <div className="flex min-w-0 items-center gap-1.5 min-[1200px]:gap-2">
+      <div className="flex shrink-0 items-center gap-1 min-[1200px]:gap-1.5">
         <div className="flex shrink-0 items-center min-[1200px]:mr-1.5">
           <img
             src={cloudSimgesi}
             alt="Cloud IDE"
-            className="h-6 w-6 object-contain min-[1180px]:hidden"
+            className="h-6 w-6 object-contain min-[1640px]:hidden"
             draggable={false}
           />
           <img
             src={isLight ? siyahCloudIde : beyazCloudIde}
             alt="Cloud IDE"
-            className="hidden h-[22px] w-auto object-contain min-[1180px]:block"
+            className="hidden h-[22px] w-auto object-contain min-[1640px]:block"
             draggable={false}
           />
         </div>
 
         <span role="separator" aria-orientation="vertical" className="hidden h-4 w-px shrink-0 bg-hairline min-[1180px]:block" />
 
+
         {/* Derle / Yükle birincil donanım eylemleri */}
         <div role="group" aria-label={t('Derleme eylemleri')} data-tur="derle" className="flex shrink-0 items-center gap-1">
+          {calisanIslem === 'derleme' ? (
+            durdurDugmesi(t('Derlemeyi durdur'))
+          ) : (
           <button
             type="button"
             onClick={() => void compileActive()}
             disabled={busy}
-            title={mesgulNedeni ?? t("Sketch'i derle (Ctrl+R)")}
-            aria-label={t('Derle')}
+            title={mesgulNedeni ?? (turkceDerlenecek ? t('Türkçe kodu derle (Ctrl+R)') : t("Sketch'i derle (Ctrl+R)"))}
+            aria-label={turkceDerlenecek ? t('Derle (Türkçe derleyici)') : t('Derle')}
             className="inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] border border-hairline bg-surface px-2.5 text-[12px] font-medium text-ink transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:enabled:border-strong hover:enabled:bg-hover active:enabled:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Check className="h-3.5 w-3.5 text-ink-secondary" strokeWidth={2.2} aria-hidden="true" />
-            <span className="hidden min-[1320px]:inline">{t('Derle')}</span>
+            <span className="hidden min-[1100px]:inline">{t('Derle')}</span>
+            {turkceDerlenecek && <TurkBayragi />}
           </button>
+          )}
 
           <div ref={yukleMenuRef} className="relative flex shrink-0">
+            {calisanIslem === 'yukleme' ? (
+              durdurDugmesi(t('Yüklemeyi durdur'))
+            ) : (
+            <>
             <button
               type="button"
               onClick={() => void uploadActive()}
               disabled={busy}
               title={mesgulNedeni ?? t('Karta yükle (Ctrl+U)')}
               aria-label={t('Yükle')}
-              className="inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1.5 whitespace-nowrap rounded-l-[7px] border border-white/10 bg-accent px-2.5 text-[12px] font-medium text-white shadow-keycap transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:enabled:bg-accent-hover active:enabled:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+              className={cn(basit && 'rounded-r-[7px]', "inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1.5 whitespace-nowrap rounded-l-[7px] border border-white/10 bg-accent px-2.5 text-[12px] font-medium text-white shadow-keycap transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:enabled:bg-accent-hover active:enabled:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45")}
             >
               <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
-              <span className="hidden min-[1320px]:inline">{t('Yükle')}</span>
+              <span className="hidden min-[1100px]:inline">{t('Yükle')}</span>
             </button>
+            {!basit && (
             <button
               type="button"
               onClick={() => setYukleMenuAcik((a) => !a)}
@@ -179,6 +217,9 @@ function TopBar({
             >
               <ChevronDown className="h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
             </button>
+            )}
+            </>
+            )}
             <AnimatePresence>
               {yukleMenuAcik && (
                 <motion.div
@@ -235,11 +276,11 @@ function TopBar({
             aria-label={t('Örnekler')}
             className={cn(
               'inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-2 text-[12px] font-medium transition-colors duration-150',
-              ornekMenuAcik ? 'bg-accent-soft text-accent-text' : 'text-ink-secondary hover:bg-hover hover:text-ink'
+              ornekMenuAcik ? 'secili-dugme' : 'text-ink-secondary hover:bg-hover hover:text-ink'
             )}
           >
             <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span className="hidden min-[1500px]:inline">{t('Örnekler')}</span>
+            <span className="hidden min-[1280px]:inline">{t('Örnekler')}</span>
           </button>
           <AnimatePresence>{ornekMenuAcik && <ExamplesMenu onClose={() => setOrnekMenuAcik(false)} />}</AnimatePresence>
         </div>
@@ -264,20 +305,22 @@ function TopBar({
         )}
       </div>
 
+      <div className="min-w-0 flex-1" />
+
       {/* Orta bölge: Birleşik Donanım Hedef Kapsülü */}
       <div
         role="group"
         aria-label={t('Hedef kart ve port')}
-        className="ml-0.5 hidden h-[32px] min-w-0 shrink items-center gap-0.5 justify-self-center rounded-[8px] border border-hairline bg-surface px-1 md:flex min-[1280px]:ml-0"
+        className="hidden h-[32px] min-w-0 shrink items-center gap-0.5 rounded-[8px] border border-hairline bg-surface px-1 md:flex"
       >
-        <div data-tur="kart" className="flex min-w-[144px] max-w-[220px] shrink items-center gap-0.5">
+        <div data-tur="kart" className="flex w-[260px] min-w-[124px] shrink items-center gap-0.5">
           <BoardPicker boards={kartlar} value={selectedFqbn} disabled={busy || !status?.found} onChange={selectFqbn} />
-          <KartAyarlari />
+          {!basit && <KartAyarlari />}
         </div>
 
         <span role="separator" aria-orientation="vertical" className="mx-0.5 h-4 w-px shrink-0 bg-hairline" />
 
-        <div data-tur="port" className="flex min-w-[116px] max-w-[262px] shrink basis-[262px] items-center gap-0.5">
+        <div data-tur="port" className="flex w-[230px] min-w-[116px] shrink items-center gap-0.5">
           <span
             className={cn(
               'ml-1.5 h-1.5 w-1.5 shrink-0 rounded-full',
@@ -322,13 +365,15 @@ function TopBar({
               aria-hidden="true"
             />
           </div>
+          {!basit && (
+          <>
           <button
             type="button"
             onClick={() => void refreshPorts()}
             disabled={busy || !status?.found}
             title={t('Port listesini şimdi yenile')}
             aria-label={t('Port listesini şimdi yenile')}
-            className="hidden h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:enabled:bg-hover hover:enabled:text-ink disabled:cursor-not-allowed disabled:opacity-40 min-[1180px]:flex"
+            className="hidden h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:enabled:bg-hover hover:enabled:text-ink disabled:cursor-not-allowed disabled:opacity-40 min-[1440px]:flex"
           >
             <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -338,15 +383,20 @@ function TopBar({
             disabled={busy || !status?.found}
             title={t('Kartı tanı (bootloader imzası)')}
             aria-label={t('Kartı tanı')}
-            className="hidden h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:enabled:bg-hover hover:enabled:text-ink disabled:cursor-not-allowed disabled:opacity-40 min-[1180px]:flex"
+            className="hidden h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:enabled:bg-hover hover:enabled:text-ink disabled:cursor-not-allowed disabled:opacity-40 min-[1440px]:flex"
           >
             <Usb className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           </button>
+          </>
+          )}
         </div>
 
-        <span role="separator" aria-orientation="vertical" className="mx-0.5 hidden h-4 w-px shrink-0 bg-hairline min-[960px]:block" />
+        {/* Baud basit modda gizlidir; Seri Monitör'ün araç çubuğundan da seçilir */}
+        {!basit && (
+        <>
+        <span role="separator" aria-orientation="vertical" className="mx-0.5 hidden h-4 w-px shrink-0 bg-hairline min-[1180px]:block" />
 
-        <div className="relative hidden shrink-0 items-center min-[960px]:flex">
+        <div className="relative hidden shrink-0 items-center min-[1180px]:flex">
           <select
             disabled={busy}
             value={selectedBaud}
@@ -367,22 +417,22 @@ function TopBar({
             aria-hidden="true"
           />
         </div>
+        </>
+        )}
       </div>
 
-      <div className="min-w-0 flex-1 min-[1280px]:hidden" />
+      <div className="min-w-0 flex-1" />
 
       {/* Sağ bölge: Yardımcı araçlar, Cloud AI ve ayarlar */}
-      <div className="flex shrink-0 items-center justify-end gap-1.5 min-[1200px]:gap-2">
+      <div className="flex shrink-0 items-center justify-end gap-1 min-[1200px]:gap-1.5">
         <button
           type="button"
           onClick={onOpenCommandPalette}
           title={t('Komut Paleti (Ctrl+K)')}
           aria-label={t('Komut Paleti')}
-          className="hidden h-[30px] shrink-0 items-center gap-2 rounded-[7px] border border-hairline bg-surface px-2 text-[11.5px] text-ink-muted transition-colors duration-150 hover:border-strong hover:bg-hover hover:text-ink min-[1080px]:inline-flex"
+          className="hidden h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[7px] text-ink-muted transition-colors duration-150 hover:bg-hover hover:text-ink min-[1080px]:flex"
         >
-          <Search className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          <span className="hidden min-[1560px]:inline">{t('Komutlar')}</span>
-          <Kbd>Ctrl K</Kbd>
+          <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
         </button>
 
       {onToggleKartSimulasyonu && (
@@ -395,12 +445,12 @@ function TopBar({
           className={cn(
             'inline-flex h-[30px] min-w-[30px] shrink-0 items-center justify-center gap-1.5 rounded-[7px] border px-2 text-[12px] font-medium transition-colors duration-150',
             kartSimulasyonuActive
-              ? 'border-accent-border bg-accent-soft text-accent-text'
+              ? 'secili-dugme'
               : 'border-transparent text-ink-secondary hover:bg-hover hover:text-ink'
           )}
         >
           <CircuitBoard className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          <span className="hidden whitespace-nowrap min-[1460px]:inline">{t('Kart')}</span>
+          <span className="hidden whitespace-nowrap min-[1560px]:inline">{t('Kart')}</span>
         </button>
       )}
 
@@ -413,12 +463,12 @@ function TopBar({
         className={cn(
           'inline-flex h-[30px] min-w-[30px] shrink-0 items-center justify-center gap-1.5 rounded-[7px] border px-2 text-[12px] font-medium transition-colors duration-150',
           serialMonitorActive
-            ? 'border-accent-border bg-accent-soft text-accent-text'
+            ? 'secili-dugme'
             : 'border-transparent text-ink-secondary hover:bg-hover hover:text-ink'
         )}
       >
         <TerminalSquare className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-        <span className="hidden whitespace-nowrap min-[1460px]:inline">{t('Seri Monitör')}</span>
+        <span className="hidden whitespace-nowrap min-[1560px]:inline">{t('Seri Monitör')}</span>
       </button>
 
       <CloudAiDugmesi aktif={dretAiActive} onClick={onToggleDretAi} />
@@ -440,7 +490,7 @@ function TopBar({
           aria-label={t('Diğer işlemler')}
           className={cn(
             'flex h-[30px] w-[30px] items-center justify-center rounded-[7px] transition-colors duration-150',
-            dahaFazlaAcik ? 'bg-accent-soft text-accent-text' : 'text-ink-muted hover:bg-hover hover:text-ink'
+            dahaFazlaAcik ? 'secili-dugme' : 'text-ink-muted hover:bg-hover hover:text-ink'
           )}
         >
           <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
